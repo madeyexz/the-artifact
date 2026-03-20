@@ -1,5 +1,8 @@
 import Link from "next/link";
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://YOUR_DEPLOYMENT.convex.site";
+
 export default function LandingPage() {
   return (
     <>
@@ -15,6 +18,12 @@ export default function LandingPage() {
               className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
             >
               Docs
+            </Link>
+            <Link
+              href="/dashboard"
+              className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+            >
+              Dashboard
             </Link>
             <Link
               href="/auth"
@@ -66,7 +75,7 @@ export default function LandingPage() {
             </p>
             <div className="max-w-2xl mx-auto">
               <pre className="bg-gray-900 text-gray-100 rounded-lg p-6 overflow-x-auto text-sm leading-relaxed">
-                <code>{`curl -X POST https://your-site.convex.site/v1/artifacts \\
+                <code>{`curl -X POST ${SITE_URL}/v1/artifacts \\
   -H "Authorization: Bearer msa_your_api_key" \\
   -H "Content-Type: text/html" \\
   -d '<html><body><h1>Hello from my agent!</h1></body></html>'`}</code>

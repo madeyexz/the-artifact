@@ -7,7 +7,8 @@ export const metadata: Metadata = {
     "API reference for mysite-artifact: create, update, list, and delete hosted HTML artifacts.",
 };
 
-const API_BASE = "https://your-site.convex.site";
+const API_BASE =
+  process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://YOUR_DEPLOYMENT.convex.site";
 
 function CodeBlock({ children }: { children: string }) {
   return (
@@ -88,6 +89,12 @@ export default function DocsPage() {
               className="text-sm text-gray-900 font-medium transition-colors"
             >
               Docs
+            </Link>
+            <Link
+              href="/dashboard"
+              className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+            >
+              Dashboard
             </Link>
             <Link
               href="/auth"

@@ -163,6 +163,7 @@ describe("DocsPage", () => {
     const hrefs = Array.from(navLinks).map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("/");
     expect(hrefs).toContain("/docs");
+    expect(hrefs).toContain("/dashboard");
     expect(hrefs).toContain("/auth");
   });
 

@@ -94,7 +94,7 @@ describe("LandingPage", () => {
     expect(screen.getByText(/mysite-artifact/i)).toBeDefined();
   });
 
-  it("renders a navigation header with Docs and Sign Up links", () => {
+  it("renders a navigation header with Docs, Dashboard, and Sign Up links", () => {
     render(<LandingPage />);
     const header = document.querySelector("header");
     expect(header).not.toBeNull();
@@ -105,6 +105,28 @@ describe("LandingPage", () => {
     const navLinks = nav?.querySelectorAll("a") ?? [];
     const hrefs = Array.from(navLinks).map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("/docs");
+    expect(hrefs).toContain("/dashboard");
     expect(hrefs).toContain("/auth");
+  });
+
+  it("has Dashboard reachable from landing within 1 click (VAL-CROSS-009)", () => {
+    render(<LandingPage />);
+    const dashboardLinks = screen
+      .getAllByRole("link", { name: /dashboard/i })
+      .filter((link) => link.getAttribute("href") === "/dashboard");
+    expect(dashboardLinks.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows actual deployment URL or clear placeholder in curl example (VAL-MKT-002)", () => {
+    render(<LandingPage />);
+    const pre = document.querySelector("pre");
+    expect(pre).not.toBeNull();
+    const preContent = pre?.textContent ?? "";
+    // Should NOT contain the vague placeholder
+    expect(preContent).not.toContain("your-site.convex.site");
+    // Should contain either the actual deployment URL or the clear uppercase placeholder
+    const hasActualUrl = preContent.includes("helpful-cobra-361.convex.site");
+    const hasClearPlaceholder = preContent.includes("YOUR_DEPLOYMENT.convex.site");
+    expect(hasActualUrl || hasClearPlaceholder).toBe(true);
   });
 });
