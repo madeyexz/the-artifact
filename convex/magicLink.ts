@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { generateApiKey, hashApiKey } from "./auth";
+import { generateApiKey, hashApiKey, constantTimeEqual } from "./auth";
 
 const MAGIC_LINK_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
 
@@ -142,9 +142,9 @@ export const verifyMagicLink = mutation({
       return { success: false, error: "Magic link has expired" };
     }
 
-    // Hash the provided token and compare
+    // Hash the provided token and compare using constant-time comparison
     const providedHash = await hashToken(args.token);
-    if (providedHash !== user.magicLinkTokenHash) {
+    if (!constantTimeEqual(providedHash, user.magicLinkTokenHash)) {
       return { success: false, error: "Invalid or expired link" };
     }
 

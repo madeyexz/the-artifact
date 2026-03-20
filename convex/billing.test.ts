@@ -554,7 +554,7 @@ describe("subscription_expired webhook", () => {
       },
       body: "<h1>Should be blocked</h1>",
     });
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(402);
   });
 });
 
@@ -943,7 +943,7 @@ describe("Pro entitlement enforcement", () => {
       },
       body: "<h1>Blocked</h1>",
     });
-    expect(blocked.status).toBe(403);
+    expect(blocked.status).toBe(402);
 
     // Simulate upgrade via webhook
     const userIdStr = userId as string;
@@ -999,7 +999,7 @@ describe("Pro entitlement enforcement", () => {
       },
       body: "<h1>Blocked after downgrade</h1>",
     });
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(402);
 
     // Delete enough to get under limit, then create
     await t.fetch(`/v1/artifacts/e2e_art_0`, {

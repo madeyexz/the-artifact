@@ -18,8 +18,8 @@ export function generateArtifactId(): string {
     .join("");
 }
 
-/** Max payload size: 5MB */
-export const MAX_PAYLOAD_SIZE = 5 * 1024 * 1024;
+/** Max payload size: ~4.9MB (slightly below 5MB to avoid Convex platform TLS boundary issues) */
+export const MAX_PAYLOAD_SIZE = Math.floor(4.9 * 1024 * 1024);
 
 /** Free-tier active artifact limit */
 export const FREE_TIER_ARTIFACT_LIMIT = 3;

@@ -246,7 +246,7 @@ describe("POST /v1/artifacts", () => {
 
   // --- Quota Tests (transactional — quota check inside mutation) ---
 
-  it("returns 403 when free user exceeds artifact quota", async () => {
+  it("returns 402 when free user exceeds artifact quota", async () => {
     const t = convexTest(schema, modules);
     const { userId, apiKey } = await seedUser(t, { plan: "free" });
 
@@ -261,7 +261,7 @@ describe("POST /v1/artifacts", () => {
       },
       body: "<h1>Fourth artifact</h1>",
     });
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(402);
     const body = await response.json();
     expect(body.error).toContain("Free tier limit reached");
   });
@@ -309,7 +309,7 @@ describe("POST /v1/artifacts", () => {
       },
       body: "<h1>Should be cleaned up</h1>",
     });
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(402);
 
     // Verify no new storage files remain (blob was cleaned up)
     const storageAfter = await t.run(async (ctx) => {
@@ -372,7 +372,7 @@ describe("POST /v1/artifacts", () => {
       },
       body: "<h1>Fourth artifact - blocked</h1>",
     });
-    expect(response2.status).toBe(403);
+    expect(response2.status).toBe(402);
   });
 
   it("allows pro user to bypass free quota limit", async () => {
@@ -664,9 +664,9 @@ describe("POST /v1/artifacts", () => {
     expect(b400).toHaveProperty("error");
     expect(typeof b400.error).toBe("string");
 
-    // 403 - quota exceeded
+    // 402 - quota exceeded
     await seedArtifacts(t, userId, FREE_TIER_ARTIFACT_LIMIT);
-    const r403 = await t.fetch("/v1/artifacts", {
+    const r402 = await t.fetch("/v1/artifacts", {
       method: "POST",
       headers: {
         "Content-Type": "text/html",
@@ -674,9 +674,9 @@ describe("POST /v1/artifacts", () => {
       },
       body: "<h1>Blocked</h1>",
     });
-    const b403 = await r403.json();
-    expect(b403).toHaveProperty("error");
-    expect(typeof b403.error).toBe("string");
+    const b402 = await r402.json();
+    expect(b402).toHaveProperty("error");
+    expect(typeof b402.error).toBe("string");
   });
 });
 

@@ -34,6 +34,20 @@ export async function hashApiKey(key: string): Promise<string> {
 }
 
 /**
+ * Constant-time string comparison to prevent timing attacks.
+ * Compares all characters regardless of mismatch position.
+ * If lengths differ, pads the shorter string and always returns false.
+ */
+export function constantTimeEqual(a: string, b: string): boolean {
+  const len = Math.max(a.length, b.length);
+  let result = a.length ^ b.length; // non-zero if lengths differ
+  for (let i = 0; i < len; i++) {
+    result |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return result === 0;
+}
+
+/**
  * Compare an API key against a stored hash using constant-time comparison.
  * Hashes the provided key and compares byte-by-byte to avoid timing attacks.
  */
@@ -42,15 +56,5 @@ export async function compareApiKey(
   storedHash: string,
 ): Promise<boolean> {
   const keyHash = await hashApiKey(key);
-
-  // Constant-time comparison: always compare all bytes regardless of mismatch
-  if (keyHash.length !== storedHash.length) {
-    return false;
-  }
-
-  let result = 0;
-  for (let i = 0; i < keyHash.length; i++) {
-    result |= keyHash.charCodeAt(i) ^ storedHash.charCodeAt(i);
-  }
-  return result === 0;
+  return constantTimeEqual(keyHash, storedHash);
 }

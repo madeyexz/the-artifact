@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { eventTypeValidator } from "./schema";
 
 /**
  * Track an event. Internal only — called from other Convex functions.
@@ -11,17 +12,7 @@ import { internal } from "./_generated/api";
  */
 export const trackEvent = internalMutation({
   args: {
-    type: v.union(
-      v.literal("signup_verified"),
-      v.literal("api_key_issued"),
-      v.literal("artifact_created"),
-      v.literal("artifact_updated"),
-      v.literal("artifact_viewed"),
-      v.literal("paywall_hit"),
-      v.literal("plan_upgraded"),
-      v.literal("artifact_deleted"),
-      v.literal("artifact_takedown"),
-    ),
+    type: eventTypeValidator,
     userId: v.optional(v.id("users")),
     artifactId: v.optional(v.string()),
     metadata: v.optional(v.any()),

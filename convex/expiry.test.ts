@@ -268,7 +268,7 @@ describe("Artifact Expiry — expired artifacts excluded from active count", () 
       },
       body: "<h1>Fifth - should fail</h1>",
     });
-    expect(response2.status).toBe(403);
+    expect(response2.status).toBe(402);
   });
 
   it("expired artifact returns 404 on public serving (VAL-SERVE-004)", async () => {

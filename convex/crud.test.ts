@@ -557,7 +557,7 @@ describe("DELETE /v1/artifacts/:id", () => {
       },
       body: "<h1>Blocked</h1>",
     });
-    expect(blockedResponse.status).toBe(403);
+    expect(blockedResponse.status).toBe(402);
 
     // Delete one
     const deleteResponse = await t.fetch(`/v1/artifacts/${toDelete}`, {

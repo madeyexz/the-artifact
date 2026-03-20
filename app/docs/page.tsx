@@ -350,11 +350,11 @@ export default function DocsPage() {
                 <tr>
                   <td className="px-4 py-3">
                     <code className="bg-yellow-50 text-yellow-700 px-1.5 py-0.5 rounded font-mono text-xs">
-                      403
+                      402
                     </code>
                   </td>
                   <td className="px-4 py-3 text-gray-700">
-                    Forbidden
+                    Payment Required
                   </td>
                   <td className="px-4 py-3 text-gray-600">
                     Free tier artifact limit reached. Upgrade to Pro for more

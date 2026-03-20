@@ -2,6 +2,22 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { rateLimitTables } from "convex-helpers/server/rateLimit";
 
+/**
+ * Shared event type union validator. Used in both the events table schema
+ * and the trackEvent mutation args to avoid duplication.
+ */
+export const eventTypeValidator = v.union(
+  v.literal("signup_verified"),
+  v.literal("api_key_issued"),
+  v.literal("artifact_created"),
+  v.literal("artifact_updated"),
+  v.literal("artifact_viewed"),
+  v.literal("paywall_hit"),
+  v.literal("plan_upgraded"),
+  v.literal("artifact_deleted"),
+  v.literal("artifact_takedown"),
+);
+
 export default defineSchema({
   ...rateLimitTables,
   users: defineTable({
@@ -36,17 +52,7 @@ export default defineSchema({
     .index("by_ownerId", ["ownerId"]),
 
   events: defineTable({
-    type: v.union(
-      v.literal("signup_verified"),
-      v.literal("api_key_issued"),
-      v.literal("artifact_created"),
-      v.literal("artifact_updated"),
-      v.literal("artifact_viewed"),
-      v.literal("paywall_hit"),
-      v.literal("plan_upgraded"),
-      v.literal("artifact_deleted"),
-      v.literal("artifact_takedown"),
-    ),
+    type: eventTypeValidator,
     userId: v.optional(v.id("users")),
     artifactId: v.optional(v.string()),
     metadata: v.optional(v.any()),

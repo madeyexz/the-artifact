@@ -353,7 +353,7 @@ describe("Concurrent quota enforcement", () => {
         },
         body: "<h1>Fourth artifact - blocked</h1>",
       });
-      expect(r2.status).toBe(403);
+      expect(r2.status).toBe(402);
 
       // Verify total active artifacts is exactly at limit
       const artifactCount = await t.run(async (ctx) => {
