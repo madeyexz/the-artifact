@@ -184,6 +184,11 @@ export default function DashboardPage() {
                 Manage Billing
               </a>
             )}
+            {profile.plan === "pro" && !profile.billingPortalUrl && (
+              <span className="text-sm text-gray-500 px-4 py-2">
+                Contact support for billing inquiries
+              </span>
+            )}
           </div>
         </div>
 

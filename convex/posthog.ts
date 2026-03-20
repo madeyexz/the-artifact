@@ -1,12 +1,13 @@
+"use node";
+
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
+import { PostHog } from "posthog-node";
 
 /**
- * PostHog event forwarding via the Capture API.
+ * PostHog event forwarding via the posthog-node SDK.
  *
- * Uses fetch() (available in the default Convex runtime) to POST events
- * to PostHog's /capture endpoint. No "use node" directive needed.
- *
+ * Uses "use node" directive since posthog-node requires Node.js runtime.
  * If POSTHOG_API_KEY env var is not set, the action is a no-op.
  */
 export const forwardEventToPostHog = internalAction({
@@ -35,22 +36,21 @@ export const forwardEventToPostHog = internalAction({
       properties.metadata = args.metadata;
     }
 
-    const body = JSON.stringify({
-      api_key: apiKey,
-      event: args.type,
-      distinct_id: distinctId,
-      properties,
-      timestamp: new Date(args.timestamp).toISOString(),
+    const client = new PostHog(apiKey, {
+      host: "https://us.i.posthog.com",
     });
 
     try {
-      await fetch("https://us.i.posthog.com/capture/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
+      client.capture({
+        distinctId,
+        event: args.type,
+        properties,
+        timestamp: new Date(args.timestamp),
       });
+
+      await client.shutdown();
     } catch {
-      // Silently swallow fetch errors — analytics should never break the app
+      // Silently swallow errors — analytics should never break the app
     }
   },
 });

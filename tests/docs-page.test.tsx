@@ -91,10 +91,11 @@ describe("DocsPage", () => {
     expect(screen.getByText("429")).toBeDefined();
   });
 
-  it("documents 402/403 paywall error code (VAL-MKT-011)", () => {
+  it("documents 403 paywall error code (VAL-MKT-011)", () => {
     render(<DocsPage />);
-    expect(screen.getByText("402")).toBeDefined();
     expect(screen.getByText("403")).toBeDefined();
+    // 402 should NOT appear (API returns 403, not 402)
+    expect(screen.queryByText("402")).toBeNull();
   });
 
   it("includes auth flow instructions with sign up link", () => {

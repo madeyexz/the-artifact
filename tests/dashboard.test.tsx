@@ -390,6 +390,35 @@ describe("DashboardPage", () => {
     expect(billingLink.getAttribute("target")).toBe("_blank");
   });
 
+  it("shows billing portal fallback for pro users without portal URL", () => {
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation(
+      (queryRef: string) => {
+        if (queryRef === "getUserProfile") {
+          return {
+            email: "test@example.com",
+            isVerified: true,
+            hasApiKey: true,
+            plan: "pro",
+            // No billingPortalUrl
+          };
+        }
+        return [];
+      },
+    );
+
+    render(<DashboardPage />);
+
+    // Should show fallback message
+    expect(screen.getByText(/contact support for billing/i)).toBeDefined();
+    // Should NOT show the manage billing link
+    const billingLinks = screen.queryAllByRole("link", { name: /manage billing/i });
+    expect(billingLinks.length).toBe(0);
+  });
+
   it("does NOT show billing portal link for free users", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
       if (key === "msa_session") return TEST_SESSION_TOKEN;

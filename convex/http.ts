@@ -702,11 +702,26 @@ app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
   const customerId = String(payload.data.attributes.customer_id);
   const customerPortalUrl = payload.data.attributes.urls?.customer_portal;
 
+  // Helper: check if error is from an unmatched customer (invalid/unknown user ID).
+  // This includes Convex argument validation errors for invalid IDs.
+  function isUnmatchedCustomerError(error: unknown): boolean {
+    if (error instanceof Error) {
+      const msg = error.message.toLowerCase();
+      // Convex throws argument validation errors for invalid IDs
+      if (msg.includes("is not a valid id") || msg.includes("argument") || msg.includes("validator")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // 4. Route by event_name
+  // Return 200 for explicitly ignored events (unknown type, unmatched customer).
+  // Return 500 on unexpected mutation errors so LemonSqueezy retries.
   switch (eventName) {
     case "subscription_created": {
       if (!userId) {
-        // No user_id in custom data — handle gracefully
+        // No user_id in custom data — explicitly ignored (unmatched customer)
         return c.json({ received: true }, 200);
       }
       try {
@@ -715,8 +730,14 @@ app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
           customerId,
           customerPortalUrl,
         });
-      } catch {
-        // User not found or invalid ID — handled gracefully
+      } catch (error: unknown) {
+        if (isUnmatchedCustomerError(error)) {
+          // Invalid user ID — treated as unmatched customer, return 200
+          return c.json({ received: true }, 200);
+        }
+        // Unexpected error — return 500 so LemonSqueezy retries
+        console.error("Webhook subscription_created mutation error:", error);
+        return c.json({ error: "Internal server error" }, 500);
       }
       break;
     }
@@ -731,8 +752,12 @@ app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
           status: payload.data.attributes.status,
           customerPortalUrl,
         });
-      } catch {
-        // Handled gracefully
+      } catch (error: unknown) {
+        if (isUnmatchedCustomerError(error)) {
+          return c.json({ received: true }, 200);
+        }
+        console.error("Webhook subscription_updated mutation error:", error);
+        return c.json({ error: "Internal server error" }, 500);
       }
       break;
     }
@@ -746,13 +771,17 @@ app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
           customerId,
           customerPortalUrl,
         });
-      } catch {
-        // Handled gracefully
+      } catch (error: unknown) {
+        if (isUnmatchedCustomerError(error)) {
+          return c.json({ received: true }, 200);
+        }
+        console.error("Webhook subscription_expired mutation error:", error);
+        return c.json({ error: "Internal server error" }, 500);
       }
       break;
     }
     default:
-      // Unknown event — return 200 safely
+      // Unknown event — explicitly ignored, return 200 safely
       break;
   }
 
