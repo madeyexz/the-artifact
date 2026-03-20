@@ -85,32 +85,41 @@ describe("Per-API-key rate limiting on /v1/* endpoints", () => {
   });
 
   it("rate limit resets after cooldown period", async () => {
-    const t = convexTest(schema, modules);
-    const { apiKey } = await seedUser(t, { plan: "free" });
+    vi.useFakeTimers();
+    try {
+      const t = convexTest(schema, modules);
+      const { apiKey } = await seedUser(t, { plan: "free" });
 
-    // Exhaust the rate limit
-    for (let i = 0; i < 60; i++) {
-      await t.fetch("/v1/artifacts", {
+      // Exhaust the rate limit
+      for (let i = 0; i < 60; i++) {
+        await t.fetch("/v1/artifacts", {
+          method: "GET",
+          headers: { Authorization: `Bearer ${apiKey}` },
+        });
+      }
+
+      // Verify we're rate limited
+      const limited = await t.fetch("/v1/artifacts", {
         method: "GET",
         headers: { Authorization: `Bearer ${apiKey}` },
       });
+      expect(limited.status).toBe(429);
+      const retryAfter = Number(limited.headers.get("Retry-After"));
+      expect(retryAfter).toBeGreaterThan(0);
+      expect(retryAfter).toBeLessThanOrEqual(60);
+
+      // Advance time past the cooldown period (token bucket refills over 1 minute)
+      vi.advanceTimersByTime(61 * 1000);
+
+      // After cooldown, the rate limit should be reset — request should succeed
+      const afterCooldown = await t.fetch("/v1/artifacts", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
+      expect(afterCooldown.status).toBe(200);
+    } finally {
+      vi.useRealTimers();
     }
-
-    // Verify we're rate limited
-    const limited = await t.fetch("/v1/artifacts", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
-    expect(limited.status).toBe(429);
-
-    // Advance time past the rate limit window (token bucket refills)
-    // We need to manually reset or wait. For convex-test, we can directly
-    // clear the rateLimits table to simulate time passing (since convex-test
-    // doesn't advance Date.now() easily).
-    // Instead, let's verify the retry-after is reasonable.
-    const retryAfter = Number(limited.headers.get("Retry-After"));
-    expect(retryAfter).toBeGreaterThan(0);
-    expect(retryAfter).toBeLessThanOrEqual(60); // Should be at most 60 seconds for 60 req/min
   });
 
   it("Pro user has higher rate limit than free user", async () => {
