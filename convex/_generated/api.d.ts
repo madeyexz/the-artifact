@@ -11,6 +11,8 @@
 import type * as abuse from "../abuse.js";
 import type * as artifacts from "../artifacts.js";
 import type * as auth from "../auth.js";
+import type * as billing from "../billing.js";
+import type * as billingActions from "../billingActions.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
 import type * as events from "../events.js";
@@ -29,6 +31,8 @@ declare const fullApi: ApiFromModules<{
   abuse: typeof abuse;
   artifacts: typeof artifacts;
   auth: typeof auth;
+  billing: typeof billing;
+  billingActions: typeof billingActions;
   crons: typeof crons;
   dashboard: typeof dashboard;
   events: typeof events;

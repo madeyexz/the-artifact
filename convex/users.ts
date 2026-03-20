@@ -58,3 +58,15 @@ export const getUserByApiKeyHash = internalQuery({
       .unique();
   },
 });
+
+/**
+ * Look up a user by their Convex document ID. Internal only.
+ */
+export const getUserById = internalQuery({
+  args: {
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.userId);
+  },
+});

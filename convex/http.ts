@@ -623,4 +623,132 @@ app.post("/admin/abuse-report", async (c: AppContext) => {
   return c.json({ success: true }, 200);
 });
 
+// --- POST /webhooks/lemonsqueezy — LemonSqueezy webhook handler ---
+app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
+  const webhookSecret = process.env.LEMONSQUEEZY_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    return c.json({ error: "Webhook secret not configured" }, 500);
+  }
+
+  // 1. Get raw body and signature header
+  const rawBody = await c.req.text();
+  const signatureHeader = c.req.header("X-Signature") ?? "";
+
+  if (!rawBody || !signatureHeader) {
+    return c.json({ error: "Invalid signature" }, 401);
+  }
+
+  // 2. Verify HMAC-SHA256 signature using Web Crypto API
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(webhookSecret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signatureBuffer = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(rawBody),
+  );
+  const computedSignature = Array.from(new Uint8Array(signatureBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+  // Constant-time comparison
+  if (computedSignature.length !== signatureHeader.length) {
+    return c.json({ error: "Invalid signature" }, 401);
+  }
+  let mismatch = 0;
+  for (let i = 0; i < computedSignature.length; i++) {
+    mismatch |= computedSignature.charCodeAt(i) ^ signatureHeader.charCodeAt(i);
+  }
+  if (mismatch !== 0) {
+    return c.json({ error: "Invalid signature" }, 401);
+  }
+
+  // 3. Parse payload
+  let payload: {
+    meta: {
+      event_name: string;
+      custom_data?: Record<string, string>;
+    };
+    data: {
+      id: string;
+      attributes: {
+        customer_id: number;
+        status: string;
+        cancelled: boolean;
+        ends_at: string | null;
+        [key: string]: unknown;
+      };
+    };
+  };
+
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return c.json({ error: "Invalid JSON" }, 400);
+  }
+
+  const eventName = payload.meta.event_name;
+  const customData = payload.meta.custom_data;
+  const userId = customData?.user_id;
+  const customerId = String(payload.data.attributes.customer_id);
+
+  // 4. Route by event_name
+  switch (eventName) {
+    case "subscription_created": {
+      if (!userId) {
+        // No user_id in custom data — handle gracefully
+        return c.json({ received: true }, 200);
+      }
+      try {
+        await c.env.runMutation(internal.billing.handleSubscriptionCreated, {
+          userId: userId as Id<"users">,
+          customerId,
+        });
+      } catch {
+        // User not found or invalid ID — handled gracefully
+      }
+      break;
+    }
+    case "subscription_updated": {
+      if (!userId) {
+        return c.json({ received: true }, 200);
+      }
+      try {
+        await c.env.runMutation(internal.billing.handleSubscriptionUpdated, {
+          userId: userId as Id<"users">,
+          customerId,
+          status: payload.data.attributes.status,
+        });
+      } catch {
+        // Handled gracefully
+      }
+      break;
+    }
+    case "subscription_expired": {
+      if (!userId) {
+        return c.json({ received: true }, 200);
+      }
+      try {
+        await c.env.runMutation(internal.billing.handleSubscriptionExpired, {
+          userId: userId as Id<"users">,
+          customerId,
+        });
+      } catch {
+        // Handled gracefully
+      }
+      break;
+    }
+    default:
+      // Unknown event — return 200 safely
+      break;
+  }
+
+  return c.json({ received: true }, 200);
+});
+
 export default new HttpRouterWithHono(app);
