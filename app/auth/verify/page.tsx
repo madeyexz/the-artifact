@@ -34,6 +34,8 @@ export default function VerifyPage() {
       const result = await verifyMagicLink({ email, token });
       if (result.success && result.apiKey) {
         setApiKey(result.apiKey);
+        // Store email for dashboard auth
+        localStorage.setItem("msa_email", email);
       } else {
         setError(result.error || "Verification failed");
       }

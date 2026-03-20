@@ -10,6 +10,7 @@
 
 import type * as artifacts from "../artifacts.js";
 import type * as auth from "../auth.js";
+import type * as dashboard from "../dashboard.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as magicLink from "../magicLink.js";
@@ -24,6 +25,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   artifacts: typeof artifacts;
   auth: typeof auth;
+  dashboard: typeof dashboard;
   events: typeof events;
   http: typeof http;
   magicLink: typeof magicLink;
