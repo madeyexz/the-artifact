@@ -44,10 +44,18 @@ export default defineSchema({
       v.literal("paywall_hit"),
       v.literal("plan_upgraded"),
       v.literal("artifact_deleted"),
+      v.literal("artifact_takedown"),
     ),
     userId: v.optional(v.id("users")),
     artifactId: v.optional(v.string()),
     metadata: v.optional(v.any()),
     timestamp: v.number(),
   }),
+
+  abuseReports: defineTable({
+    artifactId: v.string(),
+    reporterEmail: v.string(),
+    reason: v.string(),
+    createdAt: v.number(),
+  }).index("by_artifactId", ["artifactId"]),
 });
