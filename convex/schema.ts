@@ -13,6 +13,7 @@ export default defineSchema({
     sessionToken: v.optional(v.string()),
     plan: v.union(v.literal("free"), v.literal("pro")),
     lemonSqueezyCustomerId: v.optional(v.string()),
+    lemonSqueezyCustomerPortalUrl: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

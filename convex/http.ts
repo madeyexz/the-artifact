@@ -681,6 +681,10 @@ app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
         status: string;
         cancelled: boolean;
         ends_at: string | null;
+        urls?: {
+          update_payment_method?: string;
+          customer_portal?: string;
+        };
         [key: string]: unknown;
       };
     };
@@ -696,6 +700,7 @@ app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
   const customData = payload.meta.custom_data;
   const userId = customData?.user_id;
   const customerId = String(payload.data.attributes.customer_id);
+  const customerPortalUrl = payload.data.attributes.urls?.customer_portal;
 
   // 4. Route by event_name
   switch (eventName) {
@@ -708,6 +713,7 @@ app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
         await c.env.runMutation(internal.billing.handleSubscriptionCreated, {
           userId: userId as Id<"users">,
           customerId,
+          customerPortalUrl,
         });
       } catch {
         // User not found or invalid ID — handled gracefully
@@ -723,6 +729,7 @@ app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
           userId: userId as Id<"users">,
           customerId,
           status: payload.data.attributes.status,
+          customerPortalUrl,
         });
       } catch {
         // Handled gracefully
@@ -737,6 +744,7 @@ app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
         await c.env.runMutation(internal.billing.handleSubscriptionExpired, {
           userId: userId as Id<"users">,
           customerId,
+          customerPortalUrl,
         });
       } catch {
         // Handled gracefully

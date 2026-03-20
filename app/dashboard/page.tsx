@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useQuery, useMutation } from "convex/react";
+import { useQuery, useMutation, useAction } from "convex/react";
 import { useRouter } from "next/navigation";
 import { api } from "@/convex/_generated/api";
 
@@ -31,6 +31,8 @@ export default function DashboardPage() {
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [isUpgrading, setIsUpgrading] = useState(false);
+  const [upgradeError, setUpgradeError] = useState<string | null>(null);
 
   // Read session token from localStorage on mount
   useEffect(() => {
@@ -51,6 +53,7 @@ export default function DashboardPage() {
     sessionToken ? { sessionToken } : "skip",
   );
   const regenerateApiKeyMutation = useMutation(api.magicLink.regenerateApiKey);
+  const createCheckoutAction = useAction(api.dashboardActions.createCheckout);
 
   // Redirect if not verified or user not found
   useEffect(() => {
@@ -107,6 +110,24 @@ export default function DashboardPage() {
     }
   }
 
+  async function handleUpgrade() {
+    if (!sessionToken) return;
+    setIsUpgrading(true);
+    setUpgradeError(null);
+
+    try {
+      const checkoutUrl = await createCheckoutAction({ sessionToken });
+      // Redirect to LemonSqueezy checkout
+      window.location.href = checkoutUrl;
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Failed to create checkout";
+      setUpgradeError(message);
+    } finally {
+      setIsUpgrading(false);
+    }
+  }
+
   async function handleRegenerate() {
     if (!sessionToken) return;
     setIsRegenerating(true);
@@ -145,15 +166,33 @@ export default function DashboardPage() {
               {profile.plan === "pro" ? "Pro" : "Free"}
             </span>
             {profile.plan === "free" && (
-              <a
-                href="#upgrade"
-                className="text-sm bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors"
+              <button
+                onClick={handleUpgrade}
+                disabled={isUpgrading}
+                className="text-sm bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors"
               >
-                Upgrade to Pro
+                {isUpgrading ? "Redirecting..." : "Upgrade to Pro"}
+              </button>
+            )}
+            {profile.plan === "pro" && profile.billingPortalUrl && (
+              <a
+                href={profile.billingPortalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm bg-gray-100 text-gray-800 px-4 py-2 rounded-md hover:bg-gray-200 transition-colors"
+              >
+                Manage Billing
               </a>
             )}
           </div>
         </div>
+
+        {/* Upgrade error message */}
+        {upgradeError && (
+          <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4">
+            <p className="text-sm text-red-600">{upgradeError}</p>
+          </div>
+        )}
 
         {/* Quota indicator for free users */}
         {profile.plan === "free" && (

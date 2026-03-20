@@ -19,9 +19,11 @@ vi.mock("next/navigation", () => ({
 // Mock convex/react
 const mockUseQuery = vi.fn();
 const mockUseMutation = vi.fn();
+const mockUseAction = vi.fn();
 vi.mock("convex/react", () => ({
   useQuery: (...args: unknown[]) => mockUseQuery(...args),
   useMutation: (...args: unknown[]) => mockUseMutation(...args),
+  useAction: (...args: unknown[]) => mockUseAction(...args),
   ConvexProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -34,6 +36,9 @@ vi.mock("@/convex/_generated/api", () => ({
     },
     magicLink: {
       regenerateApiKey: "regenerateApiKey",
+    },
+    dashboardActions: {
+      createCheckout: "createCheckout",
     },
   },
 }));
@@ -55,11 +60,13 @@ import DashboardPage from "@/app/dashboard/page";
 
 describe("DashboardPage", () => {
   const mockRegenerate = vi.fn();
+  const mockCreateCheckout = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     localStorageMock.clear();
     mockUseMutation.mockReturnValue(mockRegenerate);
+    mockUseAction.mockReturnValue(mockCreateCheckout);
   });
 
   afterEach(() => {
@@ -256,7 +263,7 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Pro")).toBeDefined();
   });
 
-  it("shows upgrade CTA for free users", () => {
+  it("shows upgrade CTA button for free users (VAL-BILL-011, VAL-DASH-011)", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
       if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
@@ -277,10 +284,58 @@ describe("DashboardPage", () => {
 
     render(<DashboardPage />);
 
-    expect(screen.getByText(/upgrade/i)).toBeDefined();
+    const upgradeButton = screen.getByRole("button", { name: /upgrade to pro/i });
+    expect(upgradeButton).toBeDefined();
   });
 
-  it("does NOT show upgrade CTA for pro users", () => {
+  it("upgrade button triggers checkout action", async () => {
+    const user = userEvent.setup();
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation(
+      (queryRef: string) => {
+        if (queryRef === "getUserProfile") {
+          return {
+            email: "test@example.com",
+            isVerified: true,
+            hasApiKey: true,
+            plan: "free",
+          };
+        }
+        return [];
+      },
+    );
+    // Mock the checkout action to return a URL
+    mockCreateCheckout.mockResolvedValue("https://store.lemonsqueezy.com/checkout/custom/test-checkout");
+
+    // Mock window.location.href setter
+    const locationHrefSpy = vi.spyOn(window, "location", "get").mockReturnValue({
+      ...window.location,
+      href: "http://localhost:3001/dashboard",
+    } as Location);
+    const hrefSetter = vi.fn();
+    Object.defineProperty(window.location, "href", {
+      set: hrefSetter,
+      configurable: true,
+    });
+
+    render(<DashboardPage />);
+
+    const upgradeButton = screen.getByRole("button", { name: /upgrade to pro/i });
+    await user.click(upgradeButton);
+
+    await waitFor(() => {
+      expect(mockCreateCheckout).toHaveBeenCalledWith({
+        sessionToken: TEST_SESSION_TOKEN,
+      });
+    });
+
+    locationHrefSpy.mockRestore();
+  });
+
+  it("does NOT show upgrade CTA for pro users (VAL-DASH-012)", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
       if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
@@ -293,6 +348,7 @@ describe("DashboardPage", () => {
             isVerified: true,
             hasApiKey: true,
             plan: "pro",
+            billingPortalUrl: "https://app.lemonsqueezy.com/portal",
           };
         }
         return [];
@@ -304,6 +360,59 @@ describe("DashboardPage", () => {
     // No "upgrade" text should appear for pro users
     const upgradeElements = screen.queryAllByText(/upgrade to pro/i);
     expect(upgradeElements.length).toBe(0);
+  });
+
+  it("shows billing portal link for pro users (VAL-BILL-012)", () => {
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation(
+      (queryRef: string) => {
+        if (queryRef === "getUserProfile") {
+          return {
+            email: "test@example.com",
+            isVerified: true,
+            hasApiKey: true,
+            plan: "pro",
+            billingPortalUrl: "https://app.lemonsqueezy.com/portal",
+          };
+        }
+        return [];
+      },
+    );
+
+    render(<DashboardPage />);
+
+    const billingLink = screen.getByRole("link", { name: /manage billing/i });
+    expect(billingLink).toBeDefined();
+    expect(billingLink.getAttribute("href")).toBe("https://app.lemonsqueezy.com/portal");
+    expect(billingLink.getAttribute("target")).toBe("_blank");
+  });
+
+  it("does NOT show billing portal link for free users", () => {
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation(
+      (queryRef: string) => {
+        if (queryRef === "getUserProfile") {
+          return {
+            email: "test@example.com",
+            isVerified: true,
+            hasApiKey: true,
+            plan: "free",
+          };
+        }
+        return [];
+      },
+    );
+
+    render(<DashboardPage />);
+
+    const billingLinks = screen.queryAllByRole("link", { name: /manage billing/i });
+    expect(billingLinks.length).toBe(0);
   });
 
   it("shows quota indicator for free users", () => {

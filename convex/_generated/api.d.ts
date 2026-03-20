@@ -15,6 +15,7 @@ import type * as billing from "../billing.js";
 import type * as billingActions from "../billingActions.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
+import type * as dashboardActions from "../dashboardActions.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as magicLink from "../magicLink.js";
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   billingActions: typeof billingActions;
   crons: typeof crons;
   dashboard: typeof dashboard;
+  dashboardActions: typeof dashboardActions;
   events: typeof events;
   http: typeof http;
   magicLink: typeof magicLink;

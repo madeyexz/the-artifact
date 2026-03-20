@@ -36,6 +36,7 @@ export const handleSubscriptionCreated = internalMutation({
   args: {
     userId: v.id("users"),
     customerId: v.string(),
+    customerPortalUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await ctx.db.get(args.userId);
@@ -55,6 +56,7 @@ export const handleSubscriptionCreated = internalMutation({
     await ctx.db.patch(args.userId, {
       plan: "pro",
       lemonSqueezyCustomerId: args.customerId,
+      lemonSqueezyCustomerPortalUrl: args.customerPortalUrl,
       updatedAt: now,
     });
 
@@ -97,6 +99,7 @@ export const handleSubscriptionUpdated = internalMutation({
     userId: v.id("users"),
     customerId: v.string(),
     status: v.string(),
+    customerPortalUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await ctx.db.get(args.userId);
@@ -107,10 +110,11 @@ export const handleSubscriptionUpdated = internalMutation({
     const newPlan = mapSubscriptionToPlan(args.status);
     const now = Date.now();
 
-    // Update customer ID and plan
+    // Update customer ID, plan, and portal URL
     await ctx.db.patch(args.userId, {
       plan: newPlan,
       lemonSqueezyCustomerId: args.customerId,
+      lemonSqueezyCustomerPortalUrl: args.customerPortalUrl,
       updatedAt: now,
     });
 
@@ -169,6 +173,7 @@ export const handleSubscriptionExpired = internalMutation({
   args: {
     userId: v.id("users"),
     customerId: v.string(),
+    customerPortalUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await ctx.db.get(args.userId);

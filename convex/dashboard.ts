@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { query, internalQuery } from "./_generated/server";
 
 /**
  * Get the authenticated user's profile for the dashboard.
@@ -26,6 +26,7 @@ export const getUserProfile = query({
       isVerified: !!user.emailVerifiedAt,
       hasApiKey: !!user.apiKeyHash,
       plan: user.plan,
+      billingPortalUrl: user.plan === "pro" ? user.lemonSqueezyCustomerPortalUrl : undefined,
     };
   },
 });
@@ -68,5 +69,31 @@ export const listMyArtifacts = query({
         expiresAt: a.expiresAt,
       }))
       .sort((a, b) => b.createdAt - a.createdAt);
+  },
+});
+
+/**
+ * Internal query to get user by session token.
+ * Used by dashboardActions to validate session before creating checkout.
+ */
+export const getUserBySession = internalQuery({
+  args: {
+    sessionToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_sessionToken", (q) => q.eq("sessionToken", args.sessionToken))
+      .unique();
+
+    if (!user) {
+      return null;
+    }
+
+    return {
+      _id: user._id,
+      email: user.email,
+      plan: user.plan,
+    };
   },
 });
