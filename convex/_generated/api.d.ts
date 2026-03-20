@@ -15,6 +15,7 @@ import type * as dashboard from "../dashboard.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as magicLink from "../magicLink.js";
+import type * as rateLimit from "../rateLimit.js";
 import type * as users from "../users.js";
 
 import type {
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   events: typeof events;
   http: typeof http;
   magicLink: typeof magicLink;
+  rateLimit: typeof rateLimit;
   users: typeof users;
 }>;
 

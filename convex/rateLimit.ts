@@ -1,0 +1,101 @@
+import { v } from "convex/values";
+import { internalMutation } from "./_generated/server";
+import {
+  defineRateLimits,
+  type RateLimitConfig,
+} from "convex-helpers/server/rateLimit";
+
+const MINUTE = 60 * 1000;
+
+/**
+ * Rate limit configurations.
+ *
+ * - apiKeyFree: Per-API-key limit for free tier users (60 req/min)
+ * - apiKeyPro: Per-API-key limit for pro tier users (120 req/min)
+ * - ipServing: Per-IP limit on artifact serving endpoint (120 req/min)
+ */
+
+export const FREE_RATE_LIMIT: RateLimitConfig = {
+  kind: "token bucket",
+  rate: 60,
+  period: MINUTE,
+  capacity: 60,
+};
+
+export const PRO_RATE_LIMIT: RateLimitConfig = {
+  kind: "token bucket",
+  rate: 120,
+  period: MINUTE,
+  capacity: 120,
+};
+
+export const IP_SERVING_RATE_LIMIT: RateLimitConfig = {
+  kind: "token bucket",
+  rate: 120,
+  period: MINUTE,
+  capacity: 120,
+};
+
+export const { rateLimit, checkRateLimit, resetRateLimit } = defineRateLimits({
+  apiKeyFree: FREE_RATE_LIMIT,
+  apiKeyPro: PRO_RATE_LIMIT,
+  ipServing: IP_SERVING_RATE_LIMIT,
+});
+
+/**
+ * Consume a rate limit token for an API key.
+ * Called from HTTP actions before processing the request.
+ *
+ * Returns { ok: true } if allowed, or { ok: false, retryAfter: number }
+ * where retryAfter is the epoch ms when a retry could succeed.
+ */
+export const consumeApiKeyRateLimit = internalMutation({
+  args: {
+    apiKeyHash: v.string(),
+    plan: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const name = args.plan === "pro" ? "apiKeyPro" : "apiKeyFree";
+    const result = await rateLimit(ctx, {
+      name,
+      key: args.apiKeyHash,
+    });
+
+    if (!result.ok) {
+      return {
+        ok: false as const,
+        retryAfter: result.retryAt ?? Date.now() + 1000,
+      };
+    }
+
+    return { ok: true as const, retryAfter: undefined };
+  },
+});
+
+/**
+ * Consume a rate limit token for an IP address on the serving endpoint.
+ * Called from HTTP actions before serving artifacts.
+ *
+ * Returns { ok: true } if allowed, or { ok: false, retryAfter: number }
+ * where retryAfter is the epoch ms when a retry could succeed.
+ */
+export const consumeIpRateLimit = internalMutation({
+  args: {
+    ip: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const result = await rateLimit(ctx, {
+      name: "ipServing",
+      key: args.ip,
+    });
+
+    if (!result.ok) {
+      return {
+        ok: false as const,
+        retryAfter: result.retryAt ?? Date.now() + 1000,
+      };
+    }
+
+    return { ok: true as const, retryAfter: undefined };
+  },
+});

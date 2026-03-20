@@ -11,6 +11,23 @@ import {
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 
+/** Helper: build a 429 JSON response with Retry-After header */
+function rateLimitResponse(retryAfterMs: number): Response {
+  const retryAfterSecs = Math.ceil(
+    Math.max(0, retryAfterMs - Date.now()) / 1000,
+  );
+  return new Response(
+    JSON.stringify({ error: "Rate limit exceeded. Try again later." }),
+    {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json",
+        "Retry-After": String(Math.max(1, retryAfterSecs)),
+      },
+    },
+  );
+}
+
 type AppContext = Context<{
   Bindings: {
     [Name in keyof ActionCtx]: ActionCtx[Name];
@@ -56,6 +73,7 @@ async function authenticateBearer(
 ): Promise<{
   userId: Id<"users">;
   plan: string;
+  apiKeyHash: string;
 } | null> {
   const authHeader = c.req.header("Authorization");
   if (!authHeader) {
@@ -80,7 +98,23 @@ async function authenticateBearer(
     return null;
   }
 
-  return { userId: user._id, plan: user.plan };
+  return { userId: user._id, plan: user.plan, apiKeyHash };
+}
+
+// --- Helper: Check per-API-key rate limit (returns 429 Response or null) ---
+async function checkApiKeyRateLimit(
+  c: AppContext,
+  apiKeyHash: string,
+  plan: string,
+): Promise<Response | null> {
+  const result = await c.env.runMutation(
+    internal.rateLimit.consumeApiKeyRateLimit,
+    { apiKeyHash, plan },
+  );
+  if (!result.ok) {
+    return rateLimitResponse(result.retryAfter!);
+  }
+  return null;
 }
 
 // --- Helper: Check if error is a quota exceeded ConvexError ---
@@ -115,6 +149,28 @@ const ARTIFACT_NOT_FOUND_CONTENT_TYPE = "text/plain; charset=utf-8";
 
 // --- GET /a/:id — Public artifact serving ---
 app.get("/a/:id", async (c: AppContext) => {
+  // Check per-IP rate limit (use X-Forwarded-For or fallback to "unknown")
+  const ip =
+    c.req.header("X-Forwarded-For")?.split(",")[0]?.trim() ||
+    c.req.header("X-Real-IP") ||
+    "unknown";
+  const ipRateResult = await c.env.runMutation(
+    internal.rateLimit.consumeIpRateLimit,
+    { ip },
+  );
+  if (!ipRateResult.ok) {
+    const retryAfterSecs = Math.ceil(
+      Math.max(0, ipRateResult.retryAfter! - Date.now()) / 1000,
+    );
+    return new Response("Rate limit exceeded. Try again later.", {
+      status: 429,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Retry-After": String(Math.max(1, retryAfterSecs)),
+      },
+    });
+  }
+
   const artifactId = c.req.param("id") as string;
 
   // Look up artifact
@@ -185,6 +241,10 @@ app.post("/v1/artifacts", async (c: AppContext) => {
   if (!auth) {
     return jsonError(c, 401, "Unauthorized");
   }
+
+  // 1b. Check per-API-key rate limit
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
 
   // 2. Validate Content-Type
   const contentType = c.req.header("Content-Type");
@@ -302,6 +362,10 @@ app.put("/v1/artifacts/:id", async (c: AppContext) => {
     return jsonError(c, 401, "Unauthorized");
   }
 
+  // 1b. Check per-API-key rate limit
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
   // 2. Validate Content-Type
   const contentType = c.req.header("Content-Type");
   if (!contentType || !contentType.toLowerCase().startsWith("text/html")) {
@@ -378,6 +442,10 @@ app.get("/v1/artifacts", async (c: AppContext) => {
     return jsonError(c, 401, "Unauthorized");
   }
 
+  // 1b. Check per-API-key rate limit
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
   // 2. Query user's active artifacts
   const artifacts = await c.env.runQuery(internal.artifacts.listUserArtifacts, {
     ownerId: auth.userId,
@@ -402,6 +470,10 @@ app.delete("/v1/artifacts/:id", async (c: AppContext) => {
   if (!auth) {
     return jsonError(c, 401, "Unauthorized");
   }
+
+  // 1b. Check per-API-key rate limit
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
 
   const artifactId = c.req.param("id") as string;
 
