@@ -112,3 +112,39 @@ export const getByArtifactId = internalQuery({
       .unique();
   },
 });
+
+/**
+ * Record a view for an artifact: increment viewCount, update lastViewedAt,
+ * and emit an artifact_viewed event.
+ * Designed to be called via ctx.scheduler.runAfter(0, ...) for non-blocking tracking.
+ */
+export const recordView = internalMutation({
+  args: {
+    artifactId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const artifact = await ctx.db
+      .query("artifacts")
+      .withIndex("by_artifactId", (q) => q.eq("artifactId", args.artifactId))
+      .unique();
+
+    if (!artifact) {
+      return;
+    }
+
+    const now = Date.now();
+
+    // Increment view count and update lastViewedAt
+    await ctx.db.patch(artifact._id, {
+      viewCount: artifact.viewCount + 1,
+      lastViewedAt: now,
+    });
+
+    // Emit artifact_viewed event
+    await ctx.db.insert("events", {
+      type: "artifact_viewed",
+      artifactId: args.artifactId,
+      timestamp: now,
+    });
+  },
+});

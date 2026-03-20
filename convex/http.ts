@@ -109,6 +109,75 @@ function isQuotaExceededError(error: unknown): boolean {
   return false;
 }
 
+// --- Constant: standard 404 response for artifact serving ---
+const ARTIFACT_NOT_FOUND_BODY = "Not Found";
+const ARTIFACT_NOT_FOUND_CONTENT_TYPE = "text/plain; charset=utf-8";
+
+// --- GET /a/:id — Public artifact serving ---
+app.get("/a/:id", async (c: AppContext) => {
+  const artifactId = c.req.param("id") as string;
+
+  // Look up artifact
+  const artifact = await c.env.runQuery(internal.artifacts.getByArtifactId, {
+    artifactId,
+  });
+
+  // Return identical 404 for missing, expired, or deleted artifacts (no info leakage)
+  if (!artifact) {
+    return new Response(ARTIFACT_NOT_FOUND_BODY, {
+      status: 404,
+      headers: { "Content-Type": ARTIFACT_NOT_FOUND_CONTENT_TYPE },
+    });
+  }
+
+  const now = Date.now();
+
+  // Check if deleted (including admin takedown)
+  if (artifact.deletedAt) {
+    return new Response(ARTIFACT_NOT_FOUND_BODY, {
+      status: 404,
+      headers: { "Content-Type": ARTIFACT_NOT_FOUND_CONTENT_TYPE },
+    });
+  }
+
+  // Check if expired
+  if (artifact.expiresAt && artifact.expiresAt <= now) {
+    return new Response(ARTIFACT_NOT_FOUND_BODY, {
+      status: 404,
+      headers: { "Content-Type": ARTIFACT_NOT_FOUND_CONTENT_TYPE },
+    });
+  }
+
+  // Retrieve HTML blob from storage
+  const blob = await c.env.storage.get(artifact.storageId);
+  if (!blob) {
+    return new Response(ARTIFACT_NOT_FOUND_BODY, {
+      status: 404,
+      headers: { "Content-Type": ARTIFACT_NOT_FOUND_CONTENT_TYPE },
+    });
+  }
+
+  const htmlBytes = await blob.arrayBuffer();
+
+  // Schedule non-blocking view tracking
+  await c.env.scheduler.runAfter(0, internal.artifacts.recordView, {
+    artifactId,
+  });
+
+  // Return HTML with security headers
+  return new Response(htmlBytes, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy":
+        "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src * data: blob:; font-src * data:; media-src * data: blob:; connect-src *",
+      "X-Frame-Options": "DENY",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "public, max-age=300, s-maxage=600",
+    },
+  });
+});
+
 // --- POST /v1/artifacts ---
 app.post("/v1/artifacts", async (c: AppContext) => {
   // 1. Authenticate
