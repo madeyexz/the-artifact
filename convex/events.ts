@@ -1,9 +1,13 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
+import { internal } from "./_generated/api";
 
 /**
  * Track an event. Internal only — called from other Convex functions.
  * Supports all event types defined in the schema.
+ *
+ * After inserting the event into the database, schedules a non-blocking
+ * action to forward the event to PostHog for analytics.
  */
 export const trackEvent = internalMutation({
   args: {
@@ -24,12 +28,23 @@ export const trackEvent = internalMutation({
     timestamp: v.number(),
   },
   handler: async (ctx, args) => {
-    return await ctx.db.insert("events", {
+    const eventId = await ctx.db.insert("events", {
       type: args.type,
       userId: args.userId,
       artifactId: args.artifactId,
       metadata: args.metadata,
       timestamp: args.timestamp,
     });
+
+    // Schedule non-blocking PostHog forwarding
+    await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
+      type: args.type,
+      userId: args.userId,
+      artifactId: args.artifactId,
+      metadata: args.metadata,
+      timestamp: args.timestamp,
+    });
+
+    return eventId;
   },
 });

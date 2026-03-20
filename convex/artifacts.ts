@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { internal } from "./_generated/api";
 
 const ARTIFACT_ID_LENGTH = 8;
 const ARTIFACT_ID_CHARS =
@@ -239,6 +240,13 @@ export const recordView = internalMutation({
 
     // Emit artifact_viewed event
     await ctx.db.insert("events", {
+      type: "artifact_viewed",
+      artifactId: args.artifactId,
+      timestamp: now,
+    });
+
+    // Forward to PostHog
+    await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
       type: "artifact_viewed",
       artifactId: args.artifactId,
       timestamp: now,

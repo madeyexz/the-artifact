@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { FREE_TIER_TTL_MS } from "./artifacts";
 
 /**
@@ -77,6 +78,13 @@ export const handleSubscriptionCreated = internalMutation({
       userId: args.userId,
       timestamp: now,
     });
+
+    // Forward to PostHog
+    await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
+      type: "plan_upgraded",
+      userId: args.userId,
+      timestamp: now,
+    });
   },
 });
 
@@ -124,6 +132,13 @@ export const handleSubscriptionUpdated = internalMutation({
 
       // Emit plan_upgraded event
       await ctx.db.insert("events", {
+        type: "plan_upgraded",
+        userId: args.userId,
+        timestamp: now,
+      });
+
+      // Forward to PostHog
+      await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
         type: "plan_upgraded",
         userId: args.userId,
         timestamp: now,

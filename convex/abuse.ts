@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation } from "./_generated/server";
+import { internal } from "./_generated/api";
 
 /**
  * Admin takedown: immediately hides an artifact by setting deletedAt.
@@ -39,6 +40,14 @@ export const adminTakedown = internalMutation({
 
     // Emit artifact_takedown event
     await ctx.db.insert("events", {
+      type: "artifact_takedown",
+      artifactId: args.artifactId,
+      metadata: { reason: args.reason },
+      timestamp: now,
+    });
+
+    // Forward to PostHog
+    await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
       type: "artifact_takedown",
       artifactId: args.artifactId,
       metadata: { reason: args.reason },

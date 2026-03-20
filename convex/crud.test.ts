@@ -282,8 +282,8 @@ describe("PUT /v1/artifacts/:id", () => {
     });
     const previousUpdatedAt = before!.updatedAt;
 
-    // Small delay to ensure timestamp differs
-    await new Promise((r) => setTimeout(r, 10));
+    // Advance fake timer to ensure timestamp differs
+    vi.advanceTimersByTime(10);
 
     await t.fetch(`/v1/artifacts/${artifactId}`, {
       method: "PUT",
