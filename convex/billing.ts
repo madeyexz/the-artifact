@@ -65,15 +65,12 @@ export const handleSubscriptionCreated = internalMutation({
 
     // Clear expiresAt on active artifacts in batches of ARTIFACT_BATCH_SIZE.
     // If there are more, schedule a continuation mutation to handle the rest.
-    const artifacts = await ctx.db
+    const result = await ctx.db
       .query("artifacts")
       .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-      .take(ARTIFACT_BATCH_SIZE + 1);
+      .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
 
-    const toProcess = artifacts.slice(0, ARTIFACT_BATCH_SIZE);
-    const hasMore = artifacts.length > ARTIFACT_BATCH_SIZE;
-
-    for (const artifact of toProcess) {
+    for (const artifact of result.page) {
       if (!artifact.deletedAt && artifact.expiresAt) {
         await ctx.db.patch(artifact._id, {
           expiresAt: undefined,
@@ -81,12 +78,12 @@ export const handleSubscriptionCreated = internalMutation({
       }
     }
 
-    if (hasMore) {
-      // Schedule continuation for remaining artifacts
+    if (!result.isDone) {
+      // Schedule continuation for remaining artifacts with cursor
       await ctx.scheduler.runAfter(
         0,
         internal.billing.batchClearExpiresAt,
-        { userId: args.userId },
+        { userId: args.userId, cursor: result.continueCursor },
       );
     }
 
@@ -137,15 +134,12 @@ export const handleSubscriptionUpdated = internalMutation({
     // Handle plan change side effects
     if (newPlan === "pro" && user.plan === "free") {
       // Upgrade: clear expiresAt on artifacts in batches
-      const artifacts = await ctx.db
+      const clearResult = await ctx.db
         .query("artifacts")
         .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-        .take(ARTIFACT_BATCH_SIZE + 1);
+        .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
 
-      const toProcess = artifacts.slice(0, ARTIFACT_BATCH_SIZE);
-      const hasMore = artifacts.length > ARTIFACT_BATCH_SIZE;
-
-      for (const artifact of toProcess) {
+      for (const artifact of clearResult.page) {
         if (!artifact.deletedAt && artifact.expiresAt) {
           await ctx.db.patch(artifact._id, {
             expiresAt: undefined,
@@ -153,11 +147,11 @@ export const handleSubscriptionUpdated = internalMutation({
         }
       }
 
-      if (hasMore) {
+      if (!clearResult.isDone) {
         await ctx.scheduler.runAfter(
           0,
           internal.billing.batchClearExpiresAt,
-          { userId: args.userId },
+          { userId: args.userId, cursor: clearResult.continueCursor },
         );
       }
 
@@ -176,15 +170,12 @@ export const handleSubscriptionUpdated = internalMutation({
       });
     } else if (newPlan === "free" && user.plan === "pro") {
       // Downgrade: set expiresAt on active artifacts in batches
-      const artifacts = await ctx.db
+      const setResult = await ctx.db
         .query("artifacts")
         .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-        .take(ARTIFACT_BATCH_SIZE + 1);
+        .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
 
-      const toProcess = artifacts.slice(0, ARTIFACT_BATCH_SIZE);
-      const hasMore = artifacts.length > ARTIFACT_BATCH_SIZE;
-
-      for (const artifact of toProcess) {
+      for (const artifact of setResult.page) {
         if (!artifact.deletedAt && !artifact.expiresAt) {
           await ctx.db.patch(artifact._id, {
             expiresAt: now + FREE_TIER_TTL_MS,
@@ -192,11 +183,11 @@ export const handleSubscriptionUpdated = internalMutation({
         }
       }
 
-      if (hasMore) {
+      if (!setResult.isDone) {
         await ctx.scheduler.runAfter(
           0,
           internal.billing.batchSetExpiresAt,
-          { userId: args.userId },
+          { userId: args.userId, cursor: setResult.continueCursor },
         );
       }
     }
@@ -228,15 +219,12 @@ export const handleSubscriptionExpired = internalMutation({
     });
 
     // Set expiresAt on active artifacts that don't have one, in batches
-    const artifacts = await ctx.db
+    const result = await ctx.db
       .query("artifacts")
       .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-      .take(ARTIFACT_BATCH_SIZE + 1);
+      .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
 
-    const toProcess = artifacts.slice(0, ARTIFACT_BATCH_SIZE);
-    const hasMore = artifacts.length > ARTIFACT_BATCH_SIZE;
-
-    for (const artifact of toProcess) {
+    for (const artifact of result.page) {
       if (!artifact.deletedAt && !artifact.expiresAt) {
         await ctx.db.patch(artifact._id, {
           expiresAt: now + FREE_TIER_TTL_MS,
@@ -244,11 +232,11 @@ export const handleSubscriptionExpired = internalMutation({
       }
     }
 
-    if (hasMore) {
+    if (!result.isDone) {
       await ctx.scheduler.runAfter(
         0,
         internal.billing.batchSetExpiresAt,
-        { userId: args.userId },
+        { userId: args.userId, cursor: result.continueCursor },
       );
     }
   },
@@ -257,34 +245,30 @@ export const handleSubscriptionExpired = internalMutation({
 /**
  * Batch continuation: clear expiresAt on remaining artifacts for a user.
  * Processes up to ARTIFACT_BATCH_SIZE artifacts per invocation,
- * scheduling itself again if more remain.
+ * scheduling itself again with the cursor if more remain.
  */
 export const batchClearExpiresAt = internalMutation({
   args: {
     userId: v.id("users"),
+    cursor: v.union(v.string(), v.null()),
   },
   handler: async (ctx, args) => {
-    const artifacts = await ctx.db
+    const result = await ctx.db
       .query("artifacts")
       .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-      .take(ARTIFACT_BATCH_SIZE + 1);
+      .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: args.cursor });
 
-    const toProcess = artifacts.slice(0, ARTIFACT_BATCH_SIZE);
-    const hasMore = artifacts.length > ARTIFACT_BATCH_SIZE;
-
-    let patched = 0;
-    for (const artifact of toProcess) {
+    for (const artifact of result.page) {
       if (!artifact.deletedAt && artifact.expiresAt) {
         await ctx.db.patch(artifact._id, { expiresAt: undefined });
-        patched++;
       }
     }
 
-    if (hasMore && patched > 0) {
+    if (!result.isDone) {
       await ctx.scheduler.runAfter(
         0,
         internal.billing.batchClearExpiresAt,
-        { userId: args.userId },
+        { userId: args.userId, cursor: result.continueCursor },
       );
     }
   },
@@ -293,35 +277,31 @@ export const batchClearExpiresAt = internalMutation({
 /**
  * Batch continuation: set expiresAt on remaining artifacts for a user.
  * Processes up to ARTIFACT_BATCH_SIZE artifacts per invocation,
- * scheduling itself again if more remain.
+ * scheduling itself again with the cursor if more remain.
  */
 export const batchSetExpiresAt = internalMutation({
   args: {
     userId: v.id("users"),
+    cursor: v.union(v.string(), v.null()),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
-    const artifacts = await ctx.db
+    const result = await ctx.db
       .query("artifacts")
       .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-      .take(ARTIFACT_BATCH_SIZE + 1);
+      .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: args.cursor });
 
-    const toProcess = artifacts.slice(0, ARTIFACT_BATCH_SIZE);
-    const hasMore = artifacts.length > ARTIFACT_BATCH_SIZE;
-
-    let patched = 0;
-    for (const artifact of toProcess) {
+    for (const artifact of result.page) {
       if (!artifact.deletedAt && !artifact.expiresAt) {
         await ctx.db.patch(artifact._id, { expiresAt: now + FREE_TIER_TTL_MS });
-        patched++;
       }
     }
 
-    if (hasMore && patched > 0) {
+    if (!result.isDone) {
       await ctx.scheduler.runAfter(
         0,
         internal.billing.batchSetExpiresAt,
-        { userId: args.userId },
+        { userId: args.userId, cursor: result.continueCursor },
       );
     }
   },

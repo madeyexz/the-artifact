@@ -610,6 +610,232 @@ describe("Webhook edge cases", () => {
 });
 
 // ============================================================================
+// Multi-batch cursor-based pagination
+// ============================================================================
+
+describe("Multi-batch cursor-based pagination", () => {
+  it("batchClearExpiresAt processes all artifacts across multiple batches via scheduled continuations", async () => {
+    const t = convexTest(schema, modules);
+    const { userId } = await seedUser(t, { plan: "pro" });
+
+    // Create 5 artifacts with expiresAt set (simulating free-tier artifacts
+    // that need clearing on upgrade). We test that calling batchClearExpiresAt
+    // with cursor=null processes them correctly and stops when isDone is true.
+    for (let i = 0; i < 5; i++) {
+      await seedArtifact(t, userId, {
+        artifactId: `batch_clear_${i}`,
+        expiresAt: Date.now() + FREE_TIER_TTL_MS,
+      });
+    }
+
+    // Directly call the batch function with cursor=null (first page)
+    await t.mutation(internal.billing.batchClearExpiresAt, {
+      userId,
+      cursor: null,
+    });
+
+    // All 5 artifacts should have expiresAt cleared
+    const artifacts = await t.run(async (ctx) => {
+      return await ctx.db
+        .query("artifacts")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+        .collect();
+    });
+    expect(artifacts).toHaveLength(5);
+    for (const art of artifacts) {
+      expect(art.expiresAt).toBeUndefined();
+    }
+  });
+
+  it("batchSetExpiresAt processes all artifacts across multiple batches via scheduled continuations", async () => {
+    const t = convexTest(schema, modules);
+    const { userId } = await seedUser(t, { plan: "free" });
+
+    // Create 5 artifacts without expiresAt (simulating pro artifacts
+    // that need expiresAt set on downgrade)
+    for (let i = 0; i < 5; i++) {
+      await seedArtifact(t, userId, {
+        artifactId: `batch_set_${i}`,
+      });
+    }
+
+    const beforeSet = Date.now();
+
+    // Directly call the batch function with cursor=null (first page)
+    await t.mutation(internal.billing.batchSetExpiresAt, {
+      userId,
+      cursor: null,
+    });
+
+    // All 5 artifacts should have expiresAt set
+    const artifacts = await t.run(async (ctx) => {
+      return await ctx.db
+        .query("artifacts")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+        .collect();
+    });
+    expect(artifacts).toHaveLength(5);
+    for (const art of artifacts) {
+      expect(art.expiresAt).toBeDefined();
+      expect(art.expiresAt!).toBeGreaterThanOrEqual(
+        beforeSet + FREE_TIER_TTL_MS - 1000,
+      );
+    }
+  });
+
+  it("batchClearExpiresAt skips deleted artifacts", async () => {
+    const t = convexTest(schema, modules);
+    const { userId } = await seedUser(t, { plan: "pro" });
+
+    // Create an artifact with expiresAt but also deleted
+    await seedArtifact(t, userId, {
+      artifactId: "batch_skip_deleted",
+      expiresAt: Date.now() + FREE_TIER_TTL_MS,
+      deletedAt: Date.now(),
+    });
+    // And one that should be cleared
+    await seedArtifact(t, userId, {
+      artifactId: "batch_should_clear",
+      expiresAt: Date.now() + FREE_TIER_TTL_MS,
+    });
+
+    await t.mutation(internal.billing.batchClearExpiresAt, {
+      userId,
+      cursor: null,
+    });
+
+    const artifacts = await t.run(async (ctx) => {
+      return await ctx.db
+        .query("artifacts")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+        .collect();
+    });
+
+    const deleted = artifacts.find((a) => a.artifactId === "batch_skip_deleted");
+    const active = artifacts.find((a) => a.artifactId === "batch_should_clear");
+    // Deleted artifact should still have expiresAt (not cleared)
+    expect(deleted!.expiresAt).toBeDefined();
+    // Active artifact should have expiresAt cleared
+    expect(active!.expiresAt).toBeUndefined();
+  });
+
+  it("batchSetExpiresAt skips deleted artifacts", async () => {
+    const t = convexTest(schema, modules);
+    const { userId } = await seedUser(t, { plan: "free" });
+
+    // Create a deleted artifact without expiresAt
+    await seedArtifact(t, userId, {
+      artifactId: "batch_set_skip_deleted",
+      deletedAt: Date.now(),
+    });
+    // And one that should get expiresAt set
+    await seedArtifact(t, userId, {
+      artifactId: "batch_set_should_set",
+    });
+
+    await t.mutation(internal.billing.batchSetExpiresAt, {
+      userId,
+      cursor: null,
+    });
+
+    const artifacts = await t.run(async (ctx) => {
+      return await ctx.db
+        .query("artifacts")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+        .collect();
+    });
+
+    const deleted = artifacts.find((a) => a.artifactId === "batch_set_skip_deleted");
+    const active = artifacts.find((a) => a.artifactId === "batch_set_should_set");
+    // Deleted artifact should still not have expiresAt
+    expect(deleted!.expiresAt).toBeUndefined();
+    // Active artifact should have expiresAt set
+    expect(active!.expiresAt).toBeDefined();
+  });
+
+  it("upgrade with >100 artifacts schedules continuation and processes all via cursor", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = convexTest(schema, modules);
+      const { userId } = await seedUser(t, { plan: "free" });
+
+      // Create 105 artifacts with expiresAt (simulating free-tier)
+      for (let i = 0; i < 105; i++) {
+        await seedArtifact(t, userId, {
+          artifactId: `multi_batch_upgrade_${i}`,
+          expiresAt: Date.now() + FREE_TIER_TTL_MS,
+        });
+      }
+
+      // Trigger upgrade via handleSubscriptionCreated
+      await t.mutation(internal.billing.handleSubscriptionCreated, {
+        userId,
+        customerId: "cust_multi",
+      });
+
+      // First batch processes 100 artifacts; continuation is scheduled for the rest
+      // Execute all scheduled functions (batch continuations + PostHog forwarding)
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+      // All 105 artifacts should have expiresAt cleared
+      const artifacts = await t.run(async (ctx) => {
+        return await ctx.db
+          .query("artifacts")
+          .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+          .collect();
+      });
+      expect(artifacts).toHaveLength(105);
+      const withExpiry = artifacts.filter((a) => a.expiresAt !== undefined);
+      expect(withExpiry).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("downgrade with >100 artifacts schedules continuation and sets expiresAt on all via cursor", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = convexTest(schema, modules);
+      const { userId } = await seedUser(t, {
+        plan: "pro",
+        lemonSqueezyCustomerId: "cust_down",
+      });
+
+      // Create 105 artifacts without expiresAt (Pro tier)
+      for (let i = 0; i < 105; i++) {
+        await seedArtifact(t, userId, {
+          artifactId: `multi_batch_downgrade_${i}`,
+        });
+      }
+
+      // Trigger downgrade via handleSubscriptionExpired
+      await t.mutation(internal.billing.handleSubscriptionExpired, {
+        userId,
+        customerId: "cust_down",
+      });
+
+      // Execute all scheduled continuations
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+      // All 105 artifacts should have expiresAt set
+      const artifacts = await t.run(async (ctx) => {
+        return await ctx.db
+          .query("artifacts")
+          .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+          .collect();
+      });
+      expect(artifacts).toHaveLength(105);
+      const withoutExpiry = artifacts.filter(
+        (a) => a.expiresAt === undefined && !a.deletedAt,
+      );
+      expect(withoutExpiry).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+// ============================================================================
 // Pro Entitlement: Artifact limits, expiry bypass, rate limits
 // ============================================================================
 
