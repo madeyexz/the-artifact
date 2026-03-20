@@ -114,6 +114,103 @@ export const getByArtifactId = internalQuery({
 });
 
 /**
+ * Update an artifact's stored HTML. Internal only.
+ * Validates ownership and that the artifact is not soft-deleted.
+ * Returns the artifact's public artifactId on success, or throws ConvexError.
+ */
+export const updateArtifact = internalMutation({
+  args: {
+    artifactId: v.string(),
+    ownerId: v.id("users"),
+    newStorageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    const artifact = await ctx.db
+      .query("artifacts")
+      .withIndex("by_artifactId", (q) => q.eq("artifactId", args.artifactId))
+      .unique();
+
+    if (!artifact || artifact.deletedAt) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Artifact not found" });
+    }
+
+    if (artifact.ownerId !== args.ownerId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    // Delete old blob from storage
+    await ctx.storage.delete(artifact.storageId);
+
+    const now = Date.now();
+    await ctx.db.patch(artifact._id, {
+      storageId: args.newStorageId,
+      updatedAt: now,
+    });
+
+    return { artifactId: artifact.artifactId };
+  },
+});
+
+/**
+ * List active artifacts for a user. Internal only.
+ * Excludes soft-deleted and expired artifacts.
+ * Returns minimal metadata: artifactId, createdAt, updatedAt.
+ */
+export const listUserArtifacts = internalQuery({
+  args: {
+    ownerId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const artifacts = await ctx.db
+      .query("artifacts")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
+      .collect();
+
+    return artifacts
+      .filter((a) => !a.deletedAt && (!a.expiresAt || a.expiresAt > now))
+      .map((a) => ({
+        artifactId: a.artifactId,
+        createdAt: a.createdAt,
+        updatedAt: a.updatedAt,
+      }));
+  },
+});
+
+/**
+ * Soft-delete an artifact. Internal only.
+ * Validates ownership and that the artifact is not already deleted.
+ * Sets deletedAt to current time.
+ */
+export const softDeleteArtifact = internalMutation({
+  args: {
+    artifactId: v.string(),
+    ownerId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    const artifact = await ctx.db
+      .query("artifacts")
+      .withIndex("by_artifactId", (q) => q.eq("artifactId", args.artifactId))
+      .unique();
+
+    if (!artifact || artifact.deletedAt) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Artifact not found" });
+    }
+
+    if (artifact.ownerId !== args.ownerId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    const now = Date.now();
+    await ctx.db.patch(artifact._id, {
+      deletedAt: now,
+    });
+
+    return { artifactId: artifact.artifactId };
+  },
+});
+
+/**
  * Record a view for an artifact: increment viewCount, update lastViewedAt,
  * and emit an artifact_viewed event.
  * Designed to be called via ctx.scheduler.runAfter(0, ...) for non-blocking tracking.

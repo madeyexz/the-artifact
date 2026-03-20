@@ -271,4 +271,172 @@ app.post("/v1/artifacts", async (c: AppContext) => {
   return c.json({ id: artifactId, url }, 201);
 });
 
+// --- Helper: Check ConvexError code ---
+function getConvexErrorCode(error: unknown): string | null {
+  if (!(error instanceof Error)) {
+    return null;
+  }
+  const errWithData = error as Error & { data?: unknown };
+  if (errWithData.data === undefined) {
+    return null;
+  }
+  let data = errWithData.data;
+  if (typeof data === "string") {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof data === "object" && data !== null && "code" in data) {
+    return (data as { code: string }).code;
+  }
+  return null;
+}
+
+// --- PUT /v1/artifacts/:id — Update artifact HTML ---
+app.put("/v1/artifacts/:id", async (c: AppContext) => {
+  // 1. Authenticate
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  // 2. Validate Content-Type
+  const contentType = c.req.header("Content-Type");
+  if (!contentType || !contentType.toLowerCase().startsWith("text/html")) {
+    return jsonError(c, 415, "Content-Type must be text/html");
+  }
+
+  // 3. Read body
+  const body = await c.req.arrayBuffer();
+  if (!body || body.byteLength === 0) {
+    return jsonError(c, 400, "Request body must not be empty");
+  }
+
+  // 4. Enforce size limit
+  if (body.byteLength > MAX_PAYLOAD_SIZE) {
+    return jsonError(
+      c,
+      413,
+      `Payload too large. Maximum size is ${MAX_PAYLOAD_SIZE} bytes`,
+    );
+  }
+
+  const artifactId = c.req.param("id") as string;
+
+  // 5. Store new HTML blob in file storage
+  const blob = new Blob([body], { type: "text/html" });
+  const newStorageId = await c.env.storage.store(blob);
+
+  // 6. Update artifact record (validates ownership and not-deleted in mutation)
+  let updateError: unknown = null;
+  try {
+    await c.env.runMutation(internal.artifacts.updateArtifact, {
+      artifactId,
+      ownerId: auth.userId,
+      newStorageId,
+    });
+  } catch (error: unknown) {
+    updateError = error;
+  }
+
+  if (updateError !== null) {
+    // Clean up the new blob if the mutation failed
+    await c.env.storage.delete(newStorageId);
+
+    const code = getConvexErrorCode(updateError);
+    if (code === "NOT_FOUND") {
+      return jsonError(c, 404, "Artifact not found");
+    }
+    if (code === "FORBIDDEN") {
+      return jsonError(c, 403, "Forbidden");
+    }
+    throw updateError;
+  }
+
+  // 7. Emit artifact_updated event
+  await c.env.runMutation(internal.events.trackEvent, {
+    type: "artifact_updated",
+    userId: auth.userId,
+    artifactId,
+    timestamp: Date.now(),
+  });
+
+  // 8. Return success response
+  const siteUrl = process.env.CONVEX_SITE_URL || "";
+  const url = `${siteUrl}/a/${artifactId}`;
+
+  return c.json({ id: artifactId, url, updated: true }, 200);
+});
+
+// --- GET /v1/artifacts — List caller's artifacts ---
+app.get("/v1/artifacts", async (c: AppContext) => {
+  // 1. Authenticate
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  // 2. Query user's active artifacts
+  const artifacts = await c.env.runQuery(internal.artifacts.listUserArtifacts, {
+    ownerId: auth.userId,
+  });
+
+  // 3. Build response with public URLs
+  const siteUrl = process.env.CONVEX_SITE_URL || "";
+  const result = artifacts.map((a) => ({
+    id: a.artifactId,
+    url: `${siteUrl}/a/${a.artifactId}`,
+    createdAt: a.createdAt,
+    updatedAt: a.updatedAt,
+  }));
+
+  return c.json({ artifacts: result }, 200);
+});
+
+// --- DELETE /v1/artifacts/:id — Soft-delete artifact ---
+app.delete("/v1/artifacts/:id", async (c: AppContext) => {
+  // 1. Authenticate
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  const artifactId = c.req.param("id") as string;
+
+  // 2. Soft-delete artifact (validates ownership and not-already-deleted in mutation)
+  let deleteError: unknown = null;
+  try {
+    await c.env.runMutation(internal.artifacts.softDeleteArtifact, {
+      artifactId,
+      ownerId: auth.userId,
+    });
+  } catch (error: unknown) {
+    deleteError = error;
+  }
+
+  if (deleteError !== null) {
+    const code = getConvexErrorCode(deleteError);
+    if (code === "NOT_FOUND") {
+      return jsonError(c, 404, "Artifact not found");
+    }
+    if (code === "FORBIDDEN") {
+      return jsonError(c, 403, "Forbidden");
+    }
+    throw deleteError;
+  }
+
+  // 3. Emit artifact_deleted event
+  await c.env.runMutation(internal.events.trackEvent, {
+    type: "artifact_deleted",
+    userId: auth.userId,
+    artifactId,
+    timestamp: Date.now(),
+  });
+
+  // 4. Return success response
+  return c.json({ id: artifactId, deleted: true }, 200);
+});
+
 export default new HttpRouterWithHono(app);
