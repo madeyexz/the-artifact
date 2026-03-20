@@ -1,0 +1,103 @@
+import { convexTest } from "convex-test";
+import { describe, it, expect } from "vitest";
+import { internal } from "./_generated/api";
+import schema from "./schema";
+import { modules } from "./test.setup";
+
+describe("trackEvent (internal mutation)", () => {
+  it("creates an event record with type and timestamp", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.events.trackEvent, {
+      type: "signup_verified",
+      timestamp: Date.now(),
+    });
+
+    const events = await t.run(async (ctx) => {
+      return await ctx.db.query("events").collect();
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe("signup_verified");
+    expect(events[0].timestamp).toBeTypeOf("number");
+  });
+
+  it("stores optional userId", async () => {
+    const t = convexTest(schema, modules);
+    // Create a user first to get a valid user ID
+    const userId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        email: "event@example.com",
+        plan: "free",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    });
+
+    await t.mutation(internal.events.trackEvent, {
+      type: "api_key_issued",
+      userId,
+      timestamp: Date.now(),
+    });
+
+    const events = await t.run(async (ctx) => {
+      return await ctx.db.query("events").collect();
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0].userId).toBe(userId);
+  });
+
+  it("stores optional artifactId", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.events.trackEvent, {
+      type: "artifact_created",
+      artifactId: "abc123",
+      timestamp: Date.now(),
+    });
+
+    const events = await t.run(async (ctx) => {
+      return await ctx.db.query("events").collect();
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0].artifactId).toBe("abc123");
+  });
+
+  it("stores optional metadata", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.events.trackEvent, {
+      type: "paywall_hit",
+      metadata: { reason: "free_tier_limit" },
+      timestamp: Date.now(),
+    });
+
+    const events = await t.run(async (ctx) => {
+      return await ctx.db.query("events").collect();
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0].metadata).toEqual({ reason: "free_tier_limit" });
+  });
+
+  it("supports all event types defined in schema", async () => {
+    const t = convexTest(schema, modules);
+    const eventTypes = [
+      "signup_verified",
+      "api_key_issued",
+      "artifact_created",
+      "artifact_updated",
+      "artifact_viewed",
+      "paywall_hit",
+      "plan_upgraded",
+      "artifact_deleted",
+    ] as const;
+
+    for (const type of eventTypes) {
+      await t.mutation(internal.events.trackEvent, {
+        type,
+        timestamp: Date.now(),
+      });
+    }
+
+    const events = await t.run(async (ctx) => {
+      return await ctx.db.query("events").collect();
+    });
+    expect(events).toHaveLength(eventTypes.length);
+  });
+});

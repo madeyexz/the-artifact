@@ -1,3 +1,47 @@
-import { defineSchema } from "convex/server";
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
 
-export default defineSchema({});
+export default defineSchema({
+  users: defineTable({
+    email: v.string(),
+    emailVerifiedAt: v.optional(v.number()),
+    apiKeyHash: v.optional(v.string()),
+    plan: v.union(v.literal("free"), v.literal("pro")),
+    lemonSqueezyCustomerId: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_apiKeyHash", ["apiKeyHash"]),
+
+  artifacts: defineTable({
+    artifactId: v.string(),
+    ownerId: v.id("users"),
+    storageId: v.id("_storage"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    expiresAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()),
+    viewCount: v.number(),
+    lastViewedAt: v.optional(v.number()),
+  })
+    .index("by_artifactId", ["artifactId"])
+    .index("by_ownerId", ["ownerId"]),
+
+  events: defineTable({
+    type: v.union(
+      v.literal("signup_verified"),
+      v.literal("api_key_issued"),
+      v.literal("artifact_created"),
+      v.literal("artifact_updated"),
+      v.literal("artifact_viewed"),
+      v.literal("paywall_hit"),
+      v.literal("plan_upgraded"),
+      v.literal("artifact_deleted"),
+    ),
+    userId: v.optional(v.id("users")),
+    artifactId: v.optional(v.string()),
+    metadata: v.optional(v.any()),
+    timestamp: v.number(),
+  }),
+});
