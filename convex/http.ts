@@ -150,23 +150,36 @@ const ARTIFACT_NOT_FOUND_CONTENT_TYPE = "text/plain; charset=utf-8";
 // --- GET /a/:id — Public artifact serving ---
 app.get("/a/:id", async (c: AppContext) => {
   // Check per-IP rate limit (use X-Forwarded-For or fallback to "unknown")
+  // Wrapped in try/catch: any error from the rate-limit mutation gracefully returns 429.
   const ip =
     c.req.header("X-Forwarded-For")?.split(",")[0]?.trim() ||
     c.req.header("X-Real-IP") ||
     "unknown";
-  const ipRateResult = await c.env.runMutation(
-    internal.rateLimit.consumeIpRateLimit,
-    { ip },
-  );
-  if (!ipRateResult.ok) {
-    const retryAfterSecs = Math.ceil(
-      Math.max(0, ipRateResult.retryAfter! - Date.now()) / 1000,
+  try {
+    const ipRateResult = await c.env.runMutation(
+      internal.rateLimit.consumeIpRateLimit,
+      { ip },
     );
+    if (!ipRateResult.ok) {
+      const retryAfterSecs = Math.ceil(
+        Math.max(0, ipRateResult.retryAfter! - Date.now()) / 1000,
+      );
+      return new Response("Rate limit exceeded. Try again later.", {
+        status: 429,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Retry-After": String(Math.max(1, retryAfterSecs)),
+        },
+      });
+    }
+  } catch {
+    // If the rate-limit mutation throws (e.g., OCC conflict under burst load),
+    // treat it as rate-limited rather than returning 500.
     return new Response("Rate limit exceeded. Try again later.", {
       status: 429,
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
-        "Retry-After": String(Math.max(1, retryAfterSecs)),
+        "Retry-After": "1",
       },
     });
   }
@@ -509,6 +522,105 @@ app.delete("/v1/artifacts/:id", async (c: AppContext) => {
 
   // 4. Return success response
   return c.json({ id: artifactId, deleted: true }, 200);
+});
+
+// --- Helper: Validate ADMIN_SECRET header ---
+function validateAdminSecret(c: AppContext): boolean {
+  const adminSecret = process.env.ADMIN_SECRET;
+  if (!adminSecret) {
+    return false;
+  }
+  const providedSecret = c.req.header("X-Admin-Secret");
+  if (!providedSecret) {
+    return false;
+  }
+  return providedSecret === adminSecret;
+}
+
+// --- POST /admin/takedown/:id — Admin takedown of an artifact ---
+app.post("/admin/takedown/:id", async (c: AppContext) => {
+  if (!validateAdminSecret(c)) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  const artifactId = c.req.param("id") as string;
+
+  // Parse optional reason from body
+  let reason = "Admin takedown";
+  try {
+    const body = await c.req.json();
+    if (body && typeof body.reason === "string" && body.reason.length > 0) {
+      reason = body.reason;
+    }
+  } catch {
+    // No body or invalid JSON — use default reason
+  }
+
+  // Call the internal takedown mutation
+  let takedownError: unknown = null;
+  try {
+    await c.env.runMutation(internal.abuse.adminTakedown, {
+      artifactId,
+      reason,
+    });
+  } catch (error: unknown) {
+    takedownError = error;
+  }
+
+  if (takedownError !== null) {
+    const code = getConvexErrorCode(takedownError);
+    if (code === "NOT_FOUND") {
+      return jsonError(c, 404, "Artifact not found");
+    }
+    throw takedownError;
+  }
+
+  return c.json({ success: true, artifactId }, 200);
+});
+
+// --- POST /admin/abuse-report — Create an abuse report ---
+app.post("/admin/abuse-report", async (c: AppContext) => {
+  if (!validateAdminSecret(c)) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  // Parse body
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json();
+  } catch {
+    return jsonError(c, 400, "Invalid JSON body");
+  }
+
+  const { artifactId, reporterEmail, reason } = body as {
+    artifactId?: string;
+    reporterEmail?: string;
+    reason?: string;
+  };
+
+  if (
+    !artifactId ||
+    typeof artifactId !== "string" ||
+    !reporterEmail ||
+    typeof reporterEmail !== "string" ||
+    !reason ||
+    typeof reason !== "string"
+  ) {
+    return jsonError(
+      c,
+      400,
+      "Missing required fields: artifactId, reporterEmail, reason",
+    );
+  }
+
+  // Call the internal abuse report mutation
+  await c.env.runMutation(internal.abuse.createAbuseReport, {
+    artifactId,
+    reporterEmail,
+    reason,
+  });
+
+  return c.json({ success: true }, 200);
 });
 
 export default new HttpRouterWithHono(app);
