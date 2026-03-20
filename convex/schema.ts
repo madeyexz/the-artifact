@@ -6,6 +6,8 @@ export default defineSchema({
     email: v.string(),
     emailVerifiedAt: v.optional(v.number()),
     apiKeyHash: v.optional(v.string()),
+    magicLinkTokenHash: v.optional(v.string()),
+    magicLinkExpiresAt: v.optional(v.number()),
     plan: v.union(v.literal("free"), v.literal("pro")),
     lemonSqueezyCustomerId: v.optional(v.string()),
     createdAt: v.number(),

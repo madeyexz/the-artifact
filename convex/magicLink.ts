@@ -1,0 +1,238 @@
+import { v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { generateApiKey, hashApiKey } from "./auth";
+
+const MAGIC_LINK_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
+
+/**
+ * Generate a random token for magic link.
+ * Returns a 64-char hex string.
+ */
+function generateMagicToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Hash a magic link token using SHA-256.
+ */
+async function hashToken(token: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(token);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Request a magic link for email authentication.
+ * Creates or gets the user, generates a token, stores its hash and expiry.
+ * In dev mode, logs the magic link URL to Convex function logs.
+ */
+export const requestMagicLink = mutation({
+  args: {
+    email: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const email = args.email.toLowerCase().trim();
+
+    // Create or get existing user
+    const existing = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+
+    let userId;
+    if (existing) {
+      userId = existing._id;
+    } else {
+      const now = Date.now();
+      userId = await ctx.db.insert("users", {
+        email,
+        plan: "free",
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    // Generate magic link token
+    const token = generateMagicToken();
+    const tokenHash = await hashToken(token);
+    const expiresAt = Date.now() + MAGIC_LINK_EXPIRY_MS;
+
+    // Store token hash and expiry on user
+    await ctx.db.patch(userId, {
+      magicLinkTokenHash: tokenHash,
+      magicLinkExpiresAt: expiresAt,
+      updatedAt: Date.now(),
+    });
+
+    // In dev mode, log the magic link URL instead of sending email
+    console.log(
+      `[Magic Link] Verification URL: /auth/verify?token=${token}&email=${encodeURIComponent(email)}`,
+    );
+
+    return { success: true };
+  },
+});
+
+/**
+ * Verify a magic link token. On success:
+ * - Sets emailVerifiedAt
+ * - Generates and stores API key hash
+ * - Clears magic link token
+ * - Emits signup_verified and api_key_issued events
+ * - Returns the plaintext API key (shown once to user)
+ */
+export const verifyMagicLink = mutation({
+  args: {
+    email: v.string(),
+    token: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const email = args.email.toLowerCase().trim();
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+
+    if (!user) {
+      return { success: false, error: "Invalid or expired link" };
+    }
+
+    // Check if token hash exists
+    if (!user.magicLinkTokenHash || !user.magicLinkExpiresAt) {
+      return { success: false, error: "Invalid or expired link" };
+    }
+
+    // Check expiry
+    if (Date.now() > user.magicLinkExpiresAt) {
+      // Clear expired token
+      await ctx.db.patch(user._id, {
+        magicLinkTokenHash: undefined,
+        magicLinkExpiresAt: undefined,
+        updatedAt: Date.now(),
+      });
+      return { success: false, error: "Magic link has expired" };
+    }
+
+    // Hash the provided token and compare
+    const providedHash = await hashToken(args.token);
+    if (providedHash !== user.magicLinkTokenHash) {
+      return { success: false, error: "Invalid or expired link" };
+    }
+
+    // Generate API key
+    const apiKey = generateApiKey();
+    const apiKeyHash = await hashApiKey(apiKey);
+    const now = Date.now();
+
+    // Update user: verify email, store API key hash, clear magic link token
+    await ctx.db.patch(user._id, {
+      emailVerifiedAt: user.emailVerifiedAt ?? now,
+      apiKeyHash,
+      magicLinkTokenHash: undefined,
+      magicLinkExpiresAt: undefined,
+      updatedAt: now,
+    });
+
+    // Emit signup_verified event (only on first verification)
+    if (!user.emailVerifiedAt) {
+      await ctx.runMutation(internal.events.trackEvent, {
+        type: "signup_verified",
+        userId: user._id,
+        timestamp: now,
+      });
+    }
+
+    // Emit api_key_issued event
+    await ctx.runMutation(internal.events.trackEvent, {
+      type: "api_key_issued",
+      userId: user._id,
+      timestamp: now,
+    });
+
+    return { success: true, apiKey };
+  },
+});
+
+/**
+ * Regenerate API key for a verified user.
+ * Generates a new key, updates the hash, invalidates the old key.
+ * Emits api_key_issued event.
+ */
+export const regenerateApiKey = mutation({
+  args: {
+    email: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const email = args.email.toLowerCase().trim();
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+
+    if (!user) {
+      return { success: false, error: "User not found" };
+    }
+
+    // Must be verified to regenerate
+    if (!user.emailVerifiedAt) {
+      return { success: false, error: "Email not verified" };
+    }
+
+    // Generate new API key
+    const apiKey = generateApiKey();
+    const apiKeyHash = await hashApiKey(apiKey);
+    const now = Date.now();
+
+    await ctx.db.patch(user._id, {
+      apiKeyHash,
+      updatedAt: now,
+    });
+
+    // Emit api_key_issued event
+    await ctx.runMutation(internal.events.trackEvent, {
+      type: "api_key_issued",
+      userId: user._id,
+      timestamp: now,
+    });
+
+    return { success: true, apiKey };
+  },
+});
+
+/**
+ * Get the current user status (for displaying auth state in the UI).
+ * Does NOT return the API key (it's only shown once at verification time).
+ */
+export const getUserStatus = query({
+  args: {
+    email: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const email = args.email.toLowerCase().trim();
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+
+    if (!user) {
+      return null;
+    }
+
+    return {
+      email: user.email,
+      isVerified: !!user.emailVerifiedAt,
+      hasApiKey: !!user.apiKeyHash,
+      plan: user.plan,
+    };
+  },
+});

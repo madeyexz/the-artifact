@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as events from "../events.js";
+import type * as magicLink from "../magicLink.js";
 import type * as users from "../users.js";
 
 import type {
@@ -21,6 +22,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   events: typeof events;
+  magicLink: typeof magicLink;
   users: typeof users;
 }>;
 
