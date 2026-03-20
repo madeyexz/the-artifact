@@ -8,13 +8,15 @@ export default defineSchema({
     apiKeyHash: v.optional(v.string()),
     magicLinkTokenHash: v.optional(v.string()),
     magicLinkExpiresAt: v.optional(v.number()),
+    sessionToken: v.optional(v.string()),
     plan: v.union(v.literal("free"), v.literal("pro")),
     lemonSqueezyCustomerId: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_email", ["email"])
-    .index("by_apiKeyHash", ["apiKeyHash"]),
+    .index("by_apiKeyHash", ["apiKeyHash"])
+    .index("by_sessionToken", ["sessionToken"]),
 
   artifacts: defineTable({
     artifactId: v.string(),

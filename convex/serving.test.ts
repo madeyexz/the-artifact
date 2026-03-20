@@ -398,8 +398,8 @@ describe("GET /a/:id — Artifact Serving", () => {
     expect(response.status).toBe(404);
   });
 
-  // --- VAL-SERVE-021: Cache-Control headers present ---
-  it("includes Cache-Control headers", async () => {
+  // --- VAL-SERVE-021: Cache-Control headers present with no-store ---
+  it("includes Cache-Control: private, no-store header", async () => {
     vi.useFakeTimers();
     const t = convexTest(schema, modules);
     const { userId } = await seedUser(t);
@@ -409,8 +409,7 @@ describe("GET /a/:id — Artifact Serving", () => {
     expect(response.status).toBe(200);
 
     const cacheControl = response.headers.get("Cache-Control");
-    expect(cacheControl).toBeDefined();
-    expect(cacheControl).not.toBeNull();
+    expect(cacheControl).toBe("private, no-store");
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     vi.useRealTimers();
   });

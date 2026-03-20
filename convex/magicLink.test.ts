@@ -194,6 +194,9 @@ describe("verifyMagicLink", () => {
     expect(result.success).toBe(true);
     expect(result.apiKey).toBeDefined();
     expect(result.apiKey!.startsWith("msa_")).toBe(true);
+    expect(result.sessionToken).toBeDefined();
+    expect(typeof result.sessionToken).toBe("string");
+    expect(result.sessionToken!.length).toBe(64);
 
     // Check user was updated
     const user = await t.run(async (ctx) => {
@@ -201,6 +204,7 @@ describe("verifyMagicLink", () => {
     });
     expect(user!.emailVerifiedAt).toBeDefined();
     expect(user!.apiKeyHash).toBeDefined();
+    expect(user!.sessionToken).toBeDefined();
     expect(user!.magicLinkTokenHash).toBeUndefined();
     expect(user!.magicLinkExpiresAt).toBeUndefined();
   });
@@ -280,27 +284,30 @@ describe("verifyMagicLink", () => {
 });
 
 describe("regenerateApiKey", () => {
-  it("returns error for non-existent user", async () => {
+  it("returns error for invalid session token", async () => {
     const t = convexTest(schema, modules);
     const result = await t.mutation(api.magicLink.regenerateApiKey, {
-      email: "nobody@example.com",
+      sessionToken: "nonexistent-session-token",
     });
     expect(result.success).toBe(false);
+    expect(result.error).toContain("Invalid session");
   });
 
   it("returns error for unverified user", async () => {
     const t = convexTest(schema, modules);
+    const sessionToken = "test-session-unverified";
     await t.run(async (ctx) => {
       await ctx.db.insert("users", {
         email: "unverified@example.com",
         plan: "free",
+        sessionToken,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
     });
 
     const result = await t.mutation(api.magicLink.regenerateApiKey, {
-      email: "unverified@example.com",
+      sessionToken,
     });
     expect(result.success).toBe(false);
     expect(result.error).toContain("not verified");
@@ -308,19 +315,21 @@ describe("regenerateApiKey", () => {
 
   it("generates new API key and invalidates old hash", async () => {
     const t = convexTest(schema, modules);
+    const sessionToken = "test-session-regen";
     const userId = await t.run(async (ctx) => {
       return await ctx.db.insert("users", {
         email: "regen@example.com",
         plan: "free",
         emailVerifiedAt: Date.now(),
         apiKeyHash: "old-hash-value",
+        sessionToken,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
     });
 
     const result = await t.mutation(api.magicLink.regenerateApiKey, {
-      email: "regen@example.com",
+      sessionToken,
     });
     expect(result.success).toBe(true);
     expect(result.apiKey).toBeDefined();
@@ -336,19 +345,21 @@ describe("regenerateApiKey", () => {
 
   it("emits api_key_issued event on regeneration", async () => {
     const t = convexTest(schema, modules);
+    const sessionToken = "test-session-event";
     await t.run(async (ctx) => {
       await ctx.db.insert("users", {
         email: "regenevt@example.com",
         plan: "free",
         emailVerifiedAt: Date.now(),
         apiKeyHash: "some-hash",
+        sessionToken,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
     });
 
     await t.mutation(api.magicLink.regenerateApiKey, {
-      email: "regenevt@example.com",
+      sessionToken,
     });
 
     const events = await t.run(async (ctx) => {
@@ -360,29 +371,31 @@ describe("regenerateApiKey", () => {
 });
 
 describe("getUserStatus", () => {
-  it("returns null for non-existent user", async () => {
+  it("returns null for invalid session token", async () => {
     const t = convexTest(schema, modules);
     const result = await t.query(api.magicLink.getUserStatus, {
-      email: "nobody@example.com",
+      sessionToken: "nonexistent-session",
     });
     expect(result).toBeNull();
   });
 
   it("returns user status without exposing API key or hash", async () => {
     const t = convexTest(schema, modules);
+    const sessionToken = "test-session-status";
     await t.run(async (ctx) => {
       await ctx.db.insert("users", {
         email: "status@example.com",
         plan: "free",
         emailVerifiedAt: Date.now(),
         apiKeyHash: "secret-hash",
+        sessionToken,
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
     });
 
     const result = await t.query(api.magicLink.getUserStatus, {
-      email: "status@example.com",
+      sessionToken,
     });
     expect(result).toEqual({
       email: "status@example.com",
@@ -393,6 +406,7 @@ describe("getUserStatus", () => {
     // Ensure no sensitive fields leaked
     expect(result).not.toHaveProperty("apiKeyHash");
     expect(result).not.toHaveProperty("apiKey");
+    expect(result).not.toHaveProperty("sessionToken");
   });
 });
 

@@ -326,7 +326,7 @@ describe("GET /v1/artifacts", () => {
     });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ artifacts: [] });
+    expect(body).toEqual([]);
   });
 
   // --- VAL-API-022: Returns own artifacts only ---
@@ -345,8 +345,8 @@ describe("GET /v1/artifacts", () => {
     });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.artifacts).toHaveLength(2);
-    const ids = body.artifacts.map((a: any) => a.id);
+    expect(body).toHaveLength(2);
+    const ids = body.map((a: any) => a.id);
     expect(ids).toContain("user1art1");
     expect(ids).toContain("user1art2");
     expect(ids).not.toContain("user2art1");
@@ -369,8 +369,8 @@ describe("GET /v1/artifacts", () => {
     });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.artifacts).toHaveLength(1);
-    expect(body.artifacts[0].id).toBe("active1");
+    expect(body).toHaveLength(1);
+    expect(body[0].id).toBe("active1");
   });
 
   // --- VAL-API-026: Includes id, url, createdAt, updatedAt ---
@@ -385,9 +385,9 @@ describe("GET /v1/artifacts", () => {
     });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.artifacts).toHaveLength(1);
+    expect(body).toHaveLength(1);
 
-    const artifact = body.artifacts[0];
+    const artifact = body[0];
     expect(artifact.id).toBe("meta1");
     expect(artifact.url).toContain("/a/meta1");
     expect(typeof artifact.createdAt).toBe("number");
@@ -411,8 +411,8 @@ describe("GET /v1/artifacts", () => {
     });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.artifacts).toHaveLength(1);
-    expect(body.artifacts[0].id).toBe("fresh1");
+    expect(body).toHaveLength(1);
+    expect(body[0].id).toBe("fresh1");
   });
 });
 

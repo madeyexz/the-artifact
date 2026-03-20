@@ -173,7 +173,7 @@ app.get("/a/:id", async (c: AppContext) => {
         "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src * data: blob:; font-src * data:; media-src * data: blob:; connect-src *",
       "X-Frame-Options": "DENY",
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "public, max-age=300, s-maxage=600",
+      "Cache-Control": "private, no-store",
     },
   });
 });
@@ -392,7 +392,7 @@ app.get("/v1/artifacts", async (c: AppContext) => {
     updatedAt: a.updatedAt,
   }));
 
-  return c.json({ artifacts: result }, 200);
+  return c.json(result, 200);
 });
 
 // --- DELETE /v1/artifacts/:id — Soft-delete artifact ---

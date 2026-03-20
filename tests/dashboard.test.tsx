@@ -38,6 +38,8 @@ vi.mock("@/convex/_generated/api", () => ({
   },
 }));
 
+const TEST_SESSION_TOKEN = "test-session-token-abc123";
+
 // Mock localStorage
 const localStorageMock = {
   getItem: vi.fn() as ReturnType<typeof vi.fn<(key: string) => string | null>>,
@@ -64,7 +66,7 @@ describe("DashboardPage", () => {
     cleanup();
   });
 
-  it("redirects to /auth when no email in localStorage", () => {
+  it("redirects to /auth when no session token in localStorage", () => {
     localStorageMock.getItem.mockReturnValue(null);
     mockUseQuery.mockReturnValue(undefined);
 
@@ -74,7 +76,10 @@ describe("DashboardPage", () => {
   });
 
   it("shows loading state while data is loading", () => {
-    localStorageMock.getItem.mockReturnValue("test@example.com");
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
     mockUseQuery.mockReturnValue(undefined);
 
     render(<DashboardPage />);
@@ -84,7 +89,7 @@ describe("DashboardPage", () => {
 
   it("redirects when user profile says not verified", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     // First call is getUserProfile, second is listMyArtifacts
@@ -104,7 +109,7 @@ describe("DashboardPage", () => {
 
   it("displays user email", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -128,7 +133,7 @@ describe("DashboardPage", () => {
 
   it("renders artifact list with id, url, and timestamps", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -175,7 +180,7 @@ describe("DashboardPage", () => {
 
   it("shows empty state with guidance when no artifacts", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -205,7 +210,7 @@ describe("DashboardPage", () => {
 
   it("shows plan badge for free users", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -229,7 +234,7 @@ describe("DashboardPage", () => {
 
   it("shows plan badge for pro users", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -253,7 +258,7 @@ describe("DashboardPage", () => {
 
   it("shows upgrade CTA for free users", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -277,7 +282,7 @@ describe("DashboardPage", () => {
 
   it("does NOT show upgrade CTA for pro users", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -303,7 +308,7 @@ describe("DashboardPage", () => {
 
   it("shows quota indicator for free users", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -345,7 +350,7 @@ describe("DashboardPage", () => {
   it("shows API key regeneration button with confirmation dialog", async () => {
     const user = userEvent.setup();
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -381,7 +386,7 @@ describe("DashboardPage", () => {
   it("displays new API key after regeneration", async () => {
     const user = userEvent.setup();
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -425,7 +430,7 @@ describe("DashboardPage", () => {
     const writeTextSpy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
 
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(
@@ -469,7 +474,7 @@ describe("DashboardPage", () => {
 
   it("shows human-readable timestamps", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "msa_email") return "test@example.com";
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
     });
     mockUseQuery.mockImplementation(

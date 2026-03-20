@@ -25,30 +25,30 @@ function isExpired(expiresAt: number | undefined): boolean {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [email, setEmail] = useState<string | null>(null);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
   const [showRegenConfirm, setShowRegenConfirm] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
 
-  // Read email from localStorage on mount
+  // Read session token from localStorage on mount
   useEffect(() => {
-    const storedEmail = localStorage.getItem("msa_email");
-    if (!storedEmail) {
+    const storedSession = localStorage.getItem("msa_session");
+    if (!storedSession) {
       router.push("/auth");
       return;
     }
-    setEmail(storedEmail);
+    setSessionToken(storedSession);
   }, [router]);
 
   const profile = useQuery(
     api.dashboard.getUserProfile,
-    email ? { email } : "skip",
+    sessionToken ? { sessionToken } : "skip",
   );
   const artifacts = useQuery(
     api.dashboard.listMyArtifacts,
-    email ? { email } : "skip",
+    sessionToken ? { sessionToken } : "skip",
   );
   const regenerateApiKeyMutation = useMutation(api.magicLink.regenerateApiKey);
 
@@ -60,7 +60,7 @@ export default function DashboardPage() {
   }, [profile, router]);
 
   // Loading state (profile === undefined means query is still loading)
-  if (!email || profile === undefined) {
+  if (!sessionToken || profile === undefined) {
     return (
       <main className="min-h-screen bg-gray-50">
         <div className="max-w-4xl mx-auto px-4 py-8">
@@ -108,12 +108,12 @@ export default function DashboardPage() {
   }
 
   async function handleRegenerate() {
-    if (!email) return;
+    if (!sessionToken) return;
     setIsRegenerating(true);
     setShowRegenConfirm(false);
 
     try {
-      const result = await regenerateApiKeyMutation({ email });
+      const result = await regenerateApiKeyMutation({ sessionToken });
       if (result.success && result.apiKey) {
         setNewApiKey(result.apiKey);
         setCopiedKey(false);

@@ -6,6 +6,17 @@ import { generateApiKey, hashApiKey } from "./auth";
 const MAGIC_LINK_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
 
 /**
+ * Generate a random session token (64-char hex string).
+ */
+function generateSessionToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
  * Generate a random token for magic link.
  * Returns a 64-char hex string.
  */
@@ -140,12 +151,14 @@ export const verifyMagicLink = mutation({
     // Generate API key
     const apiKey = generateApiKey();
     const apiKeyHash = await hashApiKey(apiKey);
+    const sessionToken = generateSessionToken();
     const now = Date.now();
 
-    // Update user: verify email, store API key hash, clear magic link token
+    // Update user: verify email, store API key hash, session token, clear magic link token
     await ctx.db.patch(user._id, {
       emailVerifiedAt: user.emailVerifiedAt ?? now,
       apiKeyHash,
+      sessionToken,
       magicLinkTokenHash: undefined,
       magicLinkExpiresAt: undefined,
       updatedAt: now,
@@ -167,7 +180,7 @@ export const verifyMagicLink = mutation({
       timestamp: now,
     });
 
-    return { success: true, apiKey };
+    return { success: true, apiKey, sessionToken };
   },
 });
 
@@ -178,18 +191,16 @@ export const verifyMagicLink = mutation({
  */
 export const regenerateApiKey = mutation({
   args: {
-    email: v.string(),
+    sessionToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const email = args.email.toLowerCase().trim();
-
     const user = await ctx.db
       .query("users")
-      .withIndex("by_email", (q) => q.eq("email", email))
+      .withIndex("by_sessionToken", (q) => q.eq("sessionToken", args.sessionToken))
       .unique();
 
     if (!user) {
-      return { success: false, error: "User not found" };
+      return { success: false, error: "Invalid session" };
     }
 
     // Must be verified to regenerate
@@ -224,14 +235,12 @@ export const regenerateApiKey = mutation({
  */
 export const getUserStatus = query({
   args: {
-    email: v.string(),
+    sessionToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const email = args.email.toLowerCase().trim();
-
     const user = await ctx.db
       .query("users")
-      .withIndex("by_email", (q) => q.eq("email", email))
+      .withIndex("by_sessionToken", (q) => q.eq("sessionToken", args.sessionToken))
       .unique();
 
     if (!user) {

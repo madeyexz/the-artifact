@@ -16,13 +16,21 @@ export default function VerifyPage() {
   const [copied, setCopied] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [showRegenConfirm, setShowRegenConfirm] = useState(false);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const hasVerified = useRef(false);
 
   const verifyMagicLink = useMutation(api.magicLink.verifyMagicLink);
   const regenerateApiKey = useMutation(api.magicLink.regenerateApiKey);
+
+  // Read existing session token from localStorage if available
+  useEffect(() => {
+    const stored = localStorage.getItem("msa_session");
+    if (stored) setSessionToken(stored);
+  }, []);
+
   const userStatus = useQuery(
     api.magicLink.getUserStatus,
-    email ? { email } : "skip",
+    sessionToken ? { sessionToken } : "skip",
   );
 
   const doVerify = useCallback(async () => {
@@ -32,10 +40,11 @@ export default function VerifyPage() {
 
     try {
       const result = await verifyMagicLink({ email, token });
-      if (result.success && result.apiKey) {
+      if (result.success && result.apiKey && result.sessionToken) {
         setApiKey(result.apiKey);
-        // Store email for dashboard auth
-        localStorage.setItem("msa_email", email);
+        setSessionToken(result.sessionToken);
+        // Store session token for authenticated dashboard access
+        localStorage.setItem("msa_session", result.sessionToken);
       } else {
         setError(result.error || "Verification failed");
       }
@@ -62,12 +71,12 @@ export default function VerifyPage() {
   }
 
   async function handleRegenerate() {
-    if (!email) return;
+    if (!sessionToken) return;
     setIsRegenerating(true);
     setShowRegenConfirm(false);
 
     try {
-      const result = await regenerateApiKey({ email });
+      const result = await regenerateApiKey({ sessionToken });
       if (result.success && result.apiKey) {
         setApiKey(result.apiKey);
         setCopied(false);

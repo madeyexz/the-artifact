@@ -3,19 +3,18 @@ import { query } from "./_generated/server";
 
 /**
  * Get the authenticated user's profile for the dashboard.
- * Returns plan, email, verification status, and active artifact count.
+ * Validates session token server-side to identify the user.
+ * Returns plan, email, verification status.
  * Does NOT return apiKeyHash (never expose it).
  */
 export const getUserProfile = query({
   args: {
-    email: v.string(),
+    sessionToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const email = args.email.toLowerCase().trim();
-
     const user = await ctx.db
       .query("users")
-      .withIndex("by_email", (q) => q.eq("email", email))
+      .withIndex("by_sessionToken", (q) => q.eq("sessionToken", args.sessionToken))
       .unique();
 
     if (!user) {
@@ -33,19 +32,18 @@ export const getUserProfile = query({
 
 /**
  * List the authenticated user's active artifacts for the dashboard.
+ * Validates session token server-side to identify the user.
  * Excludes soft-deleted artifacts. Includes expired status for display.
  * Returns artifact metadata with public URL.
  */
 export const listMyArtifacts = query({
   args: {
-    email: v.string(),
+    sessionToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const email = args.email.toLowerCase().trim();
-
     const user = await ctx.db
       .query("users")
-      .withIndex("by_email", (q) => q.eq("email", email))
+      .withIndex("by_sessionToken", (q) => q.eq("sessionToken", args.sessionToken))
       .unique();
 
     if (!user) {
