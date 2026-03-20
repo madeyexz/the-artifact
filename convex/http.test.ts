@@ -531,9 +531,9 @@ describe("POST /v1/artifacts", () => {
     expect(responseText).not.toContain("msa_");
 
     // Check response headers
-    for (const [, value] of response.headers.entries()) {
+    response.headers.forEach((value) => {
       expect(value).not.toContain(apiKey);
-    }
+    });
   });
 
   // --- Error format consistency ---

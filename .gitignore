@@ -24,3 +24,32 @@ tsconfig.tsbuildinfo
 
 # vercel
 .vercel
+
+# AI IDE config files (created by Convex AI setup)
+.agent/
+.agents/
+.claude/
+.codebuddy/
+.commandcode/
+.continue/
+.crush/
+.goose/
+.junie/
+.kilocode/
+.kiro/
+.kode/
+.mcpjam/
+.mux/
+.neovate/
+.openhands/
+.pi/
+.pochi/
+.qoder/
+.qwen/
+.roo/
+.trae/
+.windsurf/
+.zencoder/
+CLAUDE.md
+skills-lock.json
+skills/
