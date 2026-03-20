@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 
@@ -46,8 +47,13 @@ export const countActiveArtifacts = internalQuery({
 });
 
 /**
- * Create an artifact record in the database. Internal only.
- * Called from the HTTP action after storing the HTML blob.
+ * Create an artifact record in the database with transactional quota check.
+ * Internal only. Called from the HTTP action after storing the HTML blob.
+ *
+ * The quota check and insert happen in the same transaction to prevent
+ * TOCTOU race conditions (two concurrent requests both passing the check).
+ *
+ * Throws ConvexError with code "QUOTA_EXCEEDED" if the free-tier limit is reached.
  */
 export const createArtifact = internalMutation({
   args: {
@@ -55,8 +61,30 @@ export const createArtifact = internalMutation({
     ownerId: v.id("users"),
     storageId: v.id("_storage"),
     expiresAt: v.optional(v.number()),
+    plan: v.string(),
   },
   handler: async (ctx, args) => {
+    // Transactional quota check: count and insert in the same transaction
+    if (args.plan === "free") {
+      const now = Date.now();
+      const artifacts = await ctx.db
+        .query("artifacts")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
+        .collect();
+
+      const activeCount = artifacts.filter(
+        (a) => !a.deletedAt && (!a.expiresAt || a.expiresAt > now),
+      ).length;
+
+      if (activeCount >= FREE_TIER_ARTIFACT_LIMIT) {
+        throw new ConvexError({
+          code: "QUOTA_EXCEEDED",
+          message:
+            "Free tier limit reached. Upgrade to Pro for more artifacts.",
+        });
+      }
+    }
+
     const now = Date.now();
     return await ctx.db.insert("artifacts", {
       artifactId: args.artifactId,

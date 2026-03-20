@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { modules } from "./test.setup";
@@ -393,5 +393,67 @@ describe("getUserStatus", () => {
     // Ensure no sensitive fields leaked
     expect(result).not.toHaveProperty("apiKeyHash");
     expect(result).not.toHaveProperty("apiKey");
+  });
+});
+
+describe("requestMagicLink — dev access", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("logs full absolute URL (not just relative path)", async () => {
+    const consoleSpy = vi.spyOn(console, "log");
+    const t = convexTest(schema, modules);
+
+    await t.mutation(api.magicLink.requestMagicLink, {
+      email: "devlog@example.com",
+    });
+
+    // Find the magic link log
+    const magicLinkLog = consoleSpy.mock.calls.find(
+      (call) =>
+        typeof call[0] === "string" && call[0].includes("[Magic Link]"),
+    );
+    expect(magicLinkLog).toBeDefined();
+    const logMessage = magicLinkLog![0] as string;
+    // Should contain a full URL (http://...) not just a relative path
+    expect(logMessage).toMatch(/Verification URL: https?:\/\/.+\/auth\/verify/);
+    // Should not start with just a slash
+    expect(logMessage).not.toContain("Verification URL: /auth/verify");
+
+    consoleSpy.mockRestore();
+  });
+
+  it("returns token in response when DEV_MAGIC_LINK_TOKEN env var is set", async () => {
+    vi.stubEnv("DEV_MAGIC_LINK_TOKEN", "true");
+    const t = convexTest(schema, modules);
+
+    const result = await t.mutation(api.magicLink.requestMagicLink, {
+      email: "devtoken@example.com",
+    });
+
+    expect(result.success).toBe(true);
+    expect(result).toHaveProperty("token");
+    expect(typeof (result as { token: string }).token).toBe("string");
+    expect((result as { token: string }).token.length).toBe(64); // 32 bytes hex
+    expect(result).toHaveProperty("verificationUrl");
+    expect((result as { verificationUrl: string }).verificationUrl).toMatch(
+      /https?:\/\/.+\/auth\/verify\?token=.+&email=devtoken%40example\.com/,
+    );
+  });
+
+  it("does NOT return token in response when DEV_MAGIC_LINK_TOKEN is not set", async () => {
+    // Ensure env var is not set
+    delete process.env.DEV_MAGIC_LINK_TOKEN;
+    const t = convexTest(schema, modules);
+
+    const result = await t.mutation(api.magicLink.requestMagicLink, {
+      email: "nodevtoken@example.com",
+    });
+
+    expect(result.success).toBe(true);
+    expect(result).not.toHaveProperty("token");
+    expect(result).not.toHaveProperty("verificationUrl");
+    expect(result).toEqual({ success: true });
   });
 });

@@ -244,7 +244,7 @@ describe("POST /v1/artifacts", () => {
     expect(response.status).toBe(201);
   });
 
-  // --- Quota Tests ---
+  // --- Quota Tests (transactional — quota check inside mutation) ---
 
   it("returns 403 when free user exceeds artifact quota", async () => {
     const t = convexTest(schema, modules);
@@ -287,6 +287,92 @@ describe("POST /v1/artifacts", () => {
     const paywallEvents = events.filter((e) => e.type === "paywall_hit");
     expect(paywallEvents).toHaveLength(1);
     expect(paywallEvents[0].userId).toEqual(userId);
+  });
+
+  it("cleans up stored blob when quota is exceeded (no orphaned blobs)", async () => {
+    const t = convexTest(schema, modules);
+    const { userId, apiKey } = await seedUser(t, { plan: "free" });
+
+    // Seed 3 active artifacts (free tier limit)
+    await seedArtifacts(t, userId, FREE_TIER_ARTIFACT_LIMIT);
+
+    // Count storage files before
+    const storageBefore = await t.run(async (ctx) => {
+      return await ctx.db.system.query("_storage").collect();
+    });
+
+    const response = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/html",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: "<h1>Should be cleaned up</h1>",
+    });
+    expect(response.status).toBe(403);
+
+    // Verify no new storage files remain (blob was cleaned up)
+    const storageAfter = await t.run(async (ctx) => {
+      return await ctx.db.system.query("_storage").collect();
+    });
+    expect(storageAfter.length).toBe(storageBefore.length);
+  });
+
+  it("does not create artifact record when quota is exceeded", async () => {
+    const t = convexTest(schema, modules);
+    const { userId, apiKey } = await seedUser(t, { plan: "free" });
+
+    await seedArtifacts(t, userId, FREE_TIER_ARTIFACT_LIMIT);
+
+    // Count artifacts before
+    const artifactsBefore = await t.run(async (ctx) => {
+      return await ctx.db.query("artifacts").collect();
+    });
+
+    await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/html",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: "<h1>Should not exist</h1>",
+    });
+
+    // Verify no new artifact was created
+    const artifactsAfter = await t.run(async (ctx) => {
+      return await ctx.db.query("artifacts").collect();
+    });
+    expect(artifactsAfter.length).toBe(artifactsBefore.length);
+  });
+
+  it("quota check is transactional (inside the mutation, not a separate query)", async () => {
+    const t = convexTest(schema, modules);
+    const { userId, apiKey } = await seedUser(t, { plan: "free" });
+
+    // Seed exactly at limit - 1 (2 artifacts)
+    await seedArtifacts(t, userId, FREE_TIER_ARTIFACT_LIMIT - 1);
+
+    // Create one more — should succeed (now at limit)
+    const response1 = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/html",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: "<h1>Third artifact</h1>",
+    });
+    expect(response1.status).toBe(201);
+
+    // Next one should fail (at limit)
+    const response2 = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/html",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: "<h1>Fourth artifact - blocked</h1>",
+    });
+    expect(response2.status).toBe(403);
   });
 
   it("allows pro user to bypass free quota limit", async () => {

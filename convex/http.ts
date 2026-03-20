@@ -6,7 +6,6 @@ import { hashApiKey } from "./auth";
 import {
   generateArtifactId,
   MAX_PAYLOAD_SIZE,
-  FREE_TIER_ARTIFACT_LIMIT,
   FREE_TIER_TTL_MS,
 } from "./artifacts";
 import type { Context } from "hono";
@@ -84,6 +83,32 @@ async function authenticateBearer(
   return { userId: user._id, plan: user.plan };
 }
 
+// --- Helper: Check if error is a quota exceeded ConvexError ---
+function isQuotaExceededError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  // ConvexError may not always pass instanceof checks across module boundaries.
+  // Check for the data property which contains the error details.
+  const errWithData = error as Error & { data?: unknown };
+  if (errWithData.data === undefined) {
+    return false;
+  }
+  // data may be an object or a serialized JSON string
+  let data = errWithData.data;
+  if (typeof data === "string") {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return false;
+    }
+  }
+  if (typeof data === "object" && data !== null && "code" in data) {
+    return (data as { code: string }).code === "QUOTA_EXCEEDED";
+  }
+  return false;
+}
+
 // --- POST /v1/artifacts ---
 app.post("/v1/artifacts", async (c: AppContext) => {
   // 1. Authenticate
@@ -113,15 +138,38 @@ app.post("/v1/artifacts", async (c: AppContext) => {
     );
   }
 
-  // 5. Check free-tier quota
-  if (auth.plan === "free") {
-    const activeCount = await c.env.runQuery(
-      internal.artifacts.countActiveArtifacts,
-      {
-        ownerId: auth.userId,
-      },
-    );
-    if (activeCount >= FREE_TIER_ARTIFACT_LIMIT) {
+  // 5. Generate artifact ID
+  const artifactId = generateArtifactId();
+
+  // 6. Store HTML blob in file storage
+  const blob = new Blob([body], { type: "text/html" });
+  const storageId = await c.env.storage.store(blob);
+
+  // 7. Compute expiresAt for free users
+  const expiresAt =
+    auth.plan === "free" ? Date.now() + FREE_TIER_TTL_MS : undefined;
+
+  // 8. Create artifact record with transactional quota check.
+  //    If the mutation fails (quota exceeded or other error), clean up the stored blob.
+  let createError: unknown = null;
+  try {
+    await c.env.runMutation(internal.artifacts.createArtifact, {
+      artifactId,
+      ownerId: auth.userId,
+      storageId,
+      expiresAt,
+      plan: auth.plan,
+    });
+  } catch (error: unknown) {
+    createError = error;
+  }
+
+  if (createError !== null) {
+    // Clean up the stored blob to prevent orphans
+    await c.env.storage.delete(storageId);
+
+    // Check if this is a quota exceeded error (ConvexError with QUOTA_EXCEEDED code)
+    if (isQuotaExceededError(createError)) {
       // Emit paywall_hit event
       await c.env.runMutation(internal.events.trackEvent, {
         type: "paywall_hit",
@@ -134,28 +182,12 @@ app.post("/v1/artifacts", async (c: AppContext) => {
         "Free tier limit reached. Upgrade to Pro for more artifacts.",
       );
     }
+
+    // Re-throw unknown errors
+    throw createError;
   }
 
-  // 6. Generate artifact ID
-  const artifactId = generateArtifactId();
-
-  // 7. Store HTML blob in file storage
-  const blob = new Blob([body], { type: "text/html" });
-  const storageId = await c.env.storage.store(blob);
-
-  // 8. Compute expiresAt for free users
-  const expiresAt =
-    auth.plan === "free" ? Date.now() + FREE_TIER_TTL_MS : undefined;
-
-  // 9. Create artifact record (transactional mutation)
-  await c.env.runMutation(internal.artifacts.createArtifact, {
-    artifactId,
-    ownerId: auth.userId,
-    storageId,
-    expiresAt,
-  });
-
-  // 10. Emit artifact_created event
+  // 9. Emit artifact_created event
   await c.env.runMutation(internal.events.trackEvent, {
     type: "artifact_created",
     userId: auth.userId,
@@ -163,7 +195,7 @@ app.post("/v1/artifacts", async (c: AppContext) => {
     timestamp: Date.now(),
   });
 
-  // 11. Return success response
+  // 10. Return success response
   const siteUrl = process.env.CONVEX_SITE_URL || "";
   const url = `${siteUrl}/a/${artifactId}`;
 

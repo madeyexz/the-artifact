@@ -71,10 +71,20 @@ export const requestMagicLink = mutation({
       updatedAt: Date.now(),
     });
 
-    // In dev mode, log the magic link URL instead of sending email
+    // Log the full absolute magic link URL for dev mode
+    const baseUrl =
+      process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001";
+    const verificationPath = `/auth/verify?token=${token}&email=${encodeURIComponent(email)}`;
     console.log(
-      `[Magic Link] Verification URL: /auth/verify?token=${token}&email=${encodeURIComponent(email)}`,
+      `[Magic Link] Verification URL: ${baseUrl}${verificationPath}`,
     );
+
+    // When DEV_MAGIC_LINK_TOKEN env var is set, return the token in the response
+    // for dev/test automation
+    const devMagicLinkToken = process.env.DEV_MAGIC_LINK_TOKEN;
+    if (devMagicLinkToken) {
+      return { success: true, token, verificationUrl: `${baseUrl}${verificationPath}` };
+    }
 
     return { success: true };
   },
