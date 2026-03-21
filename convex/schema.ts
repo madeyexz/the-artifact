@@ -59,6 +59,15 @@ export default defineSchema({
     timestamp: v.number(),
   }),
 
+  stripeWebhookEvents: defineTable({
+    eventId: v.string(),
+    eventType: v.string(),
+    stripeCustomerId: v.optional(v.string()),
+    stripeSubscriptionId: v.optional(v.string()),
+    userId: v.optional(v.id("users")),
+    processedAt: v.number(),
+  }).index("by_eventId", ["eventId"]),
+
   abuseReports: defineTable({
     artifactId: v.string(),
     reporterEmail: v.string(),

@@ -26,7 +26,7 @@ export const getUserProfile = query({
       isVerified: !!user.emailVerifiedAt,
       hasApiKey: !!user.apiKeyHash,
       plan: user.plan,
-      billingPortalUrl: user.plan === "pro" ? user.lemonSqueezyCustomerPortalUrl : undefined,
+      billingPortalUrl: undefined,
     };
   },
 });

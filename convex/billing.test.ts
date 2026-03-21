@@ -1,78 +1,88 @@
 import { convexTest } from "convex-test";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import stripeComponentSchema from "../node_modules/@convex-dev/stripe/src/component/schema";
+import { hashApiKey } from "./auth";
+import { FREE_TIER_ARTIFACT_LIMIT, FREE_TIER_TTL_MS } from "./artifacts";
+import { api, components, internal } from "./_generated/api";
 import schema from "./schema";
 import { modules } from "./test.setup";
-import { hashApiKey } from "./auth";
-import { internal } from "./_generated/api";
-import { FREE_TIER_ARTIFACT_LIMIT, FREE_TIER_TTL_MS } from "./artifacts";
 
-/**
- * Helper: create a verified user with an API key in the test DB.
- */
+const apiAny = api as Record<string, any>;
+const componentsAny = components as Record<string, any>;
+const internalAny = internal as Record<string, any>;
+
+const stripeClientMocks = vi.hoisted(() => ({
+  getOrCreateCustomer: vi.fn(),
+  createCheckoutSession: vi.fn(),
+  createCustomerPortalSession: vi.fn(),
+}));
+
+vi.mock("@convex-dev/stripe", async () => {
+  const actual = await vi.importActual<typeof import("@convex-dev/stripe")>(
+    "@convex-dev/stripe",
+  );
+
+  class MockStripeSubscriptions {
+    getOrCreateCustomer = stripeClientMocks.getOrCreateCustomer;
+    createCheckoutSession = stripeClientMocks.createCheckoutSession;
+    createCustomerPortalSession = stripeClientMocks.createCustomerPortalSession;
+  }
+
+  return {
+    ...actual,
+    StripeSubscriptions: MockStripeSubscriptions,
+    default: MockStripeSubscriptions,
+  };
+});
+
+const stripeComponentModules = import.meta.glob(
+  "../node_modules/@convex-dev/stripe/src/component/**/*.ts",
+);
+
+const STRIPE_WEBHOOK_SECRET = "whsec_test_secret";
+const STRIPE_SECRET_KEY = "sk_test_123";
+const STRIPE_PRO_PRICE_ID = "price_1TDI263A8s7EBRSgWQqlLyLQ";
+const APP_URL = "http://localhost:3001";
+
+function createBillingTest() {
+  const t = convexTest(schema, modules);
+  t.registerComponent("stripe", stripeComponentSchema, stripeComponentModules);
+  return t;
+}
+
 async function seedUser(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createBillingTest>,
   opts?: {
     plan?: "free" | "pro";
     email?: string;
-    lemonSqueezyCustomerId?: string;
+    sessionToken?: string;
+    apiKeyChar?: string;
   },
 ) {
   const plan = opts?.plan ?? "free";
   const email = opts?.email ?? "test@example.com";
-  const apiKey = `msa_${"a".repeat(64)}`;
+  const apiKeyChar = opts?.apiKeyChar ?? "a";
+  const apiKey = `msa_${apiKeyChar.repeat(64)}`;
   const apiKeyHash = await hashApiKey(apiKey);
+  const sessionToken = opts?.sessionToken ?? `session-${apiKeyChar}`;
 
-  const userId = await t.run(async (ctx) => {
-    return await ctx.db.insert("users", {
+  const userId = await t.run(async (ctx) =>
+    ctx.db.insert("users", {
       email,
       emailVerifiedAt: Date.now(),
       apiKeyHash,
+      sessionToken,
       plan,
-      lemonSqueezyCustomerId: opts?.lemonSqueezyCustomerId,
       createdAt: Date.now(),
       updatedAt: Date.now(),
-    });
-  });
+    }),
+  );
 
-  return { userId, apiKey, apiKeyHash };
+  return { userId, apiKey, apiKeyHash, sessionToken, email };
 }
 
-/**
- * Helper: create a second user with a different API key.
- */
-async function seedUser2(
-  t: ReturnType<typeof convexTest>,
-  opts?: {
-    plan?: "free" | "pro";
-    email?: string;
-    lemonSqueezyCustomerId?: string;
-  },
-) {
-  const plan = opts?.plan ?? "free";
-  const email = opts?.email ?? "user2@example.com";
-  const apiKey = `msa_${"b".repeat(64)}`;
-  const apiKeyHash = await hashApiKey(apiKey);
-
-  const userId = await t.run(async (ctx) => {
-    return await ctx.db.insert("users", {
-      email,
-      emailVerifiedAt: Date.now(),
-      apiKeyHash,
-      plan,
-      lemonSqueezyCustomerId: opts?.lemonSqueezyCustomerId,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    });
-  });
-
-  return { userId, apiKey, apiKeyHash };
-}
-
-/**
- * Helper: create an artifact directly in the DB.
- */
 async function seedArtifact(
-  t: ReturnType<typeof convexTest>,
+  t: ReturnType<typeof createBillingTest>,
   userId: any,
   opts?: {
     artifactId?: string;
@@ -81,17 +91,15 @@ async function seedArtifact(
     deletedAt?: number;
   },
 ) {
-  const artifactId = opts?.artifactId ?? `art${Date.now()}${Math.random()}`;
+  const artifactId = opts?.artifactId ?? `art-${Math.random().toString(36).slice(2, 10)}`;
   const html = opts?.html ?? "<h1>Hello</h1>";
 
-  const storageId = await t.run(async (ctx) => {
-    return await ctx.storage.store(
-      new Blob([html], { type: "text/html" }),
-    );
-  });
+  const storageId = await t.run(async (ctx) =>
+    ctx.storage.store(new Blob([html], { type: "text/html" })),
+  );
 
-  const docId = await t.run(async (ctx) => {
-    return await ctx.db.insert("artifacts", {
+  const docId = await t.run(async (ctx) =>
+    ctx.db.insert("artifacts", {
       artifactId,
       ownerId: userId,
       storageId,
@@ -100,66 +108,91 @@ async function seedArtifact(
       expiresAt: opts?.expiresAt,
       deletedAt: opts?.deletedAt,
       viewCount: 0,
-    });
-  });
+    }),
+  );
 
   return { artifactId, storageId, docId };
 }
 
-/**
- * Helper: build a valid LemonSqueezy webhook payload.
- */
-function buildWebhookPayload(
-  eventName: string,
-  customData: Record<string, string>,
-  attributes: Record<string, unknown> = {},
-) {
+function buildSubscriptionEvent(args: {
+  eventId?: string;
+  type: "customer.subscription.created" | "customer.subscription.updated" | "customer.subscription.deleted";
+  customerId?: string;
+  subscriptionId?: string;
+  userId?: string;
+  status?: string;
+  cancelAtPeriodEnd?: boolean;
+  currentPeriodEnd?: number;
+  priceId?: string;
+}) {
+  const currentPeriodEnd =
+    args.currentPeriodEnd ?? Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30;
+
   return {
-    meta: {
-      event_name: eventName,
-      custom_data: customData,
-    },
+    id: args.eventId ?? `evt_${Math.random().toString(36).slice(2, 10)}`,
+    object: "event",
+    api_version: "2025-02-24.acacia",
+    created: Math.floor(Date.now() / 1000),
+    livemode: false,
+    pending_webhooks: 1,
+    request: { id: null, idempotency_key: null },
+    type: args.type,
     data: {
-      type: "subscriptions",
-      id: "sub_123456",
-      attributes: {
-        store_id: 12345,
-        customer_id: 67890,
-        order_id: 11111,
-        product_id: 22222,
-        variant_id: 33333,
-        product_name: "Pro Plan",
-        variant_name: "Monthly",
-        user_name: "Test User",
-        user_email: "test@example.com",
-        status: "active",
-        status_formatted: "Active",
-        cancelled: false,
-        trial_ends_at: null,
-        renews_at: "2026-04-19T00:00:00.000000Z",
-        ends_at: null,
-        created_at: "2026-03-19T00:00:00.000000Z",
-        updated_at: "2026-03-19T00:00:00.000000Z",
-        test_mode: true,
-        urls: {
-          update_payment_method: "https://app.lemonsqueezy.com/update",
-          customer_portal: "https://app.lemonsqueezy.com/portal",
+      object: {
+        id: args.subscriptionId ?? "sub_test_123",
+        object: "subscription",
+        customer: args.customerId ?? "cus_test_123",
+        status:
+          args.status ??
+          (args.type === "customer.subscription.deleted" ? "canceled" : "active"),
+        cancel_at_period_end: args.cancelAtPeriodEnd ?? false,
+        cancel_at: args.cancelAtPeriodEnd ? currentPeriodEnd : null,
+        metadata: args.userId ? { userId: args.userId } : {},
+        items: {
+          object: "list",
+          data: [
+            {
+              id: "si_test_123",
+              object: "subscription_item",
+              quantity: 1,
+              current_period_end: currentPeriodEnd,
+              price: {
+                id: args.priceId ?? STRIPE_PRO_PRICE_ID,
+                object: "price",
+              },
+            },
+          ],
         },
-        ...attributes,
       },
-      relationships: {},
-      links: { self: "https://api.lemonsqueezy.com/v1/subscriptions/sub_123456" },
     },
   };
 }
 
-/**
- * Helper: compute HMAC-SHA256 signature for webhook body.
- */
-async function computeSignature(
-  body: string,
+function buildUnknownEvent() {
+  return {
+    id: "evt_unknown_123",
+    object: "event",
+    api_version: "2025-02-24.acacia",
+    created: Math.floor(Date.now() / 1000),
+    livemode: false,
+    pending_webhooks: 1,
+    request: { id: null, idempotency_key: null },
+    type: "product.created",
+    data: {
+      object: {
+        id: "prod_123",
+        object: "product",
+        metadata: {},
+      },
+    },
+  };
+}
+
+async function computeStripeSignature(
+  payload: string,
   secret: string,
-): Promise<string> {
+  timestamp = Math.floor(Date.now() / 1000),
+) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
@@ -168,862 +201,539 @@ async function computeSignature(
     false,
     ["sign"],
   );
-  const signatureBuffer = await crypto.subtle.sign(
+  const signedPayload = `${timestamp}.${payload}`;
+  const signature = await crypto.subtle.sign(
     "HMAC",
     key,
-    encoder.encode(body),
+    encoder.encode(signedPayload),
   );
-  return Array.from(new Uint8Array(signatureBuffer))
+  const hex = Array.from(new Uint8Array(signature))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+  return `t=${timestamp},v1=${hex}`;
 }
 
-// ============================================================================
-// Checkout Link Generation
-// ============================================================================
+async function sendWebhook(
+  t: ReturnType<typeof createBillingTest>,
+  event: Record<string, unknown>,
+  signature?: string,
+) {
+  const body = JSON.stringify(event);
+  const stripeSignature =
+    signature ?? (await computeStripeSignature(body, STRIPE_WEBHOOK_SECRET));
 
-describe("Checkout link generation", () => {
-  it("rejects checkout if user is already Pro (VAL-BILL-013)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, { plan: "pro" });
+  process.env.STRIPE_SECRET_KEY = STRIPE_SECRET_KEY;
+  process.env.STRIPE_WEBHOOK_SECRET = STRIPE_WEBHOOK_SECRET;
 
-    try {
-      await t.action(internal.billingActions.createCheckoutUrl, {
-        userId,
-      });
-      expect.fail("Should have thrown for already-pro user");
-    } catch (error: any) {
-      expect(error.message).toContain("already");
-    }
+  try {
+    return await t.fetch("/stripe/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Stripe-Signature": stripeSignature,
+      },
+      body,
+    });
+  } finally {
+    delete process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  process.env.STRIPE_PRO_PRICE_ID = STRIPE_PRO_PRICE_ID;
+  process.env.NEXT_PUBLIC_APP_URL = APP_URL;
+  process.env.CONVEX_SITE_URL = "https://helpful-cobra-361.convex.site";
+
+  stripeClientMocks.getOrCreateCustomer.mockResolvedValue({
+    customerId: "cus_test_123",
+    isNew: true,
   });
-
-  it("rejects checkout when LEMONSQUEEZY_API_KEY is not configured", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, { plan: "free" });
-
-    // In test env, API key is not set — should throw
-    try {
-      await t.action(internal.billingActions.createCheckoutUrl, {
-        userId,
-      });
-      expect.fail("Should have thrown for missing API key");
-    } catch (error: any) {
-      expect(error.message).toContain("LEMONSQUEEZY_API_KEY");
-    }
+  stripeClientMocks.createCheckoutSession.mockResolvedValue({
+    sessionId: "cs_test_123",
+    url: "https://checkout.stripe.com/c/pay/cs_test_123",
+  });
+  stripeClientMocks.createCustomerPortalSession.mockResolvedValue({
+    url: "https://billing.stripe.com/p/session/test_123",
   });
 });
 
-// ============================================================================
-// Shared webhook test helpers
-// ============================================================================
+afterEach(() => {
+  delete process.env.STRIPE_PRO_PRICE_ID;
+  delete process.env.NEXT_PUBLIC_APP_URL;
+  delete process.env.CONVEX_SITE_URL;
+  delete process.env.STRIPE_SECRET_KEY;
+  delete process.env.STRIPE_WEBHOOK_SECRET;
+});
 
-const WEBHOOK_SECRET = "test_webhook_secret";
+describe("Stripe checkout and billing portal actions", () => {
+  it("creates a Stripe Checkout session with user metadata and email context (VAL-BILL-001)", async () => {
+    const t = createBillingTest();
+    const { userId, email } = await seedUser(t);
 
-/**
- * Helper: send a webhook to the test server with correct signature.
- */
-async function sendWebhook(
-  t: ReturnType<typeof convexTest>,
-  payload: Record<string, unknown>,
-) {
-  const body = JSON.stringify(payload);
-  const signature = await computeSignature(body, WEBHOOK_SECRET);
-  process.env.LEMONSQUEEZY_WEBHOOK_SECRET = WEBHOOK_SECRET;
-  const response = await t.fetch("/webhooks/lemonsqueezy", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Signature": signature,
-    },
-    body,
+    const checkoutUrl = await t.action(internalAny.billingActions.createCheckoutUrl, {
+      userId,
+    });
+
+    expect(checkoutUrl).toBe("https://checkout.stripe.com/c/pay/cs_test_123");
+    expect(stripeClientMocks.getOrCreateCustomer).toHaveBeenCalledTimes(1);
+    expect(stripeClientMocks.getOrCreateCustomer.mock.calls[0][1]).toEqual({
+      userId: String(userId),
+      email,
+      name: email,
+    });
+    expect(stripeClientMocks.createCheckoutSession.mock.calls[0][1]).toEqual({
+      priceId: STRIPE_PRO_PRICE_ID,
+      customerId: "cus_test_123",
+      mode: "subscription",
+      successUrl: `${APP_URL}/dashboard?upgraded=true`,
+      cancelUrl: `${APP_URL}/dashboard?billingCanceled=true`,
+      metadata: {
+        userId: String(userId),
+        userEmail: email,
+      },
+      subscriptionMetadata: {
+        userId: String(userId),
+        userEmail: email,
+      },
+    });
   });
-  delete process.env.LEMONSQUEEZY_WEBHOOK_SECRET;
-  return response;
-}
 
-// ============================================================================
-// Webhook Signature Verification
-// ============================================================================
+  it("rejects checkout for already-Pro users (VAL-BILL-013)", async () => {
+    const t = createBillingTest();
+    const { userId } = await seedUser(t, { plan: "pro" });
 
-describe("Webhook signature verification", () => {
-  it("returns 401 for missing X-Signature header (VAL-BILL-005)", async () => {
-    const t = convexTest(schema, modules);
-    process.env.LEMONSQUEEZY_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    await expect(
+      t.action(internalAny.billingActions.createCheckoutUrl, { userId }),
+    ).rejects.toThrow(/already on pro/i);
+  });
+
+  it("creates a fresh on-demand billing portal session for Pro users", async () => {
+    const t = createBillingTest();
+    const { sessionToken } = await seedUser(t, { plan: "pro" });
+
+    stripeClientMocks.createCustomerPortalSession
+      .mockResolvedValueOnce({ url: "https://billing.stripe.com/p/session/one" })
+      .mockResolvedValueOnce({ url: "https://billing.stripe.com/p/session/two" });
+
+    const first = await t.action(apiAny.dashboardActions.createBillingPortalSession, {
+      sessionToken,
+    });
+    const second = await t.action(apiAny.dashboardActions.createBillingPortalSession, {
+      sessionToken,
+    });
+
+    expect(first).toBe("https://billing.stripe.com/p/session/one");
+    expect(second).toBe("https://billing.stripe.com/p/session/two");
+    expect(stripeClientMocks.createCustomerPortalSession).toHaveBeenCalledTimes(2);
+    expect(stripeClientMocks.createCustomerPortalSession.mock.calls[0][1]).toEqual({
+      customerId: "cus_test_123",
+      returnUrl: `${APP_URL}/dashboard`,
+    });
+  });
+});
+
+describe("Stripe webhook verification and syncing", () => {
+  it("rejects missing Stripe-Signature headers (VAL-BILL-005)", async () => {
+    const t = createBillingTest();
+    process.env.STRIPE_SECRET_KEY = STRIPE_SECRET_KEY;
+    process.env.STRIPE_WEBHOOK_SECRET = STRIPE_WEBHOOK_SECRET;
 
     try {
-      const payload = buildWebhookPayload("subscription_created", {
-        user_id: "fake",
-      });
-      const body = JSON.stringify(payload);
-
-      const response = await t.fetch("/webhooks/lemonsqueezy", {
+      const response = await t.fetch("/stripe/webhook", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body,
+        body: JSON.stringify(buildSubscriptionEvent({ type: "customer.subscription.created" })),
       });
-      expect(response.status).toBe(401);
+
+      expect(response.status).toBe(400);
     } finally {
-      delete process.env.LEMONSQUEEZY_WEBHOOK_SECRET;
+      delete process.env.STRIPE_SECRET_KEY;
+      delete process.env.STRIPE_WEBHOOK_SECRET;
     }
   });
 
-  it("returns 401 for invalid X-Signature header (VAL-BILL-005)", async () => {
-    const t = convexTest(schema, modules);
-    process.env.LEMONSQUEEZY_WEBHOOK_SECRET = WEBHOOK_SECRET;
+  it("rejects invalid Stripe-Signature headers (VAL-BILL-005)", async () => {
+    const t = createBillingTest();
+    const response = await sendWebhook(
+      t,
+      buildSubscriptionEvent({ type: "customer.subscription.created" }),
+      "t=123,v1=invalid",
+    );
 
-    try {
-      const payload = buildWebhookPayload("subscription_created", {
-        user_id: "fake",
-      });
-      const body = JSON.stringify(payload);
-
-      const response = await t.fetch("/webhooks/lemonsqueezy", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Signature": "invalidsignature",
-        },
-        body,
-      });
-      expect(response.status).toBe(401);
-    } finally {
-      delete process.env.LEMONSQUEEZY_WEBHOOK_SECRET;
-    }
+    expect(response.status).toBe(400);
   });
 
-  it("accepts valid signature and processes webhook", async () => {
-    const t = convexTest(schema, modules);
-    process.env.LEMONSQUEEZY_WEBHOOK_SECRET = WEBHOOK_SECRET;
-
-    try {
-      // Set up user and env
-      const { userId } = await seedUser(t, { plan: "free" });
-
-      // Get the user ID string for custom_data
-      const userIdStr = await t.run(async (ctx) => {
-        const user = await ctx.db.get(userId);
-        return user!._id;
-      });
-
-      const payload = buildWebhookPayload("subscription_created", {
-        user_id: userIdStr,
-      });
-      const body = JSON.stringify(payload);
-      const signature = await computeSignature(body, WEBHOOK_SECRET);
-
-      const response = await t.fetch("/webhooks/lemonsqueezy", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Signature": signature,
-        },
-        body,
-      });
-      expect(response.status).toBe(200);
-    } finally {
-      delete process.env.LEMONSQUEEZY_WEBHOOK_SECRET;
-    }
-  });
-});
-
-// ============================================================================
-// subscription_created — Upgrade to Pro
-// ============================================================================
-
-describe("subscription_created webhook", () => {
-  it("upgrades user to Pro plan (VAL-BILL-002)", async () => {
-    const t = convexTest(schema, modules);
+  it("upgrades to Pro, stores Stripe IDs in component tables, emits plan_upgraded, and clears expiresAt (VAL-BILL-002, VAL-BILL-010)", async () => {
+    const t = createBillingTest();
     const { userId } = await seedUser(t, { plan: "free" });
-
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload("subscription_created", {
-      user_id: userIdStr,
-    });
-    const response = await sendWebhook(t, payload);
-    expect(response.status).toBe(200);
-
-    // Verify user is now Pro
-    const user = await t.run(async (ctx) => {
-      return await ctx.db.get(userId);
-    });
-    expect(user!.plan).toBe("pro");
-  });
-
-  it("stores lemonSqueezyCustomerId on user (VAL-BILL-002)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, { plan: "free" });
-
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload("subscription_created", {
-      user_id: userIdStr,
-    });
-    await sendWebhook(t, payload);
-
-    const user = await t.run(async (ctx) => {
-      return await ctx.db.get(userId);
-    });
-    expect(user!.lemonSqueezyCustomerId).toBe("67890");
-  });
-
-  it("emits plan_upgraded event (VAL-BILL-002)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, { plan: "free" });
-
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload("subscription_created", {
-      user_id: userIdStr,
-    });
-    await sendWebhook(t, payload);
-
-    const events = await t.run(async (ctx) => {
-      return await ctx.db.query("events").collect();
-    });
-    const upgradeEvents = events.filter((e) => e.type === "plan_upgraded");
-    expect(upgradeEvents).toHaveLength(1);
-    expect(upgradeEvents[0].userId).toEqual(userId);
-  });
-
-  it("upgrade removes expiresAt from existing artifacts (VAL-BILL-010)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, { plan: "free" });
-
-    // Create artifacts with expiresAt (free tier)
-    const { docId: doc1 } = await seedArtifact(t, userId, {
-      artifactId: "art_upgrade1",
+    const userIdString = String(userId);
+    const { docId: artifactA } = await seedArtifact(t, userId, {
+      artifactId: "upgrade-a",
       expiresAt: Date.now() + FREE_TIER_TTL_MS,
     });
-    const { docId: doc2 } = await seedArtifact(t, userId, {
-      artifactId: "art_upgrade2",
+    const { docId: artifactB } = await seedArtifact(t, userId, {
+      artifactId: "upgrade-b",
       expiresAt: Date.now() + FREE_TIER_TTL_MS,
     });
 
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload("subscription_created", {
-      user_id: userIdStr,
-    });
-    await sendWebhook(t, payload);
-
-    // Verify expiresAt is cleared on both artifacts
-    const art1 = await t.run(async (ctx) => ctx.db.get(doc1));
-    const art2 = await t.run(async (ctx) => ctx.db.get(doc2));
-    expect(art1!.expiresAt).toBeUndefined();
-    expect(art2!.expiresAt).toBeUndefined();
-  });
-});
-
-// ============================================================================
-// subscription_updated — Sync state
-// ============================================================================
-
-describe("subscription_updated webhook", () => {
-  it("handles subscription_updated gracefully (VAL-BILL-017)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, {
-      plan: "pro",
-      lemonSqueezyCustomerId: "67890",
-    });
-
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload(
-      "subscription_updated",
-      { user_id: userIdStr },
-      { status: "active", cancelled: false },
+    const response = await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_upgrade_123",
+        type: "customer.subscription.created",
+        userId: userIdString,
+      }),
     );
-    const response = await sendWebhook(t, payload);
-    expect(response.status).toBe(200);
 
-    // User should still be Pro
-    const user = await t.run(async (ctx) => ctx.db.get(userId));
-    expect(user!.plan).toBe("pro");
-  });
-
-  it("cancelled subscription keeps Pro until ends_at (VAL-BILL-003)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, {
-      plan: "pro",
-      lemonSqueezyCustomerId: "67890",
-    });
-
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload(
-      "subscription_updated",
-      { user_id: userIdStr },
-      {
-        status: "cancelled",
-        cancelled: true,
-        ends_at: "2026-12-31T00:00:00.000000Z",
-      },
-    );
-    const response = await sendWebhook(t, payload);
-    expect(response.status).toBe(200);
-
-    // User should still be Pro (cancelled = grace period)
-    const user = await t.run(async (ctx) => ctx.db.get(userId));
-    expect(user!.plan).toBe("pro");
-  });
-});
-
-// ============================================================================
-// subscription_expired — Downgrade to free
-// ============================================================================
-
-describe("subscription_expired webhook", () => {
-  it("downgrades user to free plan (VAL-BILL-004)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, {
-      plan: "pro",
-      lemonSqueezyCustomerId: "67890",
-    });
-
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload(
-      "subscription_expired",
-      { user_id: userIdStr },
-      { status: "expired" },
-    );
-    const response = await sendWebhook(t, payload);
     expect(response.status).toBe(200);
 
     const user = await t.run(async (ctx) => ctx.db.get(userId));
-    expect(user!.plan).toBe("free");
+    const customer = await t.query(componentsAny.stripe.public.getCustomerByUserId, {
+      userId: userIdString,
+    });
+    const subscription = await t.query(componentsAny.stripe.public.getSubscription, {
+      stripeSubscriptionId: "sub_test_123",
+    });
+    const events = await t.run(async (ctx) => ctx.db.query("events").collect());
+    const updatedA = await t.run(async (ctx) => ctx.db.get(artifactA));
+    const updatedB = await t.run(async (ctx) => ctx.db.get(artifactB));
+
+    expect(user?.plan).toBe("pro");
+    expect(customer).toMatchObject({
+      stripeCustomerId: "cus_test_123",
+      userId: userIdString,
+    });
+    expect(subscription).toMatchObject({
+      stripeSubscriptionId: "sub_test_123",
+      stripeCustomerId: "cus_test_123",
+      userId: userIdString,
+      priceId: STRIPE_PRO_PRICE_ID,
+    });
+    expect(events.filter((event) => event.type === "plan_upgraded")).toHaveLength(1);
+    expect(updatedA?.expiresAt).toBeUndefined();
+    expect(updatedB?.expiresAt).toBeUndefined();
   });
 
-  it("downgrade applies expiresAt to existing artifacts (VAL-BILL-016)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, {
-      plan: "pro",
-      lemonSqueezyCustomerId: "67890",
-    });
-
-    // Pro user has artifacts without expiresAt
-    const { docId: doc1 } = await seedArtifact(t, userId, {
-      artifactId: "pro_art1",
-    });
-    const { docId: doc2 } = await seedArtifact(t, userId, {
-      artifactId: "pro_art2",
-    });
-
-    const userIdStr = userId as string;
-    const beforeDowngrade = Date.now();
-    const payload = buildWebhookPayload(
-      "subscription_expired",
-      { user_id: userIdStr },
-      { status: "expired" },
-    );
-    await sendWebhook(t, payload);
-
-    // Verify expiresAt is now set on both artifacts (24h from now)
-    const art1 = await t.run(async (ctx) => ctx.db.get(doc1));
-    const art2 = await t.run(async (ctx) => ctx.db.get(doc2));
-    expect(art1!.expiresAt).toBeDefined();
-    expect(art2!.expiresAt).toBeDefined();
-    // Should be ~24h from now
-    expect(art1!.expiresAt!).toBeGreaterThanOrEqual(
-      beforeDowngrade + FREE_TIER_TTL_MS - 1000,
-    );
-  });
-
-  it("downgrade re-applies free limits (VAL-BILL-009)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId, apiKey } = await seedUser(t, {
-      plan: "pro",
-      lemonSqueezyCustomerId: "67890",
-    });
-
-    // Create more than free limit artifacts
-    for (let i = 0; i < 5; i++) {
-      await seedArtifact(t, userId, {
-        artifactId: `lots_${i}`,
-      });
-    }
-
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload(
-      "subscription_expired",
-      { user_id: userIdStr },
-      { status: "expired" },
-    );
-    await sendWebhook(t, payload);
-
-    // Free user with >3 artifacts should not be able to create more
-    const response = await t.fetch("/v1/artifacts", {
-      method: "POST",
-      headers: {
-        "Content-Type": "text/html",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: "<h1>Should be blocked</h1>",
-    });
-    expect(response.status).toBe(402);
-  });
-});
-
-// ============================================================================
-// Unknown event / unmatched customer
-// ============================================================================
-
-describe("Webhook edge cases", () => {
-  it("unknown event returns 200 safely (VAL-BILL-014)", async () => {
-    const t = convexTest(schema, modules);
-
-    const payload = buildWebhookPayload("order_created", { user_id: "fake" });
-    const response = await sendWebhook(t, payload);
-    expect(response.status).toBe(200);
-  });
-
-  it("unmatched customer handled gracefully (VAL-BILL-015)", async () => {
-    const t = convexTest(schema, modules);
-
-    // Use a non-existent user_id
-    const payload = buildWebhookPayload("subscription_created", {
-      user_id: "nonexistent_user_id",
-    });
-    const response = await sendWebhook(t, payload);
-    // Should return 200 (not 5xx) — handled gracefully
-    expect(response.status).toBe(200);
-  });
-
-  it("duplicate webhook is idempotent (VAL-BILL-006)", async () => {
-    const t = convexTest(schema, modules);
+  it("keeps Pro access during cancel-at-period-end grace windows (VAL-BILL-003, VAL-BILL-017)", async () => {
+    const t = createBillingTest();
     const { userId } = await seedUser(t, { plan: "free" });
+    const userIdString = String(userId);
 
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload("subscription_created", {
-      user_id: userIdStr,
-    });
+    await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_created_before_grace",
+        type: "customer.subscription.created",
+        userId: userIdString,
+      }),
+    );
 
-    // Send the same webhook twice
-    await sendWebhook(t, payload);
-    await sendWebhook(t, payload);
+    const response = await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_updated_grace",
+        type: "customer.subscription.updated",
+        userId: userIdString,
+        status: "active",
+        cancelAtPeriodEnd: true,
+      }),
+    );
 
-    // Should only have one plan_upgraded event (idempotent)
-    const events = await t.run(async (ctx) => {
-      return await ctx.db.query("events").collect();
-    });
-    const upgradeEvents = events.filter((e) => e.type === "plan_upgraded");
-    expect(upgradeEvents).toHaveLength(1);
+    expect(response.status).toBe(200);
 
-    // User should be Pro (not double-upgraded or anything weird)
     const user = await t.run(async (ctx) => ctx.db.get(userId));
-    expect(user!.plan).toBe("pro");
-  });
-});
-
-// ============================================================================
-// Multi-batch cursor-based pagination
-// ============================================================================
-
-describe("Multi-batch cursor-based pagination", () => {
-  it("batchClearExpiresAt processes all artifacts across multiple batches via scheduled continuations", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, { plan: "pro" });
-
-    // Create 5 artifacts with expiresAt set (simulating free-tier artifacts
-    // that need clearing on upgrade). We test that calling batchClearExpiresAt
-    // with cursor=null processes them correctly and stops when isDone is true.
-    for (let i = 0; i < 5; i++) {
-      await seedArtifact(t, userId, {
-        artifactId: `batch_clear_${i}`,
-        expiresAt: Date.now() + FREE_TIER_TTL_MS,
-      });
-    }
-
-    // Directly call the batch function with cursor=null (first page)
-    await t.mutation(internal.billing.batchClearExpiresAt, {
-      userId,
-      cursor: null,
+    const subscription = await t.query(componentsAny.stripe.public.getSubscription, {
+      stripeSubscriptionId: "sub_test_123",
     });
 
-    // All 5 artifacts should have expiresAt cleared
-    const artifacts = await t.run(async (ctx) => {
-      return await ctx.db
-        .query("artifacts")
-        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
-        .collect();
+    expect(user?.plan).toBe("pro");
+    expect(subscription).toMatchObject({
+      cancelAtPeriodEnd: true,
+      status: "active",
     });
-    expect(artifacts).toHaveLength(5);
-    for (const art of artifacts) {
-      expect(art.expiresAt).toBeUndefined();
-    }
   });
 
-  it("batchSetExpiresAt processes all artifacts across multiple batches via scheduled continuations", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, { plan: "free" });
-
-    // Create 5 artifacts without expiresAt (simulating pro artifacts
-    // that need expiresAt set on downgrade)
-    for (let i = 0; i < 5; i++) {
-      await seedArtifact(t, userId, {
-        artifactId: `batch_set_${i}`,
-      });
-    }
-
-    const beforeSet = Date.now();
-
-    // Directly call the batch function with cursor=null (first page)
-    await t.mutation(internal.billing.batchSetExpiresAt, {
-      userId,
-      cursor: null,
-    });
-
-    // All 5 artifacts should have expiresAt set
-    const artifacts = await t.run(async (ctx) => {
-      return await ctx.db
-        .query("artifacts")
-        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
-        .collect();
-    });
-    expect(artifacts).toHaveLength(5);
-    for (const art of artifacts) {
-      expect(art.expiresAt).toBeDefined();
-      expect(art.expiresAt!).toBeGreaterThanOrEqual(
-        beforeSet + FREE_TIER_TTL_MS - 1000,
-      );
-    }
-  });
-
-  it("batchClearExpiresAt skips deleted artifacts", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, { plan: "pro" });
-
-    // Create an artifact with expiresAt but also deleted
-    await seedArtifact(t, userId, {
-      artifactId: "batch_skip_deleted",
-      expiresAt: Date.now() + FREE_TIER_TTL_MS,
-      deletedAt: Date.now(),
-    });
-    // And one that should be cleared
-    await seedArtifact(t, userId, {
-      artifactId: "batch_should_clear",
-      expiresAt: Date.now() + FREE_TIER_TTL_MS,
-    });
-
-    await t.mutation(internal.billing.batchClearExpiresAt, {
-      userId,
-      cursor: null,
-    });
-
-    const artifacts = await t.run(async (ctx) => {
-      return await ctx.db
-        .query("artifacts")
-        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
-        .collect();
-    });
-
-    const deleted = artifacts.find((a) => a.artifactId === "batch_skip_deleted");
-    const active = artifacts.find((a) => a.artifactId === "batch_should_clear");
-    // Deleted artifact should still have expiresAt (not cleared)
-    expect(deleted!.expiresAt).toBeDefined();
-    // Active artifact should have expiresAt cleared
-    expect(active!.expiresAt).toBeUndefined();
-  });
-
-  it("batchSetExpiresAt skips deleted artifacts", async () => {
-    const t = convexTest(schema, modules);
-    const { userId } = await seedUser(t, { plan: "free" });
-
-    // Create a deleted artifact without expiresAt
-    await seedArtifact(t, userId, {
-      artifactId: "batch_set_skip_deleted",
-      deletedAt: Date.now(),
-    });
-    // And one that should get expiresAt set
-    await seedArtifact(t, userId, {
-      artifactId: "batch_set_should_set",
-    });
-
-    await t.mutation(internal.billing.batchSetExpiresAt, {
-      userId,
-      cursor: null,
-    });
-
-    const artifacts = await t.run(async (ctx) => {
-      return await ctx.db
-        .query("artifacts")
-        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
-        .collect();
-    });
-
-    const deleted = artifacts.find((a) => a.artifactId === "batch_set_skip_deleted");
-    const active = artifacts.find((a) => a.artifactId === "batch_set_should_set");
-    // Deleted artifact should still not have expiresAt
-    expect(deleted!.expiresAt).toBeUndefined();
-    // Active artifact should have expiresAt set
-    expect(active!.expiresAt).toBeDefined();
-  });
-
-  it("upgrade with >100 artifacts schedules continuation and processes all via cursor", async () => {
-    vi.useFakeTimers();
-    try {
-      const t = convexTest(schema, modules);
-      const { userId } = await seedUser(t, { plan: "free" });
-
-      // Create 105 artifacts with expiresAt (simulating free-tier)
-      for (let i = 0; i < 105; i++) {
-        await seedArtifact(t, userId, {
-          artifactId: `multi_batch_upgrade_${i}`,
-          expiresAt: Date.now() + FREE_TIER_TTL_MS,
-        });
-      }
-
-      // Trigger upgrade via handleSubscriptionCreated
-      await t.mutation(internal.billing.handleSubscriptionCreated, {
-        userId,
-        customerId: "cust_multi",
-      });
-
-      // First batch processes 100 artifacts; continuation is scheduled for the rest
-      // Execute all scheduled functions (batch continuations + PostHog forwarding)
-      await t.finishAllScheduledFunctions(vi.runAllTimers);
-
-      // All 105 artifacts should have expiresAt cleared
-      const artifacts = await t.run(async (ctx) => {
-        return await ctx.db
-          .query("artifacts")
-          .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
-          .collect();
-      });
-      expect(artifacts).toHaveLength(105);
-      const withExpiry = artifacts.filter((a) => a.expiresAt !== undefined);
-      expect(withExpiry).toHaveLength(0);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("downgrade with >100 artifacts schedules continuation and sets expiresAt on all via cursor", async () => {
-    vi.useFakeTimers();
-    try {
-      const t = convexTest(schema, modules);
-      const { userId } = await seedUser(t, {
-        plan: "pro",
-        lemonSqueezyCustomerId: "cust_down",
-      });
-
-      // Create 105 artifacts without expiresAt (Pro tier)
-      for (let i = 0; i < 105; i++) {
-        await seedArtifact(t, userId, {
-          artifactId: `multi_batch_downgrade_${i}`,
-        });
-      }
-
-      // Trigger downgrade via handleSubscriptionExpired
-      await t.mutation(internal.billing.handleSubscriptionExpired, {
-        userId,
-        customerId: "cust_down",
-      });
-
-      // Execute all scheduled continuations
-      await t.finishAllScheduledFunctions(vi.runAllTimers);
-
-      // All 105 artifacts should have expiresAt set
-      const artifacts = await t.run(async (ctx) => {
-        return await ctx.db
-          .query("artifacts")
-          .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
-          .collect();
-      });
-      expect(artifacts).toHaveLength(105);
-      const withoutExpiry = artifacts.filter(
-        (a) => a.expiresAt === undefined && !a.deletedAt,
-      );
-      expect(withoutExpiry).toHaveLength(0);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-});
-
-// ============================================================================
-// Pro Entitlement: Artifact limits, expiry bypass, rate limits
-// ============================================================================
-
-describe("Pro entitlement enforcement", () => {
-  it("Pro user bypasses artifact expiry — no expiresAt set (VAL-BILL-007)", async () => {
-    const t = convexTest(schema, modules);
-    const { apiKey } = await seedUser(t, { plan: "pro" });
-
-    const response = await t.fetch("/v1/artifacts", {
-      method: "POST",
-      headers: {
-        "Content-Type": "text/html",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: "<h1>Pro artifact</h1>",
-    });
-    expect(response.status).toBe(201);
-    const { id } = await response.json();
-
-    const artifact = await t.run(async (ctx) => {
-      return await ctx.db
-        .query("artifacts")
-        .withIndex("by_artifactId", (q) => q.eq("artifactId", id))
-        .unique();
-    });
-    expect(artifact!.expiresAt).toBeUndefined();
-  });
-
-  it("Pro user has higher artifact limit (VAL-BILL-008)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId, apiKey } = await seedUser(t, { plan: "pro" });
-
-    // Seed more than free limit
-    for (let i = 0; i < FREE_TIER_ARTIFACT_LIMIT; i++) {
-      await seedArtifact(t, userId, {
-        artifactId: `pro_limit_${i}`,
-      });
-    }
-
-    // Pro user should be able to create one more beyond the free limit
-    const response = await t.fetch("/v1/artifacts", {
-      method: "POST",
-      headers: {
-        "Content-Type": "text/html",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: "<h1>Beyond free limit</h1>",
-    });
-    expect(response.status).toBe(201);
-  });
-
-  it("Pro user has higher rate limit than free (VAL-BILL-018)", async () => {
-    const t = convexTest(schema, modules);
-    const { apiKey: freeKey } = await seedUser(t, { plan: "free" });
-    const { apiKey: proKey } = await seedUser2(t, { plan: "pro" });
-
-    // Exhaust free tier rate limit (60 req/min)
-    for (let i = 0; i < 60; i++) {
-      await t.fetch("/v1/artifacts", {
-        method: "GET",
-        headers: { Authorization: `Bearer ${freeKey}` },
-      });
-    }
-
-    // Free user should be rate limited
-    const freeLimited = await t.fetch("/v1/artifacts", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${freeKey}` },
-    });
-    expect(freeLimited.status).toBe(429);
-
-    // Pro user at 60 requests should still have capacity (120 req/min)
-    for (let i = 0; i < 60; i++) {
-      await t.fetch("/v1/artifacts", {
-        method: "GET",
-        headers: { Authorization: `Bearer ${proKey}` },
-      });
-    }
-
-    const proNotLimited = await t.fetch("/v1/artifacts", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${proKey}` },
-    });
-    expect(proNotLimited.status).toBe(200);
-  });
-
-  it("upgrade immediately allows artifact creation past free limit (VAL-BILL-010, VAL-CROSS-004)", async () => {
-    const t = convexTest(schema, modules);
+  it("downgrades to free, reapplies expiresAt, and re-enforces free limits on customer.subscription.deleted (VAL-BILL-004, VAL-BILL-009, VAL-BILL-016)", async () => {
+    const t = createBillingTest();
     const { userId, apiKey } = await seedUser(t, { plan: "free" });
+    const userIdString = String(userId);
 
-    // Seed free limit artifacts
-    for (let i = 0; i < FREE_TIER_ARTIFACT_LIMIT; i++) {
-      await seedArtifact(t, userId, {
-        artifactId: `before_upgrade_${i}`,
-        expiresAt: Date.now() + FREE_TIER_TTL_MS,
-      });
+    await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_create_before_delete",
+        type: "customer.subscription.created",
+        userId: userIdString,
+      }),
+    );
+
+    for (let i = 0; i < 5; i++) {
+      await seedArtifact(t, userId, { artifactId: `downgrade-${i}` });
     }
 
-    // Verify blocked
+    const beforeDowngrade = Date.now();
+    const response = await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_deleted_123",
+        type: "customer.subscription.deleted",
+        userId: userIdString,
+      }),
+    );
+
+    expect(response.status).toBe(200);
+
+    const user = await t.run(async (ctx) => ctx.db.get(userId));
+    const artifacts = await t.run(async (ctx) =>
+      ctx.db
+        .query("artifacts")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+        .collect(),
+    );
     const blocked = await t.fetch("/v1/artifacts", {
       method: "POST",
       headers: {
         "Content-Type": "text/html",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: "<h1>Blocked</h1>",
+      body: "<h1>blocked after downgrade</h1>",
     });
+
+    expect(user?.plan).toBe("free");
+    expect(artifacts.every((artifact) => (artifact.deletedAt ? true : artifact.expiresAt !== undefined))).toBe(true);
+    expect(
+      artifacts.every((artifact) =>
+        artifact.deletedAt || (artifact.expiresAt ?? 0) >= beforeDowngrade + FREE_TIER_TTL_MS - 1000,
+      ),
+    ).toBe(true);
     expect(blocked.status).toBe(402);
-
-    // Simulate upgrade via webhook
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload("subscription_created", {
-      user_id: userIdStr,
-    });
-    await sendWebhook(t, payload);
-
-    // Now should be able to create (Pro plan)
-    const allowed = await t.fetch("/v1/artifacts", {
-      method: "POST",
-      headers: {
-        "Content-Type": "text/html",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: "<h1>After upgrade</h1>",
-    });
-    expect(allowed.status).toBe(201);
   });
 
-  it("downgrade flow end-to-end (VAL-CROSS-012)", async () => {
-    const t = convexTest(schema, modules);
-    const { userId, apiKey } = await seedUser(t, {
-      plan: "pro",
-      lemonSqueezyCustomerId: "67890",
+  it("treats duplicate Stripe deliveries idempotently (VAL-BILL-006)", async () => {
+    const t = createBillingTest();
+    const { userId } = await seedUser(t, { plan: "free" });
+    const userIdString = String(userId);
+    const event = buildSubscriptionEvent({
+      eventId: "evt_duplicate_123",
+      type: "customer.subscription.created",
+      userId: userIdString,
     });
 
-    // Pro user creates >3 artifacts
-    for (let i = 0; i < 5; i++) {
+    await sendWebhook(t, event);
+    await sendWebhook(t, event);
+
+    const events = await t.run(async (ctx) => ctx.db.query("events").collect());
+    const markers = await t.run(async (ctx) => ctx.db.query("stripeWebhookEvents").collect());
+
+    expect(events.filter((entry) => entry.type === "plan_upgraded")).toHaveLength(1);
+    expect(markers.filter((entry) => entry.eventId === "evt_duplicate_123")).toHaveLength(1);
+  });
+
+  it("ignores unknown Stripe events safely (VAL-BILL-014)", async () => {
+    const t = createBillingTest();
+
+    const response = await sendWebhook(t, buildUnknownEvent());
+
+    expect(response.status).toBe(200);
+  });
+
+  it("handles unmatched Stripe customers gracefully (VAL-BILL-015)", async () => {
+    const t = createBillingTest();
+
+    const response = await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_unmatched_123",
+        type: "customer.subscription.created",
+      }),
+    );
+
+    const users = await t.run(async (ctx) => ctx.db.query("users").collect());
+
+    expect(response.status).toBe(200);
+    expect(users).toHaveLength(0);
+  });
+});
+
+describe("Stripe-backed entitlement enforcement", () => {
+  it("lets a just-upgraded user create beyond the free quota immediately (VAL-BILL-008, VAL-BILL-010, VAL-CROSS-004)", async () => {
+    const t = createBillingTest();
+    const { userId, apiKey } = await seedUser(t, { plan: "free" });
+    const userIdString = String(userId);
+
+    for (let i = 0; i < FREE_TIER_ARTIFACT_LIMIT; i++) {
       await seedArtifact(t, userId, {
-        artifactId: `e2e_art_${i}`,
+        artifactId: `before-upgrade-${i}`,
+        expiresAt: Date.now() + FREE_TIER_TTL_MS,
       });
     }
 
-    const userIdStr = userId as string;
-    const payload = buildWebhookPayload(
-      "subscription_expired",
-      { user_id: userIdStr },
-      { status: "expired" },
-    );
-    await sendWebhook(t, payload);
-
-    // Verify user is free
-    const user = await t.run(async (ctx) => ctx.db.get(userId));
-    expect(user!.plan).toBe("free");
-
-    // Verify can't create new artifacts (>3 active)
-    const response = await t.fetch("/v1/artifacts", {
+    const blocked = await t.fetch("/v1/artifacts", {
       method: "POST",
       headers: {
         "Content-Type": "text/html",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: "<h1>Blocked after downgrade</h1>",
+      body: "<h1>blocked</h1>",
     });
-    expect(response.status).toBe(402);
+    expect(blocked.status).toBe(402);
 
-    // Delete enough to get under limit, then create
-    await t.fetch(`/v1/artifacts/e2e_art_0`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
-    await t.fetch(`/v1/artifacts/e2e_art_1`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
-    await t.fetch(`/v1/artifacts/e2e_art_2`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
+    await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_upgrade_now",
+        type: "customer.subscription.created",
+        userId: userIdString,
+      }),
+    );
 
-    // Now should be under free limit (2 active) and able to create
     const allowed = await t.fetch("/v1/artifacts", {
       method: "POST",
       headers: {
         "Content-Type": "text/html",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: "<h1>Back under limit</h1>",
+      body: "<h1>allowed</h1>",
     });
+    expect(allowed.status).toBe(201);
+
+    const created = await allowed.json();
+    const artifact = await t.run(async (ctx) =>
+      ctx.db
+        .query("artifacts")
+        .withIndex("by_artifactId", (q) => q.eq("artifactId", created.id))
+        .unique(),
+    );
+    expect(artifact?.expiresAt).toBeUndefined();
+  });
+
+  it("gives Stripe-upgraded Pro users a higher API-key rate limit than free users (VAL-BILL-018)", async () => {
+    const t = createBillingTest();
+    const { apiKey: freeKey } = await seedUser(t, { plan: "free", apiKeyChar: "a" });
+    const { userId: proUserId, apiKey: proKey } = await seedUser(t, {
+      plan: "free",
+      apiKeyChar: "b",
+      email: "pro@example.com",
+    });
+
+    await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_rate_limit_upgrade",
+        type: "customer.subscription.created",
+        userId: String(proUserId),
+        subscriptionId: "sub_rate_limit_upgrade",
+        customerId: "cus_rate_limit_upgrade",
+      }),
+    );
+
+    for (let i = 0; i < 60; i++) {
+      await t.fetch("/v1/artifacts", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${freeKey}` },
+      });
+      await t.fetch("/v1/artifacts", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${proKey}` },
+      });
+    }
+
+    const freeLimited = await t.fetch("/v1/artifacts", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${freeKey}` },
+    });
+    const proNotLimited = await t.fetch("/v1/artifacts", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${proKey}` },
+    });
+
+    expect(freeLimited.status).toBe(429);
+    expect(proNotLimited.status).toBe(200);
+  });
+
+  it("handles the full downgrade flow end-to-end (VAL-CROSS-012)", async () => {
+    const t = createBillingTest();
+    const { userId, apiKey } = await seedUser(t, { plan: "free" });
+    const userIdString = String(userId);
+
+    await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_cross_created",
+        type: "customer.subscription.created",
+        userId: userIdString,
+        subscriptionId: "sub_cross_flow",
+        customerId: "cus_cross_flow",
+      }),
+    );
+    await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_cross_grace",
+        type: "customer.subscription.updated",
+        userId: userIdString,
+        subscriptionId: "sub_cross_flow",
+        customerId: "cus_cross_flow",
+        status: "active",
+        cancelAtPeriodEnd: true,
+      }),
+    );
+
+    for (let i = 0; i < 5; i++) {
+      await seedArtifact(t, userId, { artifactId: `cross-artifact-${i}` });
+    }
+
+    let user = await t.run(async (ctx) => ctx.db.get(userId));
+    expect(user?.plan).toBe("pro");
+
+    await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_cross_deleted",
+        type: "customer.subscription.deleted",
+        userId: userIdString,
+        subscriptionId: "sub_cross_flow",
+        customerId: "cus_cross_flow",
+      }),
+    );
+
+    user = await t.run(async (ctx) => ctx.db.get(userId));
+    expect(user?.plan).toBe("free");
+
+    const blocked = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/html",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: "<h1>still blocked</h1>",
+    });
+    expect(blocked.status).toBe(402);
+
+    await t.fetch("/v1/artifacts/cross-artifact-0", {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    await t.fetch("/v1/artifacts/cross-artifact-1", {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    await t.fetch("/v1/artifacts/cross-artifact-2", {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+
+    const allowed = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/html",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: "<h1>allowed again</h1>",
+    });
+
     expect(allowed.status).toBe(201);
   });
 });

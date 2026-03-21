@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { describe, it, expect } from "vitest";
 import { api, internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import schema from "./schema";
 import { modules } from "./test.setup";
 
@@ -12,9 +13,9 @@ describe("createOrGetUser", () => {
     });
     expect(userId).toBeDefined();
 
-    const user = await t.run(async (ctx) => {
+    const user = (await t.run(async (ctx) => {
       return await ctx.db.get(userId);
-    });
+    })) as Doc<"users"> | null;
     expect(user).toMatchObject({
       email: "test@example.com",
       plan: "free",
@@ -39,9 +40,9 @@ describe("createOrGetUser", () => {
     const userId = await t.mutation(api.users.createOrGetUser, {
       email: "free@example.com",
     });
-    const user = await t.run(async (ctx) => {
+    const user = (await t.run(async (ctx) => {
       return await ctx.db.get(userId);
-    });
+    })) as Doc<"users"> | null;
     expect(user!.plan).toBe("free");
   });
 
@@ -50,9 +51,9 @@ describe("createOrGetUser", () => {
     const userId = await t.mutation(api.users.createOrGetUser, {
       email: "new@example.com",
     });
-    const user = await t.run(async (ctx) => {
+    const user = (await t.run(async (ctx) => {
       return await ctx.db.get(userId);
-    });
+    })) as Doc<"users"> | null;
     expect(user!.emailVerifiedAt).toBeUndefined();
     expect(user!.apiKeyHash).toBeUndefined();
   });

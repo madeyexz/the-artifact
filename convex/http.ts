@@ -1,7 +1,9 @@
+import { registerRoutes } from "@convex-dev/stripe";
 import { Hono } from "hono";
+import type { GenericActionCtx, GenericDataModel } from "convex/server";
 import { HonoWithConvex, HttpRouterWithHono } from "convex-helpers/server/hono";
 import type { ActionCtx } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import { hashApiKey } from "./auth";
 import {
   generateArtifactId,
@@ -10,6 +12,7 @@ import {
 } from "./artifacts";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
+import type Stripe from "stripe";
 
 /** Helper: build a 429 JSON response with Retry-After header */
 function rateLimitResponse(retryAfterMs: number): Response {
@@ -35,6 +38,11 @@ type AppContext = Context<{
 }>;
 
 const app: HonoWithConvex<ActionCtx> = new Hono();
+const stripeComponent = (components as Record<string, any>).stripe;
+type StripeWebhookCtx = Pick<
+  GenericActionCtx<GenericDataModel>,
+  "runQuery" | "runMutation"
+>;
 
 // --- CORS Middleware for /v1/* routes ---
 app.use("/v1/*", async (c, next) => {
@@ -367,6 +375,52 @@ function getConvexErrorCode(error: unknown): string | null {
   return null;
 }
 
+async function handleStripeSubscriptionWebhook(
+  ctx: StripeWebhookCtx,
+  event:
+    | Stripe.CustomerSubscriptionCreatedEvent
+    | Stripe.CustomerSubscriptionUpdatedEvent
+    | Stripe.CustomerSubscriptionDeletedEvent,
+) {
+  const subscription = event.data.object;
+  const storedSubscription = await ctx.runQuery(
+    stripeComponent.public.getSubscription,
+    {
+      stripeSubscriptionId: subscription.id,
+    },
+  );
+
+  const metadataUserId = subscription.metadata?.userId;
+  const userId =
+    storedSubscription?.userId ??
+    (typeof metadataUserId === "string" ? metadataUserId : undefined);
+
+  if (userId && typeof subscription.customer === "string") {
+    const user = await ctx.runQuery(internal.users.getUserById, {
+      userId: userId as Id<"users">,
+    });
+
+    await ctx.runMutation(stripeComponent.public.createOrUpdateCustomer, {
+      stripeCustomerId: subscription.customer,
+      email: user?.email,
+      name: user?.email,
+      metadata: { userId },
+    });
+  }
+
+  await ctx.runMutation(internal.billing.syncStripeSubscription, {
+    eventId: event.id,
+    eventType: event.type,
+    stripeCustomerId:
+      typeof subscription.customer === "string"
+        ? subscription.customer
+        : undefined,
+    stripeSubscriptionId: subscription.id,
+    userId: userId as Id<"users"> | undefined,
+    status: subscription.status,
+  });
+}
+
 // --- PUT /v1/artifacts/:id — Update artifact HTML ---
 app.put("/v1/artifacts/:id", async (c: AppContext) => {
   // 1. Authenticate
@@ -466,7 +520,7 @@ app.get("/v1/artifacts", async (c: AppContext) => {
 
   // 3. Build response with public URLs
   const siteUrl = process.env.CONVEX_SITE_URL || "";
-  const result = artifacts.map((a) => ({
+  const result = artifacts.map((a: (typeof artifacts)[number]) => ({
     id: a.artifactId,
     url: `${siteUrl}/a/${a.artifactId}`,
     createdAt: a.createdAt,
@@ -623,169 +677,30 @@ app.post("/admin/abuse-report", async (c: AppContext) => {
   return c.json({ success: true }, 200);
 });
 
-// --- POST /webhooks/lemonsqueezy — LemonSqueezy webhook handler ---
-app.post("/webhooks/lemonsqueezy", async (c: AppContext) => {
-  const webhookSecret = process.env.LEMONSQUEEZY_WEBHOOK_SECRET;
-  if (!webhookSecret) {
-    return c.json({ error: "Webhook secret not configured" }, 500);
-  }
+const http = new HttpRouterWithHono(app);
 
-  // 1. Get raw body and signature header
-  const rawBody = await c.req.text();
-  const signatureHeader = c.req.header("X-Signature") ?? "";
-
-  if (!rawBody || !signatureHeader) {
-    return c.json({ error: "Invalid signature" }, 401);
-  }
-
-  // 2. Verify HMAC-SHA256 signature using Web Crypto API
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(webhookSecret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signatureBuffer = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    encoder.encode(rawBody),
-  );
-  const computedSignature = Array.from(new Uint8Array(signatureBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-
-  // Constant-time comparison
-  if (computedSignature.length !== signatureHeader.length) {
-    return c.json({ error: "Invalid signature" }, 401);
-  }
-  let mismatch = 0;
-  for (let i = 0; i < computedSignature.length; i++) {
-    mismatch |= computedSignature.charCodeAt(i) ^ signatureHeader.charCodeAt(i);
-  }
-  if (mismatch !== 0) {
-    return c.json({ error: "Invalid signature" }, 401);
-  }
-
-  // 3. Parse payload
-  let payload: {
-    meta: {
-      event_name: string;
-      custom_data?: Record<string, string>;
-    };
-    data: {
-      id: string;
-      attributes: {
-        customer_id: number;
-        status: string;
-        cancelled: boolean;
-        ends_at: string | null;
-        urls?: {
-          update_payment_method?: string;
-          customer_portal?: string;
-        };
-        [key: string]: unknown;
-      };
-    };
-  };
-
-  try {
-    payload = JSON.parse(rawBody);
-  } catch {
-    return c.json({ error: "Invalid JSON" }, 400);
-  }
-
-  const eventName = payload.meta.event_name;
-  const customData = payload.meta.custom_data;
-  const userId = customData?.user_id;
-  const customerId = String(payload.data.attributes.customer_id);
-  const customerPortalUrl = payload.data.attributes.urls?.customer_portal;
-
-  // Helper: check if error is from an unmatched customer (invalid/unknown user ID).
-  // This includes Convex argument validation errors for invalid IDs.
-  function isUnmatchedCustomerError(error: unknown): boolean {
-    if (error instanceof Error) {
-      const msg = error.message.toLowerCase();
-      // Convex throws argument validation errors for invalid IDs
-      if (msg.includes("is not a valid id") || msg.includes("argument") || msg.includes("validator")) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // 4. Route by event_name
-  // Return 200 for explicitly ignored events (unknown type, unmatched customer).
-  // Return 500 on unexpected mutation errors so LemonSqueezy retries.
-  switch (eventName) {
-    case "subscription_created": {
-      if (!userId) {
-        // No user_id in custom data — explicitly ignored (unmatched customer)
-        return c.json({ received: true }, 200);
-      }
-      try {
-        await c.env.runMutation(internal.billing.handleSubscriptionCreated, {
-          userId: userId as Id<"users">,
-          customerId,
-          customerPortalUrl,
-        });
-      } catch (error: unknown) {
-        if (isUnmatchedCustomerError(error)) {
-          // Invalid user ID — treated as unmatched customer, return 200
-          return c.json({ received: true }, 200);
-        }
-        // Unexpected error — return 500 so LemonSqueezy retries
-        console.error("Webhook subscription_created mutation error:", error);
-        return c.json({ error: "Internal server error" }, 500);
-      }
-      break;
-    }
-    case "subscription_updated": {
-      if (!userId) {
-        return c.json({ received: true }, 200);
-      }
-      try {
-        await c.env.runMutation(internal.billing.handleSubscriptionUpdated, {
-          userId: userId as Id<"users">,
-          customerId,
-          status: payload.data.attributes.status,
-          customerPortalUrl,
-        });
-      } catch (error: unknown) {
-        if (isUnmatchedCustomerError(error)) {
-          return c.json({ received: true }, 200);
-        }
-        console.error("Webhook subscription_updated mutation error:", error);
-        return c.json({ error: "Internal server error" }, 500);
-      }
-      break;
-    }
-    case "subscription_expired": {
-      if (!userId) {
-        return c.json({ received: true }, 200);
-      }
-      try {
-        await c.env.runMutation(internal.billing.handleSubscriptionExpired, {
-          userId: userId as Id<"users">,
-          customerId,
-          customerPortalUrl,
-        });
-      } catch (error: unknown) {
-        if (isUnmatchedCustomerError(error)) {
-          return c.json({ received: true }, 200);
-        }
-        console.error("Webhook subscription_expired mutation error:", error);
-        return c.json({ error: "Internal server error" }, 500);
-      }
-      break;
-    }
-    default:
-      // Unknown event — explicitly ignored, return 200 safely
-      break;
-  }
-
-  return c.json({ received: true }, 200);
+registerRoutes(http, stripeComponent, {
+  webhookPath: "/stripe/webhook",
+  events: {
+    "customer.subscription.created": async (
+      ctx,
+      event: Stripe.CustomerSubscriptionCreatedEvent,
+    ) => {
+      await handleStripeSubscriptionWebhook(ctx, event);
+    },
+    "customer.subscription.updated": async (
+      ctx,
+      event: Stripe.CustomerSubscriptionUpdatedEvent,
+    ) => {
+      await handleStripeSubscriptionWebhook(ctx, event);
+    },
+    "customer.subscription.deleted": async (
+      ctx,
+      event: Stripe.CustomerSubscriptionDeletedEvent,
+    ) => {
+      await handleStripeSubscriptionWebhook(ctx, event);
+    },
+  },
 });
 
-export default new HttpRouterWithHono(app);
+export default http;

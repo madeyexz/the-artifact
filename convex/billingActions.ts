@@ -1,27 +1,27 @@
 "use node";
 
+import { StripeSubscriptions } from "@convex-dev/stripe";
 import { v } from "convex/values";
+import { components, internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
-import { internal } from "./_generated/api";
-import {
-  lemonSqueezySetup,
-  createCheckout,
-} from "@lemonsqueezy/lemonsqueezy.js";
 
-/**
- * Create a LemonSqueezy checkout URL for upgrading to Pro.
- * Rejects if user is already on the Pro plan.
- * Uses the LemonSqueezy SDK to generate a unique checkout URL.
- *
- * This action runs in Node.js runtime because the LemonSqueezy SDK
- * requires Node.js built-in modules.
- */
+const stripeComponent = (components as Record<string, any>).stripe;
+const stripe = new StripeSubscriptions(stripeComponent, {});
+const DEFAULT_STRIPE_PRO_PRICE_ID = "price_1TDI263A8s7EBRSgWQqlLyLQ";
+
+function getAppUrl() {
+  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001";
+}
+
+function getProPriceId() {
+  return process.env.STRIPE_PRO_PRICE_ID || DEFAULT_STRIPE_PRO_PRICE_ID;
+}
+
 export const createCheckoutUrl = internalAction({
   args: {
     userId: v.id("users"),
   },
   handler: async (ctx, args): Promise<string> => {
-    // Look up user
     const user = await ctx.runQuery(internal.users.getUserById, {
       userId: args.userId,
     });
@@ -34,47 +34,64 @@ export const createCheckoutUrl = internalAction({
       throw new Error("User is already on Pro plan");
     }
 
-    // Initialize LemonSqueezy SDK
-    const apiKey = process.env.LEMONSQUEEZY_API_KEY;
-    if (!apiKey) {
-      throw new Error("LEMONSQUEEZY_API_KEY not configured");
-    }
+    const { customerId } = await stripe.getOrCreateCustomer(ctx, {
+      userId: String(user._id),
+      email: user.email,
+      name: user.email,
+    });
 
-    lemonSqueezySetup({ apiKey });
-
-    const storeId = process.env.LEMONSQUEEZY_STORE_ID;
-    const variantId = process.env.LEMONSQUEEZY_PRO_VARIANT_ID;
-
-    if (!storeId || !variantId) {
-      throw new Error(
-        "LEMONSQUEEZY_STORE_ID and LEMONSQUEEZY_PRO_VARIANT_ID must be configured",
-      );
-    }
-
-    const { data, error } = await createCheckout(storeId, variantId, {
-      checkoutData: {
-        email: user.email,
-        custom: {
-          user_id: args.userId,
-        },
+    const session = await stripe.createCheckoutSession(ctx, {
+      priceId: getProPriceId(),
+      customerId,
+      mode: "subscription",
+      successUrl: `${getAppUrl()}/dashboard?upgraded=true`,
+      cancelUrl: `${getAppUrl()}/dashboard?billingCanceled=true`,
+      metadata: {
+        userId: String(user._id),
+        userEmail: user.email,
       },
-      checkoutOptions: {
-        embed: false,
-        media: true,
-        logo: true,
-        discount: true,
-      },
-      productOptions: {
-        redirectUrl: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001"}/dashboard?upgraded=true`,
-        receiptButtonText: "Go to Dashboard",
-        receiptLinkUrl: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001"}/dashboard`,
+      subscriptionMetadata: {
+        userId: String(user._id),
+        userEmail: user.email,
       },
     });
 
-    if (error) {
-      throw new Error(`Checkout creation failed: ${error.message}`);
+    if (!session.url) {
+      throw new Error("Stripe checkout session did not return a URL");
     }
 
-    return data!.data.attributes.url;
+    return session.url;
+  },
+});
+
+export const createBillingPortalSessionUrl = internalAction({
+  args: {
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args): Promise<string> => {
+    const user = await ctx.runQuery(internal.users.getUserById, {
+      userId: args.userId,
+    });
+
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    if (user.plan !== "pro") {
+      throw new Error("Only Pro users can manage billing");
+    }
+
+    const { customerId } = await stripe.getOrCreateCustomer(ctx, {
+      userId: String(user._id),
+      email: user.email,
+      name: user.email,
+    });
+
+    const session = await stripe.createCustomerPortalSession(ctx, {
+      customerId,
+      returnUrl: `${getAppUrl()}/dashboard`,
+    });
+
+    return session.url;
   },
 });

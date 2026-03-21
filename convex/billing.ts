@@ -1,244 +1,220 @@
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { internalMutation } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { FREE_TIER_TTL_MS } from "./artifacts";
 
-/** Maximum number of artifacts to update per mutation (batching limit). */
 const ARTIFACT_BATCH_SIZE = 100;
+type StripeSubscriptionEventType =
+  | "customer.subscription.created"
+  | "customer.subscription.updated"
+  | "customer.subscription.deleted";
 
-/**
- * Map LemonSqueezy subscription status to our app plan.
- *
- * Pro: active, on_trial, past_due, cancelled (grace period until ends_at)
- * Free: paused, unpaid, expired
- */
-export function mapSubscriptionToPlan(
-  status: string,
-): "free" | "pro" {
+export function mapStripeSubscriptionToPlan(status: string): "free" | "pro" {
   switch (status) {
     case "active":
-    case "on_trial":
+    case "trialing":
     case "past_due":
-    case "cancelled": // grace period — still active until ends_at
       return "pro";
-    case "paused":
-    case "unpaid":
-    case "expired":
-      return "free";
     default:
       return "free";
   }
 }
 
-/**
- * Process a subscription_created webhook: upgrade user to Pro.
- * Sets plan to "pro", stores customerId, clears expiresAt on artifacts,
- * and emits plan_upgraded event. Idempotent — if already Pro, no-op.
- */
+async function clearArtifactExpirations(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+) {
+  const result = await ctx.db
+    .query("artifacts")
+    .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+    .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
+
+  for (const artifact of result.page) {
+    if (!artifact.deletedAt && artifact.expiresAt) {
+      await ctx.db.patch(artifact._id, { expiresAt: undefined });
+    }
+  }
+
+  if (!result.isDone) {
+    await ctx.scheduler.runAfter(0, internal.billing.batchClearExpiresAt, {
+      userId,
+      cursor: result.continueCursor,
+    });
+  }
+}
+
+async function setArtifactExpirations(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  now: number,
+) {
+  const result = await ctx.db
+    .query("artifacts")
+    .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+    .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
+
+  for (const artifact of result.page) {
+    if (!artifact.deletedAt && !artifact.expiresAt) {
+      await ctx.db.patch(artifact._id, { expiresAt: now + FREE_TIER_TTL_MS });
+    }
+  }
+
+  if (!result.isDone) {
+    await ctx.scheduler.runAfter(0, internal.billing.batchSetExpiresAt, {
+      userId,
+      cursor: result.continueCursor,
+    });
+  }
+}
+
+async function emitPlanUpgrade(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  now: number,
+) {
+  await ctx.db.insert("events", {
+    type: "plan_upgraded",
+    userId,
+    timestamp: now,
+  });
+
+  await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
+    type: "plan_upgraded",
+    userId,
+    timestamp: now,
+  });
+}
+
+export const syncStripeSubscription = internalMutation({
+  args: {
+    eventId: v.string(),
+    eventType: v.union(
+      v.literal("customer.subscription.created"),
+      v.literal("customer.subscription.updated"),
+      v.literal("customer.subscription.deleted"),
+    ),
+    stripeCustomerId: v.optional(v.string()),
+    stripeSubscriptionId: v.string(),
+    userId: v.optional(v.id("users")),
+    status: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("stripeWebhookEvents")
+      .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
+      .unique();
+
+    if (existing) {
+      return { processed: false as const, reason: "duplicate" };
+    }
+
+    const now = Date.now();
+    const user = args.userId ? await ctx.db.get(args.userId) : null;
+
+    if (!user) {
+      await ctx.db.insert("stripeWebhookEvents", {
+        eventId: args.eventId,
+        eventType: args.eventType,
+        stripeCustomerId: args.stripeCustomerId,
+        stripeSubscriptionId: args.stripeSubscriptionId,
+        processedAt: now,
+      });
+
+      return { processed: true as const, matchedUser: false as const };
+    }
+
+    const newPlan =
+      args.eventType === "customer.subscription.deleted"
+        ? "free"
+        : mapStripeSubscriptionToPlan(args.status ?? "");
+
+    if (newPlan === "pro" && user.plan === "free") {
+      await ctx.db.patch(user._id, {
+        plan: "pro",
+        updatedAt: now,
+      });
+      await clearArtifactExpirations(ctx, user._id);
+      await emitPlanUpgrade(ctx, user._id, now);
+    } else if (newPlan === "free" && user.plan === "pro") {
+      await ctx.db.patch(user._id, {
+        plan: "free",
+        updatedAt: now,
+      });
+      await setArtifactExpirations(ctx, user._id, now);
+    } else {
+      await ctx.db.patch(user._id, {
+        updatedAt: now,
+      });
+    }
+
+    await ctx.db.insert("stripeWebhookEvents", {
+      eventId: args.eventId,
+      eventType: args.eventType,
+      stripeCustomerId: args.stripeCustomerId,
+      stripeSubscriptionId: args.stripeSubscriptionId,
+      userId: user._id,
+      processedAt: now,
+    });
+
+    return {
+      processed: true as const,
+      matchedUser: true as const,
+      plan: newPlan,
+    };
+  },
+});
+
 export const handleSubscriptionCreated = internalMutation({
   args: {
     userId: v.id("users"),
     customerId: v.string(),
-    customerPortalUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.userId);
-    if (!user) {
-      // Unmatched customer — handled gracefully
-      return;
-    }
-
-    // Idempotent: if already Pro, don't re-emit events
-    if (user.plan === "pro") {
-      return;
-    }
-
-    const now = Date.now();
-
-    // Upgrade to Pro
-    await ctx.db.patch(args.userId, {
-      plan: "pro",
-      lemonSqueezyCustomerId: args.customerId,
-      lemonSqueezyCustomerPortalUrl: args.customerPortalUrl,
-      updatedAt: now,
-    });
-
-    // Clear expiresAt on active artifacts in batches of ARTIFACT_BATCH_SIZE.
-    // If there are more, schedule a continuation mutation to handle the rest.
-    const result = await ctx.db
-      .query("artifacts")
-      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-      .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
-
-    for (const artifact of result.page) {
-      if (!artifact.deletedAt && artifact.expiresAt) {
-        await ctx.db.patch(artifact._id, {
-          expiresAt: undefined,
-        });
-      }
-    }
-
-    if (!result.isDone) {
-      // Schedule continuation for remaining artifacts with cursor
-      await ctx.scheduler.runAfter(
-        0,
-        internal.billing.batchClearExpiresAt,
-        { userId: args.userId, cursor: result.continueCursor },
-      );
-    }
-
-    // Emit plan_upgraded event
-    await ctx.db.insert("events", {
-      type: "plan_upgraded",
+    await ctx.runMutation(internal.billing.syncStripeSubscription, {
+      eventId: `legacy-created:${args.userId}:${args.customerId}`,
+      eventType: "customer.subscription.created" as StripeSubscriptionEventType,
+      stripeCustomerId: args.customerId,
+      stripeSubscriptionId: `legacy-subscription:${args.customerId}`,
       userId: args.userId,
-      timestamp: now,
-    });
-
-    // Forward to PostHog
-    await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
-      type: "plan_upgraded",
-      userId: args.userId,
-      timestamp: now,
+      status: "active",
     });
   },
 });
 
-/**
- * Process a subscription_updated webhook: sync plan state.
- * Maps LemonSqueezy status to our plan and applies side effects.
- */
 export const handleSubscriptionUpdated = internalMutation({
   args: {
     userId: v.id("users"),
     customerId: v.string(),
     status: v.string(),
-    customerPortalUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.userId);
-    if (!user) {
-      return;
-    }
-
-    const newPlan = mapSubscriptionToPlan(args.status);
-    const now = Date.now();
-
-    // Update customer ID, plan, and portal URL
-    await ctx.db.patch(args.userId, {
-      plan: newPlan,
-      lemonSqueezyCustomerId: args.customerId,
-      lemonSqueezyCustomerPortalUrl: args.customerPortalUrl,
-      updatedAt: now,
+    await ctx.runMutation(internal.billing.syncStripeSubscription, {
+      eventId: `legacy-updated:${args.userId}:${args.customerId}:${args.status}`,
+      eventType: "customer.subscription.updated" as StripeSubscriptionEventType,
+      stripeCustomerId: args.customerId,
+      stripeSubscriptionId: `legacy-subscription:${args.customerId}`,
+      userId: args.userId,
+      status: args.status,
     });
-
-    // Handle plan change side effects
-    if (newPlan === "pro" && user.plan === "free") {
-      // Upgrade: clear expiresAt on artifacts in batches
-      const clearResult = await ctx.db
-        .query("artifacts")
-        .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-        .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
-
-      for (const artifact of clearResult.page) {
-        if (!artifact.deletedAt && artifact.expiresAt) {
-          await ctx.db.patch(artifact._id, {
-            expiresAt: undefined,
-          });
-        }
-      }
-
-      if (!clearResult.isDone) {
-        await ctx.scheduler.runAfter(
-          0,
-          internal.billing.batchClearExpiresAt,
-          { userId: args.userId, cursor: clearResult.continueCursor },
-        );
-      }
-
-      // Emit plan_upgraded event
-      await ctx.db.insert("events", {
-        type: "plan_upgraded",
-        userId: args.userId,
-        timestamp: now,
-      });
-
-      // Forward to PostHog
-      await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
-        type: "plan_upgraded",
-        userId: args.userId,
-        timestamp: now,
-      });
-    } else if (newPlan === "free" && user.plan === "pro") {
-      // Downgrade: set expiresAt on active artifacts in batches
-      const setResult = await ctx.db
-        .query("artifacts")
-        .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-        .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
-
-      for (const artifact of setResult.page) {
-        if (!artifact.deletedAt && !artifact.expiresAt) {
-          await ctx.db.patch(artifact._id, {
-            expiresAt: now + FREE_TIER_TTL_MS,
-          });
-        }
-      }
-
-      if (!setResult.isDone) {
-        await ctx.scheduler.runAfter(
-          0,
-          internal.billing.batchSetExpiresAt,
-          { userId: args.userId, cursor: setResult.continueCursor },
-        );
-      }
-    }
   },
 });
 
-/**
- * Process a subscription_expired webhook: downgrade to free.
- * Sets plan to "free" and applies expiresAt to existing artifacts.
- */
 export const handleSubscriptionExpired = internalMutation({
   args: {
     userId: v.id("users"),
     customerId: v.string(),
-    customerPortalUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.userId);
-    if (!user) {
-      return;
-    }
-
-    const now = Date.now();
-
-    // Downgrade to free
-    await ctx.db.patch(args.userId, {
-      plan: "free",
-      updatedAt: now,
+    await ctx.runMutation(internal.billing.syncStripeSubscription, {
+      eventId: `legacy-deleted:${args.userId}:${args.customerId}`,
+      eventType: "customer.subscription.deleted" as StripeSubscriptionEventType,
+      stripeCustomerId: args.customerId,
+      stripeSubscriptionId: `legacy-subscription:${args.customerId}`,
+      userId: args.userId,
+      status: "canceled",
     });
-
-    // Set expiresAt on active artifacts that don't have one, in batches
-    const result = await ctx.db
-      .query("artifacts")
-      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-      .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
-
-    for (const artifact of result.page) {
-      if (!artifact.deletedAt && !artifact.expiresAt) {
-        await ctx.db.patch(artifact._id, {
-          expiresAt: now + FREE_TIER_TTL_MS,
-        });
-      }
-    }
-
-    if (!result.isDone) {
-      await ctx.scheduler.runAfter(
-        0,
-        internal.billing.batchSetExpiresAt,
-        { userId: args.userId, cursor: result.continueCursor },
-      );
-    }
   },
 });
 
