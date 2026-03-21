@@ -45,6 +45,8 @@ vi.mock("@/convex/_generated/api", () => ({
 }));
 
 const TEST_SESSION_TOKEN = "test-session-token-abc123";
+const SAFE_BILLING_ERROR_MESSAGE =
+  "We couldn't start the billing flow right now. Please try again in a moment.";
 
 // Mock localStorage
 const localStorageMock = {
@@ -353,6 +355,41 @@ describe("DashboardPage", () => {
     restore();
   });
 
+  it("shows a safe generic error when checkout creation fails", async () => {
+    const user = userEvent.setup();
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getUserProfile") {
+        return {
+          email: "test@example.com",
+          isVerified: true,
+          hasApiKey: true,
+          plan: "free",
+        };
+      }
+      return [];
+    });
+    mockCreateCheckout.mockRejectedValue(
+      new Error("Missing STRIPE_SECRET_KEY env var"),
+    );
+
+    render(<DashboardPage />);
+
+    await user.click(
+      screen.getByRole("button", { name: /upgrade to pro/i }),
+    );
+
+    expect(
+      await screen.findByText(SAFE_BILLING_ERROR_MESSAGE),
+    ).toBeDefined();
+    expect(
+      screen.queryByText(/missing stripe_secret_key env var/i),
+    ).toBeNull();
+  });
+
   it("does NOT show upgrade CTA for pro users (VAL-DASH-012)", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
       if (key === "msa_session") return TEST_SESSION_TOKEN;
@@ -444,6 +481,39 @@ describe("DashboardPage", () => {
     );
 
     restore();
+  });
+
+  it("shows a safe generic error when billing portal creation fails", async () => {
+    const user = userEvent.setup();
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getUserProfile") {
+        return {
+          email: "test@example.com",
+          isVerified: true,
+          hasApiKey: true,
+          plan: "pro",
+        };
+      }
+      return [];
+    });
+    mockCreateBillingPortalSession.mockRejectedValue(
+      new Error("Stripe customer missing for userId user_123"),
+    );
+
+    render(<DashboardPage />);
+
+    await user.click(screen.getByRole("button", { name: /manage billing/i }));
+
+    expect(
+      await screen.findByText(SAFE_BILLING_ERROR_MESSAGE),
+    ).toBeDefined();
+    expect(
+      screen.queryByText(/stripe customer missing for userid user_123/i),
+    ).toBeNull();
   });
 
   it("does NOT show billing portal link for free users", () => {

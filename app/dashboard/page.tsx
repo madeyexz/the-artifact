@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { api } from "@/convex/_generated/api";
 
 const FREE_TIER_LIMIT = 3;
+const BILLING_ERROR_MESSAGE =
+  "We couldn't start the billing flow right now. Please try again in a moment.";
 
 function formatDate(timestamp: number): string {
   const date = new Date(timestamp);
@@ -115,40 +117,33 @@ export default function DashboardPage() {
   }
 
   async function handleUpgrade() {
-    if (!sessionToken) return;
-    setIsUpgrading(true);
-    setBillingError(null);
-
-    try {
-      const checkoutUrl = await createCheckoutAction({ sessionToken });
-      window.location.href = checkoutUrl;
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Failed to create checkout";
-      setBillingError(message);
-    } finally {
-      setIsUpgrading(false);
-    }
+    await handleBillingRedirect(setIsUpgrading, createCheckoutAction);
   }
 
   async function handleManageBilling() {
     if (!sessionToken) return;
-    setIsManagingBilling(true);
+    await handleBillingRedirect(
+      setIsManagingBilling,
+      createBillingPortalSessionAction,
+    );
+  }
+
+  async function handleBillingRedirect(
+    setPending: (value: boolean) => void,
+    action: (args: { sessionToken: string }) => Promise<string>,
+  ) {
+    if (!sessionToken) return;
+
+    setPending(true);
     setBillingError(null);
 
     try {
-      const portalUrl = await createBillingPortalSessionAction({
-        sessionToken,
-      });
-      window.location.href = portalUrl;
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Failed to open billing portal";
-      setBillingError(message);
+      const redirectUrl = await action({ sessionToken });
+      window.location.href = redirectUrl;
+    } catch {
+      setBillingError(BILLING_ERROR_MESSAGE);
     } finally {
-      setIsManagingBilling(false);
+      setPending(false);
     }
   }
 
