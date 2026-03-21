@@ -39,6 +39,7 @@ vi.mock("@/convex/_generated/api", () => ({
     },
     dashboardActions: {
       createCheckout: "createCheckout",
+      createBillingPortalSession: "createBillingPortalSession",
     },
   },
 }));
@@ -58,15 +59,37 @@ Object.defineProperty(window, "localStorage", { value: localStorageMock });
 
 import DashboardPage from "@/app/dashboard/page";
 
+function mockWindowLocationHref() {
+  const locationHrefSpy = vi.spyOn(window, "location", "get").mockReturnValue({
+    ...window.location,
+    href: "http://localhost:3001/dashboard",
+  } as Location);
+  const hrefSetter = vi.fn();
+
+  Object.defineProperty(window.location, "href", {
+    set: hrefSetter,
+    configurable: true,
+  });
+
+  return { hrefSetter, restore: () => locationHrefSpy.mockRestore() };
+}
+
 describe("DashboardPage", () => {
   const mockRegenerate = vi.fn();
   const mockCreateCheckout = vi.fn();
+  const mockCreateBillingPortalSession = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     localStorageMock.clear();
     mockUseMutation.mockReturnValue(mockRegenerate);
-    mockUseAction.mockReturnValue(mockCreateCheckout);
+    mockUseAction.mockImplementation((actionRef: string) => {
+      if (actionRef === "createBillingPortalSession") {
+        return mockCreateBillingPortalSession;
+      }
+
+      return mockCreateCheckout;
+    });
   });
 
   afterEach(() => {
@@ -288,7 +311,7 @@ describe("DashboardPage", () => {
     expect(upgradeButton).toBeDefined();
   });
 
-  it("upgrade button triggers checkout action", async () => {
+  it("upgrade button triggers Stripe checkout action", async () => {
     const user = userEvent.setup();
     localStorageMock.getItem.mockImplementation((key: string) => {
       if (key === "msa_session") return TEST_SESSION_TOKEN;
@@ -307,19 +330,10 @@ describe("DashboardPage", () => {
         return [];
       },
     );
-    // Mock the checkout action to return a URL
-    mockCreateCheckout.mockResolvedValue("https://store.lemonsqueezy.com/checkout/custom/test-checkout");
-
-    // Mock window.location.href setter
-    const locationHrefSpy = vi.spyOn(window, "location", "get").mockReturnValue({
-      ...window.location,
-      href: "http://localhost:3001/dashboard",
-    } as Location);
-    const hrefSetter = vi.fn();
-    Object.defineProperty(window.location, "href", {
-      set: hrefSetter,
-      configurable: true,
-    });
+    mockCreateCheckout.mockResolvedValue(
+      "https://checkout.stripe.com/c/pay/cs_test_123",
+    );
+    const { hrefSetter, restore } = mockWindowLocationHref();
 
     render(<DashboardPage />);
 
@@ -332,7 +346,11 @@ describe("DashboardPage", () => {
       });
     });
 
-    locationHrefSpy.mockRestore();
+    expect(hrefSetter).toHaveBeenCalledWith(
+      "https://checkout.stripe.com/c/pay/cs_test_123",
+    );
+
+    restore();
   });
 
   it("does NOT show upgrade CTA for pro users (VAL-DASH-012)", () => {
@@ -348,7 +366,6 @@ describe("DashboardPage", () => {
             isVerified: true,
             hasApiKey: true,
             plan: "pro",
-            billingPortalUrl: "https://app.lemonsqueezy.com/portal",
           };
         }
         return [];
@@ -362,7 +379,7 @@ describe("DashboardPage", () => {
     expect(upgradeElements.length).toBe(0);
   });
 
-  it("shows billing portal link for pro users (VAL-BILL-012)", () => {
+  it("shows manage billing action for pro users (VAL-BILL-012)", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
       if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
@@ -375,7 +392,6 @@ describe("DashboardPage", () => {
             isVerified: true,
             hasApiKey: true,
             plan: "pro",
-            billingPortalUrl: "https://app.lemonsqueezy.com/portal",
           };
         }
         return [];
@@ -384,13 +400,13 @@ describe("DashboardPage", () => {
 
     render(<DashboardPage />);
 
-    const billingLink = screen.getByRole("link", { name: /manage billing/i });
-    expect(billingLink).toBeDefined();
-    expect(billingLink.getAttribute("href")).toBe("https://app.lemonsqueezy.com/portal");
-    expect(billingLink.getAttribute("target")).toBe("_blank");
+    expect(
+      screen.getByRole("button", { name: /manage billing/i }),
+    ).toBeDefined();
   });
 
-  it("shows billing portal fallback for pro users without portal URL", () => {
+  it("manage billing action opens a Stripe billing portal session", async () => {
+    const user = userEvent.setup();
     localStorageMock.getItem.mockImplementation((key: string) => {
       if (key === "msa_session") return TEST_SESSION_TOKEN;
       return null;
@@ -403,20 +419,31 @@ describe("DashboardPage", () => {
             isVerified: true,
             hasApiKey: true,
             plan: "pro",
-            // No billingPortalUrl
           };
         }
         return [];
       },
     );
+    mockCreateBillingPortalSession.mockResolvedValue(
+      "https://billing.stripe.com/p/session/test_123",
+    );
+    const { hrefSetter, restore } = mockWindowLocationHref();
 
     render(<DashboardPage />);
 
-    // Should show fallback message
-    expect(screen.getByText(/contact support for billing/i)).toBeDefined();
-    // Should NOT show the manage billing link
-    const billingLinks = screen.queryAllByRole("link", { name: /manage billing/i });
-    expect(billingLinks.length).toBe(0);
+    await user.click(screen.getByRole("button", { name: /manage billing/i }));
+
+    await waitFor(() => {
+      expect(mockCreateBillingPortalSession).toHaveBeenCalledWith({
+        sessionToken: TEST_SESSION_TOKEN,
+      });
+    });
+
+    expect(hrefSetter).toHaveBeenCalledWith(
+      "https://billing.stripe.com/p/session/test_123",
+    );
+
+    restore();
   });
 
   it("does NOT show billing portal link for free users", () => {
@@ -440,8 +467,9 @@ describe("DashboardPage", () => {
 
     render(<DashboardPage />);
 
-    const billingLinks = screen.queryAllByRole("link", { name: /manage billing/i });
-    expect(billingLinks.length).toBe(0);
+    expect(
+      screen.queryByRole("button", { name: /manage billing/i }),
+    ).toBeNull();
   });
 
   it("shows quota indicator for free users", () => {

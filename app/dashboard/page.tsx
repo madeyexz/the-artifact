@@ -32,7 +32,8 @@ export default function DashboardPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
-  const [upgradeError, setUpgradeError] = useState<string | null>(null);
+  const [isManagingBilling, setIsManagingBilling] = useState(false);
+  const [billingError, setBillingError] = useState<string | null>(null);
 
   // Read session token from localStorage on mount
   useEffect(() => {
@@ -54,6 +55,9 @@ export default function DashboardPage() {
   );
   const regenerateApiKeyMutation = useMutation(api.magicLink.regenerateApiKey);
   const createCheckoutAction = useAction(api.dashboardActions.createCheckout);
+  const createBillingPortalSessionAction = useAction(
+    api.dashboardActions.createBillingPortalSession,
+  );
 
   // Redirect if not verified or user not found
   useEffect(() => {
@@ -113,18 +117,38 @@ export default function DashboardPage() {
   async function handleUpgrade() {
     if (!sessionToken) return;
     setIsUpgrading(true);
-    setUpgradeError(null);
+    setBillingError(null);
 
     try {
       const checkoutUrl = await createCheckoutAction({ sessionToken });
-      // Redirect to LemonSqueezy checkout
       window.location.href = checkoutUrl;
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : "Failed to create checkout";
-      setUpgradeError(message);
+      setBillingError(message);
     } finally {
       setIsUpgrading(false);
+    }
+  }
+
+  async function handleManageBilling() {
+    if (!sessionToken) return;
+    setIsManagingBilling(true);
+    setBillingError(null);
+
+    try {
+      const portalUrl = await createBillingPortalSessionAction({
+        sessionToken,
+      });
+      window.location.href = portalUrl;
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Failed to open billing portal";
+      setBillingError(message);
+    } finally {
+      setIsManagingBilling(false);
     }
   }
 
@@ -174,28 +198,22 @@ export default function DashboardPage() {
                 {isUpgrading ? "Redirecting..." : "Upgrade to Pro"}
               </button>
             )}
-            {profile.plan === "pro" && profile.billingPortalUrl && (
-              <a
-                href={profile.billingPortalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm bg-gray-100 text-gray-800 px-4 py-2 rounded-md hover:bg-gray-200 transition-colors"
+            {profile.plan === "pro" && (
+              <button
+                onClick={handleManageBilling}
+                disabled={isManagingBilling}
+                className="text-sm bg-gray-100 text-gray-800 px-4 py-2 rounded-md hover:bg-gray-200 disabled:opacity-50 transition-colors"
               >
-                Manage Billing
-              </a>
-            )}
-            {profile.plan === "pro" && !profile.billingPortalUrl && (
-              <span className="text-sm text-gray-500 px-4 py-2">
-                Contact support for billing inquiries
-              </span>
+                {isManagingBilling ? "Opening..." : "Manage Billing"}
+              </button>
             )}
           </div>
         </div>
 
-        {/* Upgrade error message */}
-        {upgradeError && (
+        {/* Billing error message */}
+        {billingError && (
           <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4">
-            <p className="text-sm text-red-600">{upgradeError}</p>
+            <p className="text-sm text-red-600">{billingError}</p>
           </div>
         )}
 
