@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { FREE_TIER_TTL_MS } from "./artifacts";
@@ -10,6 +10,15 @@ type StripeSubscriptionEventType =
   | "customer.subscription.created"
   | "customer.subscription.updated"
   | "customer.subscription.deleted";
+
+type StripeSubscriptionSyncArgs = {
+  eventId: string;
+  eventType: StripeSubscriptionEventType;
+  stripeCustomerId?: string;
+  stripeSubscriptionId: string;
+  userId?: Id<"users">;
+  status?: string;
+};
 
 export function mapStripeSubscriptionToPlan(status: string): "free" | "pro" {
   switch (status) {
@@ -26,16 +35,7 @@ async function clearArtifactExpirations(
   ctx: MutationCtx,
   userId: Id<"users">,
 ) {
-  const result = await ctx.db
-    .query("artifacts")
-    .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
-    .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: null });
-
-  for (const artifact of result.page) {
-    if (!artifact.deletedAt && artifact.expiresAt) {
-      await ctx.db.patch(artifact._id, { expiresAt: undefined });
-    }
-  }
+  const result = await clearArtifactExpirationBatch(ctx, userId, null);
 
   if (!result.isDone) {
     await ctx.scheduler.runAfter(0, internal.billing.batchClearExpiresAt, {
@@ -43,6 +43,28 @@ async function clearArtifactExpirations(
       cursor: result.continueCursor,
     });
   }
+}
+
+async function clearArtifactExpirationBatch(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  cursor: string | null,
+) {
+  const result = await ctx.db
+    .query("artifacts")
+    .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+    .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor });
+
+  for (const artifact of result.page) {
+    if (!artifact.deletedAt && artifact.expiresAt) {
+      await ctx.db.patch(artifact._id, { expiresAt: undefined });
+    }
+  }
+
+  return {
+    continueCursor: result.continueCursor,
+    isDone: result.isDone,
+  };
 }
 
 async function setArtifactExpirations(
@@ -87,6 +109,34 @@ async function emitPlanUpgrade(
   });
 }
 
+async function insertStripeWebhookEvent(
+  ctx: MutationCtx,
+  args: StripeSubscriptionSyncArgs,
+  now: number,
+  userId?: Id<"users">,
+) {
+  await ctx.db.insert("stripeWebhookEvents", {
+    eventId: args.eventId,
+    eventType: args.eventType,
+    stripeCustomerId: args.stripeCustomerId,
+    stripeSubscriptionId: args.stripeSubscriptionId,
+    userId,
+    processedAt: now,
+  });
+}
+
+export const getStripeWebhookEventByEventId = internalQuery({
+  args: {
+    eventId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("stripeWebhookEvents")
+      .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
+      .unique();
+  },
+});
+
 export const syncStripeSubscription = internalMutation({
   args: {
     eventId: v.string(),
@@ -114,13 +164,7 @@ export const syncStripeSubscription = internalMutation({
     const user = args.userId ? await ctx.db.get(args.userId) : null;
 
     if (!user) {
-      await ctx.db.insert("stripeWebhookEvents", {
-        eventId: args.eventId,
-        eventType: args.eventType,
-        stripeCustomerId: args.stripeCustomerId,
-        stripeSubscriptionId: args.stripeSubscriptionId,
-        processedAt: now,
-      });
+      await insertStripeWebhookEvent(ctx, args, now);
 
       return { processed: true as const, matchedUser: false as const };
     }
@@ -149,19 +193,64 @@ export const syncStripeSubscription = internalMutation({
       });
     }
 
-    await ctx.db.insert("stripeWebhookEvents", {
-      eventId: args.eventId,
-      eventType: args.eventType,
-      stripeCustomerId: args.stripeCustomerId,
-      stripeSubscriptionId: args.stripeSubscriptionId,
-      userId: user._id,
-      processedAt: now,
-    });
+    await insertStripeWebhookEvent(ctx, args, now, user._id);
 
     return {
       processed: true as const,
       matchedUser: true as const,
       plan: newPlan,
+    };
+  },
+});
+
+export const finalizeStripeProUpgrade = internalMutation({
+  args: {
+    eventId: v.string(),
+    eventType: v.union(
+      v.literal("customer.subscription.created"),
+      v.literal("customer.subscription.updated"),
+      v.literal("customer.subscription.deleted"),
+    ),
+    stripeCustomerId: v.optional(v.string()),
+    stripeSubscriptionId: v.string(),
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("stripeWebhookEvents")
+      .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
+      .unique();
+
+    if (existing) {
+      return { processed: false as const, reason: "duplicate" };
+    }
+
+    const now = Date.now();
+    const user = await ctx.db.get(args.userId);
+
+    if (!user) {
+      await insertStripeWebhookEvent(ctx, args, now);
+      return { processed: true as const, matchedUser: false as const };
+    }
+
+    if (user.plan === "free") {
+      await ctx.db.patch(user._id, {
+        plan: "pro",
+        updatedAt: now,
+      });
+      await emitPlanUpgrade(ctx, user._id, now);
+    } else {
+      await ctx.db.patch(user._id, {
+        updatedAt: now,
+      });
+    }
+
+    await insertStripeWebhookEvent(ctx, args, now, user._id);
+
+    return {
+      processed: true as const,
+      matchedUser: true as const,
+      plan: "pro" as const,
     };
   },
 });
@@ -227,26 +316,24 @@ export const batchClearExpiresAt = internalMutation({
   args: {
     userId: v.id("users"),
     cursor: v.union(v.string(), v.null()),
+    scheduleContinuation: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const result = await ctx.db
-      .query("artifacts")
-      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.userId))
-      .paginate({ numItems: ARTIFACT_BATCH_SIZE, cursor: args.cursor });
+    const result = await clearArtifactExpirationBatch(
+      ctx,
+      args.userId,
+      args.cursor,
+    );
 
-    for (const artifact of result.page) {
-      if (!artifact.deletedAt && artifact.expiresAt) {
-        await ctx.db.patch(artifact._id, { expiresAt: undefined });
-      }
-    }
-
-    if (!result.isDone) {
+    if ((args.scheduleContinuation ?? true) && !result.isDone) {
       await ctx.scheduler.runAfter(
         0,
         internal.billing.batchClearExpiresAt,
         { userId: args.userId, cursor: result.continueCursor },
       );
     }
+
+    return result;
   },
 });
 

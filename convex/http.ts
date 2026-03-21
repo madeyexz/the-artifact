@@ -10,6 +10,7 @@ import {
   MAX_PAYLOAD_SIZE,
   FREE_TIER_TTL_MS,
 } from "./artifacts";
+import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
@@ -394,27 +395,72 @@ async function handleStripeSubscriptionWebhook(
   const userId =
     storedSubscription?.userId ??
     (typeof metadataUserId === "string" ? metadataUserId : undefined);
+  const stripeCustomerId =
+    typeof subscription.customer === "string"
+      ? subscription.customer
+      : undefined;
+  const user = userId
+    ? await ctx.runQuery(internal.users.getUserById, {
+        userId: userId as Id<"users">,
+      })
+    : null;
 
-  if (userId && typeof subscription.customer === "string") {
-    const user = await ctx.runQuery(internal.users.getUserById, {
-      userId: userId as Id<"users">,
-    });
-
+  if (userId && stripeCustomerId) {
     await ctx.runMutation(stripeComponent.public.createOrUpdateCustomer, {
-      stripeCustomerId: subscription.customer,
+      stripeCustomerId,
       email: user?.email,
       name: user?.email,
       metadata: { userId },
     });
   }
 
+  const nextPlan =
+    event.type === "customer.subscription.deleted"
+      ? "free"
+      : mapStripeSubscriptionToPlan(subscription.status);
+
+  if (user && nextPlan === "pro" && user.plan === "free") {
+    const existingEvent = await ctx.runQuery(
+      internal.billing.getStripeWebhookEventByEventId,
+      { eventId: event.id },
+    );
+
+    if (!existingEvent) {
+      let cursor: string | null = null;
+
+      while (true) {
+        const result: { continueCursor: string; isDone: boolean } =
+          await ctx.runMutation(
+          internal.billing.batchClearExpiresAt,
+          {
+            userId: user._id,
+            cursor,
+            scheduleContinuation: false,
+          },
+        );
+
+        if (result.isDone) {
+          break;
+        }
+
+        cursor = result.continueCursor;
+      }
+    }
+
+    await ctx.runMutation(internal.billing.finalizeStripeProUpgrade, {
+      eventId: event.id,
+      eventType: event.type,
+      stripeCustomerId,
+      stripeSubscriptionId: subscription.id,
+      userId: user._id,
+    });
+    return;
+  }
+
   await ctx.runMutation(internal.billing.syncStripeSubscription, {
     eventId: event.id,
     eventType: event.type,
-    stripeCustomerId:
-      typeof subscription.customer === "string"
-        ? subscription.customer
-        : undefined,
+    stripeCustomerId,
     stripeSubscriptionId: subscription.id,
     userId: userId as Id<"users"> | undefined,
     status: subscription.status,

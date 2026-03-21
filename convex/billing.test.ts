@@ -416,6 +416,44 @@ describe("Stripe webhook verification and syncing", () => {
     expect(updatedB?.expiresAt).toBeUndefined();
   });
 
+  it("clears expiresAt across multiple artifact batches before Stripe upgrade success is reported", async () => {
+    const t = createBillingTest();
+    const { userId } = await seedUser(t, { plan: "free" });
+    const userIdString = String(userId);
+    const totalArtifacts = 205;
+    const futureExpiry = Date.now() + FREE_TIER_TTL_MS;
+
+    for (let i = 0; i < totalArtifacts; i++) {
+      await seedArtifact(t, userId, {
+        artifactId: `upgrade-batch-${i}`,
+        expiresAt: futureExpiry,
+      });
+    }
+
+    const response = await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_upgrade_multi_batch",
+        type: "customer.subscription.created",
+        userId: userIdString,
+      }),
+    );
+
+    expect(response.status).toBe(200);
+
+    const user = await t.run(async (ctx) => ctx.db.get(userId));
+    const artifacts = await t.run(async (ctx) =>
+      ctx.db
+        .query("artifacts")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+        .collect(),
+    );
+
+    expect(user?.plan).toBe("pro");
+    expect(artifacts).toHaveLength(totalArtifacts);
+    expect(artifacts.every((artifact) => artifact.deletedAt || artifact.expiresAt === undefined)).toBe(true);
+  });
+
   it("keeps Pro access during cancel-at-period-end grace windows (VAL-BILL-003, VAL-BILL-017)", async () => {
     const t = createBillingTest();
     const { userId } = await seedUser(t, { plan: "free" });
