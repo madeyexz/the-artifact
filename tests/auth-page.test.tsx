@@ -1,25 +1,24 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-// Mock convex/react
-const mockRequestMagicLink = vi.fn();
-vi.mock("convex/react", () => ({
-  useMutation: () => mockRequestMagicLink,
-  useQuery: () => undefined,
-  ConvexProvider: ({ children }: { children: React.ReactNode }) => children,
+const mockSignIn = vi.fn();
+const mockPush = vi.fn();
+const mockUseConvexAuth = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush }),
 }));
 
-// Mock the Convex API module
-vi.mock("@/convex/_generated/api", () => ({
-  api: {
-    magicLink: {
-      requestMagicLink: "requestMagicLink",
-      verifyMagicLink: "verifyMagicLink",
-      regenerateApiKey: "regenerateApiKey",
-      getUserStatus: "getUserStatus",
-    },
-  },
+vi.mock("@convex-dev/auth/react", () => ({
+  useAuthActions: () => ({
+    signIn: mockSignIn,
+  }),
+}));
+
+vi.mock("convex/react", () => ({
+  useConvexAuth: () => mockUseConvexAuth(),
+  ConvexProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 import AuthPage from "@/app/auth/page";
@@ -27,122 +26,48 @@ import AuthPage from "@/app/auth/page";
 describe("AuthPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRequestMagicLink.mockResolvedValue({ success: true });
+    mockUseConvexAuth.mockReturnValue({
+      isAuthenticated: false,
+      isLoading: false,
+    });
+    mockSignIn.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it("renders the sign in form", () => {
+  it("renders a GitHub sign-in CTA instead of the email form", () => {
     render(<AuthPage />);
+
     expect(screen.getByText("Sign in")).toBeDefined();
-    expect(screen.getByLabelText("Email address")).toBeDefined();
-    expect(screen.getByRole("button", { name: "Send magic link" })).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: /continue with github/i }),
+    ).toBeDefined();
+    expect(screen.queryByLabelText(/email address/i)).toBeNull();
+    expect(screen.queryByText(/send magic link/i)).toBeNull();
   });
 
-  it("shows validation error for empty email", async () => {
-    render(<AuthPage />);
-    const submitButton = screen.getByRole("button", { name: "Send magic link" });
-    fireEvent.click(submitButton);
-
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toBeDefined();
-      expect(screen.getByText("Email is required")).toBeDefined();
-    });
-    expect(mockRequestMagicLink).not.toHaveBeenCalled();
-  });
-
-  it("shows validation error for invalid email format", async () => {
+  it("starts GitHub OAuth when the CTA is clicked", async () => {
     const user = userEvent.setup();
+
     render(<AuthPage />);
 
-    const emailInput = screen.getByLabelText("Email address");
-    await user.type(emailInput, "not-an-email");
+    await user.click(
+      screen.getByRole("button", { name: /continue with github/i }),
+    );
 
-    const submitButton = screen.getByRole("button", { name: "Send magic link" });
-    fireEvent.click(submitButton);
-
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toBeDefined();
-      expect(
-        screen.getByText("Please enter a valid email address"),
-      ).toBeDefined();
-    });
-    expect(mockRequestMagicLink).not.toHaveBeenCalled();
+    expect(mockSignIn).toHaveBeenCalled();
   });
 
-  it("shows validation error for email without domain", async () => {
-    const user = userEvent.setup();
+  it("redirects authenticated users to the dashboard", () => {
+    mockUseConvexAuth.mockReturnValue({
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
     render(<AuthPage />);
 
-    const emailInput = screen.getByLabelText("Email address");
-    await user.type(emailInput, "user@");
-
-    const submitButton = screen.getByRole("button", { name: "Send magic link" });
-    fireEvent.click(submitButton);
-
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toBeDefined();
-    });
-    expect(mockRequestMagicLink).not.toHaveBeenCalled();
-  });
-
-  it("submits valid email and shows success message", async () => {
-    const user = userEvent.setup();
-    render(<AuthPage />);
-
-    const emailInput = screen.getByLabelText("Email address");
-    await user.type(emailInput, "test@example.com");
-
-    const submitButton = screen.getByRole("button", { name: "Send magic link" });
-    fireEvent.click(submitButton);
-
-    await waitFor(() => {
-      expect(screen.getByText("Check your email")).toBeDefined();
-      expect(screen.getByText(/test@example.com/)).toBeDefined();
-    });
-    expect(mockRequestMagicLink).toHaveBeenCalledWith({
-      email: "test@example.com",
-    });
-  });
-
-  it("clears error when user starts typing", async () => {
-    const user = userEvent.setup();
-    render(<AuthPage />);
-
-    // Submit empty to get error
-    const submitButton = screen.getByRole("button", { name: "Send magic link" });
-    fireEvent.click(submitButton);
-
-    await waitFor(() => {
-      expect(screen.getByText("Email is required")).toBeDefined();
-    });
-
-    // Start typing
-    const emailInput = screen.getByLabelText("Email address");
-    await user.type(emailInput, "t");
-
-    // Error should be cleared
-    expect(screen.queryByText("Email is required")).toBeNull();
-  });
-
-  it("shows error when mutation fails", async () => {
-    mockRequestMagicLink.mockRejectedValue(new Error("Network error"));
-
-    const user = userEvent.setup();
-    render(<AuthPage />);
-
-    const emailInput = screen.getByLabelText("Email address");
-    await user.type(emailInput, "test@example.com");
-
-    const submitButton = screen.getByRole("button", { name: "Send magic link" });
-    fireEvent.click(submitButton);
-
-    await waitFor(() => {
-      expect(
-        screen.getByText("Something went wrong. Please try again."),
-      ).toBeDefined();
-    });
+    expect(mockPush).toHaveBeenCalledWith("/dashboard");
   });
 });

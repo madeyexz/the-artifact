@@ -96,29 +96,30 @@ describe("DocsPage", () => {
     expect(screen.getByText("402")).toBeDefined();
   });
 
-  it("includes auth flow instructions with sign up link", () => {
+  it("includes auth flow instructions with auth link", () => {
     render(<DocsPage />);
     // Auth section should exist (heading and ToC link)
     const authElements = screen.getAllByText("Authentication");
     expect(authElements.length).toBeGreaterThanOrEqual(1);
 
     // Should mention how to get the API key
-    const signupLinks = screen.getAllByText(/sign up/i).filter(
+    const authLinks = screen.getAllByText(/sign in with github/i).filter(
       (el) => el.tagName.toLowerCase() === "a",
     );
-    expect(signupLinks.length).toBeGreaterThanOrEqual(1);
+    expect(authLinks.length).toBeGreaterThanOrEqual(1);
 
     // Should have a link to /auth
-    expect(signupLinks[0].getAttribute("href")).toBe("/auth");
+    expect(authLinks[0].getAttribute("href")).toBe("/auth");
   });
 
-  it("includes auth flow steps: sign up, verify email, get key, regenerate", () => {
+  it("includes auth flow steps: GitHub sign-in, dashboard, get key, regenerate", () => {
     render(<DocsPage />);
     const main = document.querySelector("main");
     const mainText = main?.textContent ?? "";
 
-    expect(mainText).toContain("magic link");
-    expect(mainText).toContain("verify");
+    expect(mainText).toContain("GitHub");
+    expect(mainText).toContain("dashboard");
+    expect(mainText).toContain("Generate your API key");
     expect(mainText).toContain("regenerate");
   });
 

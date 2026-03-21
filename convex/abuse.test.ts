@@ -15,7 +15,6 @@ async function seedUser(
   const userId = await t.run(async (ctx) => {
     return await ctx.db.insert("users", {
       email,
-      emailVerifiedAt: Date.now(),
       plan: "free",
       createdAt: Date.now(),
       updatedAt: Date.now(),

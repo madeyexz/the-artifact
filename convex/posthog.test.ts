@@ -45,6 +45,7 @@ describe("PostHog analytics integration", () => {
 
       const userId = await t.run(async (ctx) => {
         return await ctx.db.insert("users", {
+          tokenIdentifier: "https://github.com/login/oauth|test@example.com",
           email: "test@example.com",
           plan: "free",
           createdAt: Date.now(),
@@ -116,6 +117,7 @@ describe("PostHog analytics integration", () => {
 
       const userId = await t.run(async (ctx) => {
         return await ctx.db.insert("users", {
+          tokenIdentifier: "https://github.com/login/oauth|viewer@example.com",
           email: "viewer@example.com",
           plan: "free",
           createdAt: Date.now(),
@@ -163,6 +165,7 @@ describe("PostHog analytics integration", () => {
 
       const userId = await t.run(async (ctx) => {
         return await ctx.db.insert("users", {
+          tokenIdentifier: "https://github.com/login/oauth|billing@example.com",
           email: "billing@example.com",
           plan: "free",
           createdAt: Date.now(),
@@ -237,6 +240,7 @@ describe("PostHog analytics integration", () => {
 
       const userId = await t.run(async (ctx) => {
         return await ctx.db.insert("users", {
+          tokenIdentifier: "https://github.com/login/oauth|viewer@test.com",
           email: "viewer@test.com",
           plan: "free",
           createdAt: Date.now(),
@@ -283,6 +287,7 @@ describe("PostHog analytics integration", () => {
 
       const userId = await t.run(async (ctx) => {
         return await ctx.db.insert("users", {
+          tokenIdentifier: "https://github.com/login/oauth|upgrade@test.com",
           email: "upgrade@test.com",
           plan: "free",
           createdAt: Date.now(),

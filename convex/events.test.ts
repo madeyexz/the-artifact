@@ -25,6 +25,7 @@ describe("trackEvent (internal mutation)", () => {
     // Create a user first to get a valid user ID
     const userId = await t.run(async (ctx) => {
       return await ctx.db.insert("users", {
+        tokenIdentifier: "https://github.com/login/oauth|event@example.com",
         email: "event@example.com",
         plan: "free",
         createdAt: Date.now(),

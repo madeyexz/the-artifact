@@ -1,7 +1,7 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import stripeComponentSchema from "../node_modules/@convex-dev/stripe/src/component/schema";
-import { hashApiKey } from "./auth";
+import { hashApiKey } from "./apiKeyUtils";
 import { FREE_TIER_ARTIFACT_LIMIT, FREE_TIER_TTL_MS } from "./artifacts";
 import { api, components, internal } from "./_generated/api";
 import schema from "./schema";
@@ -55,7 +55,6 @@ async function seedUser(
   opts?: {
     plan?: "free" | "pro";
     email?: string;
-    sessionToken?: string;
     apiKeyChar?: string;
   },
 ) {
@@ -64,21 +63,20 @@ async function seedUser(
   const apiKeyChar = opts?.apiKeyChar ?? "a";
   const apiKey = `msa_${apiKeyChar.repeat(64)}`;
   const apiKeyHash = await hashApiKey(apiKey);
-  const sessionToken = opts?.sessionToken ?? `session-${apiKeyChar}`;
+  const tokenIdentifier = `https://github.com/login/oauth|${email}`;
 
   const userId = await t.run(async (ctx) =>
     ctx.db.insert("users", {
+      tokenIdentifier,
       email,
-      emailVerifiedAt: Date.now(),
       apiKeyHash,
-      sessionToken,
       plan,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     }),
   );
 
-  return { userId, apiKey, apiKeyHash, sessionToken, email };
+  return { userId, apiKey, apiKeyHash, tokenIdentifier, email };
 }
 
 async function seedArtifact(
@@ -311,18 +309,27 @@ describe("Stripe checkout and billing portal actions", () => {
 
   it("creates a fresh on-demand billing portal session for Pro users", async () => {
     const t = createBillingTest();
-    const { sessionToken } = await seedUser(t, { plan: "pro" });
+    const { tokenIdentifier, email } = await seedUser(t, { plan: "pro" });
+    const asUser = t.withIdentity({
+      issuer: "https://github.com/login/oauth",
+      subject: email,
+      tokenIdentifier,
+      email,
+      name: email,
+    });
 
     stripeClientMocks.createCustomerPortalSession
       .mockResolvedValueOnce({ url: "https://billing.stripe.com/p/session/one" })
       .mockResolvedValueOnce({ url: "https://billing.stripe.com/p/session/two" });
 
-    const first = await t.action(apiAny.dashboardActions.createBillingPortalSession, {
-      sessionToken,
-    });
-    const second = await t.action(apiAny.dashboardActions.createBillingPortalSession, {
-      sessionToken,
-    });
+    const first = await asUser.action(
+      apiAny.dashboardActions.createBillingPortalSession,
+      {},
+    );
+    const second = await asUser.action(
+      apiAny.dashboardActions.createBillingPortalSession,
+      {},
+    );
 
     expect(first).toBe("https://billing.stripe.com/p/session/one");
     expect(second).toBe("https://billing.stripe.com/p/session/two");
@@ -335,9 +342,16 @@ describe("Stripe checkout and billing portal actions", () => {
 
   it("prefers the webhook-linked Stripe customer when a Pro user opens billing portal after webhook upgrade", async () => {
     const t = createBillingTest();
-    const { userId, sessionToken, email } = await seedUser(t, {
+    const { userId, tokenIdentifier, email } = await seedUser(t, {
       plan: "free",
       email: "portal@example.com",
+    });
+    const asUser = t.withIdentity({
+      issuer: "https://github.com/login/oauth",
+      subject: email,
+      tokenIdentifier,
+      email,
+      name: email,
     });
     const userIdString = String(userId);
 
@@ -369,11 +383,9 @@ describe("Stripe checkout and billing portal actions", () => {
       url: "https://billing.stripe.com/p/session/reconciled",
     });
 
-    const portalUrl = await t.action(
+    const portalUrl = await asUser.action(
       apiAny.dashboardActions.createBillingPortalSession,
-      {
-        sessionToken,
-      },
+      {},
     );
 
     expect(portalUrl).toBe(

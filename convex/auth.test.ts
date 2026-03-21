@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { generateApiKey, hashApiKey, compareApiKey } from "./auth";
+import { generateApiKey, hashApiKey, compareApiKey } from "./apiKeyUtils";
 
 describe("generateApiKey", () => {
   it("returns a string starting with msa_ prefix", () => {

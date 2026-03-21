@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, it, expect, vi } from "vitest";
 import schema from "./schema";
 import { modules } from "./test.setup";
-import { hashApiKey } from "./auth";
+import { hashApiKey } from "./apiKeyUtils";
 
 /**
  * Helper: create a verified user with an API key in the test DB.
@@ -20,7 +20,6 @@ async function seedUser(
   const userId = await t.run(async (ctx) => {
     return await ctx.db.insert("users", {
       email,
-      emailVerifiedAt: Date.now(),
       apiKeyHash,
       plan,
       createdAt: Date.now(),
