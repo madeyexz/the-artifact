@@ -330,7 +330,7 @@ app.post("/v1/artifacts", async (c: AppContext) => {
       return jsonError(
         c,
         402,
-        "Free tier limit reached. Upgrade to Pro for more artifacts.",
+        "Free tier limit reached. Upgrade to Pro for more artifacts at https://www.my-site.io/",
       );
     }
 

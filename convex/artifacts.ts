@@ -81,7 +81,7 @@ export const createArtifact = internalMutation({
         throw new ConvexError({
           code: "QUOTA_EXCEEDED",
           message:
-            "Free tier limit reached. Upgrade to Pro for more artifacts.",
+            "Free tier limit reached. Upgrade to Pro for more artifacts at https://www.my-site.io/",
         });
       }
     }
