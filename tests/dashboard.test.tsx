@@ -33,6 +33,7 @@ vi.mock("@/convex/_generated/api", () => ({
     dashboard: {
       getUserProfile: "getUserProfile",
       listMyArtifacts: "listMyArtifacts",
+      deleteMyArtifact: "deleteMyArtifact",
     },
     magicLink: {
       regenerateApiKey: "regenerateApiKey",
@@ -78,13 +79,17 @@ function mockWindowLocationHref() {
 
 describe("DashboardPage", () => {
   const mockRegenerate = vi.fn();
+  const mockDeleteArtifact = vi.fn();
   const mockCreateCheckout = vi.fn();
   const mockCreateBillingPortalSession = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     localStorageMock.clear();
-    mockUseMutation.mockReturnValue(mockRegenerate);
+    mockUseMutation.mockImplementation((mutationRef: string) => {
+      if (mutationRef === "deleteMyArtifact") return mockDeleteArtifact;
+      return mockRegenerate;
+    });
     mockUseAction.mockImplementation((actionRef: string) => {
       if (actionRef === "createBillingPortalSession") {
         return mockCreateBillingPortalSession;
@@ -706,6 +711,201 @@ describe("DashboardPage", () => {
         "https://helpful-cobra-361.convex.site/a/abc12345",
       );
     });
+  });
+
+  // ==========================================
+  // View count display
+  // ==========================================
+  it("displays view count for each artifact", () => {
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getUserProfile") {
+        return { email: "test@example.com", isVerified: true, hasApiKey: true, plan: "free" };
+      }
+      if (queryRef === "listMyArtifacts") {
+        return [
+          { artifactId: "art1", url: "https://example.com/a/art1", createdAt: 1710900000000, updatedAt: 1710900000000, viewCount: 42 },
+          { artifactId: "art2", url: "https://example.com/a/art2", createdAt: 1710800000000, updatedAt: 1710800000000, viewCount: 0 },
+        ];
+      }
+      return [];
+    });
+
+    render(<DashboardPage />);
+
+    expect(screen.getByText("42")).toBeDefined();
+    expect(screen.getAllByText("0").length).toBeGreaterThanOrEqual(1);
+  });
+
+  // ==========================================
+  // Sortable columns
+  // ==========================================
+  it("renders sortable column headers for Created, Updated, and Views", () => {
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getUserProfile") {
+        return { email: "test@example.com", isVerified: true, hasApiKey: true, plan: "free" };
+      }
+      if (queryRef === "listMyArtifacts") {
+        return [
+          { artifactId: "art1", url: "https://example.com/a/art1", createdAt: 1710900000000, updatedAt: 1710900000000, viewCount: 5 },
+        ];
+      }
+      return [];
+    });
+
+    render(<DashboardPage />);
+
+    expect(screen.getByRole("button", { name: /created/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /updated/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /views/i })).toBeDefined();
+  });
+
+  it("sorts artifacts by view count when Views header is clicked", async () => {
+    const user = userEvent.setup();
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getUserProfile") {
+        return { email: "test@example.com", isVerified: true, hasApiKey: true, plan: "free" };
+      }
+      if (queryRef === "listMyArtifacts") {
+        return [
+          { artifactId: "art-few", url: "https://example.com/a/art-few", createdAt: 1710900000000, updatedAt: 1710900000000, viewCount: 2 },
+          { artifactId: "art-many", url: "https://example.com/a/art-many", createdAt: 1710800000000, updatedAt: 1710800000000, viewCount: 100 },
+        ];
+      }
+      return [];
+    });
+
+    render(<DashboardPage />);
+
+    // Click views header to sort by views desc
+    await user.click(screen.getByRole("button", { name: /views/i }));
+
+    // art-many (100 views) should appear before art-few (2 views)
+    const rows = screen.getAllByRole("row");
+    const textContent = rows.map((r) => r.textContent).join("");
+    expect(textContent.indexOf("art-many")).toBeLessThan(textContent.indexOf("art-few"));
+  });
+
+  // ==========================================
+  // Delete with confirmation
+  // ==========================================
+  it("shows a delete button for each artifact", () => {
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getUserProfile") {
+        return { email: "test@example.com", isVerified: true, hasApiKey: true, plan: "free" };
+      }
+      if (queryRef === "listMyArtifacts") {
+        return [
+          { artifactId: "del1", url: "https://example.com/a/del1", createdAt: 1710900000000, updatedAt: 1710900000000, viewCount: 0 },
+          { artifactId: "del2", url: "https://example.com/a/del2", createdAt: 1710800000000, updatedAt: 1710800000000, viewCount: 0 },
+        ];
+      }
+      return [];
+    });
+
+    render(<DashboardPage />);
+
+    const deleteButtons = screen.getAllByRole("button", { name: /delete/i });
+    expect(deleteButtons.length).toBe(2);
+  });
+
+  it("shows confirmation when delete button is clicked", async () => {
+    const user = userEvent.setup();
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getUserProfile") {
+        return { email: "test@example.com", isVerified: true, hasApiKey: true, plan: "free" };
+      }
+      if (queryRef === "listMyArtifacts") {
+        return [
+          { artifactId: "del1", url: "https://example.com/a/del1", createdAt: 1710900000000, updatedAt: 1710900000000, viewCount: 0 },
+        ];
+      }
+      return [];
+    });
+
+    render(<DashboardPage />);
+
+    await user.click(screen.getByRole("button", { name: /delete/i }));
+
+    expect(screen.getByText(/are you sure/i)).toBeDefined();
+  });
+
+  it("calls deleteMyArtifact mutation on confirmation", async () => {
+    const user = userEvent.setup();
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getUserProfile") {
+        return { email: "test@example.com", isVerified: true, hasApiKey: true, plan: "free" };
+      }
+      if (queryRef === "listMyArtifacts") {
+        return [
+          { artifactId: "art-rm1", url: "https://example.com/a/art-rm1", createdAt: 1710900000000, updatedAt: 1710900000000, viewCount: 0 },
+        ];
+      }
+      return [];
+    });
+    mockDeleteArtifact.mockResolvedValue({ artifactId: "art-rm1" });
+
+    render(<DashboardPage />);
+
+    await user.click(screen.getByRole("button", { name: /delete/i }));
+    await user.click(screen.getByRole("button", { name: /confirm/i }));
+
+    await waitFor(() => {
+      expect(mockDeleteArtifact).toHaveBeenCalledWith({
+        sessionToken: TEST_SESSION_TOKEN,
+        artifactId: "art-rm1",
+      });
+    });
+  });
+
+  it("hides confirmation when cancel is clicked", async () => {
+    const user = userEvent.setup();
+    localStorageMock.getItem.mockImplementation((key: string) => {
+      if (key === "msa_session") return TEST_SESSION_TOKEN;
+      return null;
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getUserProfile") {
+        return { email: "test@example.com", isVerified: true, hasApiKey: true, plan: "free" };
+      }
+      if (queryRef === "listMyArtifacts") {
+        return [
+          { artifactId: "del1", url: "https://example.com/a/del1", createdAt: 1710900000000, updatedAt: 1710900000000, viewCount: 0 },
+        ];
+      }
+      return [];
+    });
+
+    render(<DashboardPage />);
+
+    await user.click(screen.getByRole("button", { name: /delete/i }));
+    expect(screen.getByText(/are you sure/i)).toBeDefined();
+
+    await user.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(screen.queryByText(/are you sure/i)).toBeNull();
   });
 
   it("shows human-readable timestamps", () => {

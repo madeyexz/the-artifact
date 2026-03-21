@@ -33,6 +33,10 @@ export default function DashboardPage() {
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [sortField, setSortField] = useState<"createdAt" | "updatedAt" | "viewCount">("createdAt");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [isManagingBilling, setIsManagingBilling] = useState(false);
   const [billingError, setBillingError] = useState<string | null>(null);
@@ -56,6 +60,7 @@ export default function DashboardPage() {
     sessionToken ? { sessionToken } : "skip",
   );
   const regenerateApiKeyMutation = useMutation(api.magicLink.regenerateApiKey);
+  const deleteArtifactMutation = useMutation(api.dashboard.deleteMyArtifact);
   const createCheckoutAction = useAction(api.dashboardActions.createCheckout);
   const createBillingPortalSessionAction = useAction(
     api.dashboardActions.createBillingPortalSession,
@@ -87,13 +92,36 @@ export default function DashboardPage() {
     return null;
   }
 
-  const activeArtifacts = (artifacts ?? []).filter(
-    (a) => !isExpired(a.expiresAt),
-  );
-  const expiredArtifacts = (artifacts ?? []).filter((a) =>
-    isExpired(a.expiresAt),
-  );
-  const activeCount = activeArtifacts.length;
+  const allArtifacts = artifacts ?? [];
+  const activeCount = allArtifacts.filter((a) => !isExpired(a.expiresAt)).length;
+
+  function handleSort(field: "createdAt" | "updatedAt" | "viewCount") {
+    if (sortField === field) {
+      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("desc");
+    }
+  }
+
+  const sortedArtifacts = [...allArtifacts].sort((a, b) => {
+    const aVal = a[sortField] ?? 0;
+    const bVal = b[sortField] ?? 0;
+    return sortDirection === "asc" ? aVal - bVal : bVal - aVal;
+  });
+
+  async function handleDelete(artifactId: string) {
+    if (!sessionToken) return;
+    setIsDeleting(true);
+    try {
+      await deleteArtifactMutation({ sessionToken, artifactId });
+    } catch {
+      // Error handling
+    } finally {
+      setIsDeleting(false);
+      setDeleteConfirmId(null);
+    }
+  }
 
   async function handleCopyUrl(url: string, artifactId: string) {
     try {
@@ -331,7 +359,7 @@ export default function DashboardPage() {
             <div className="text-center py-8">
               <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
             </div>
-          ) : activeArtifacts.length === 0 && expiredArtifacts.length === 0 ? (
+          ) : allArtifacts.length === 0 ? (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
               <div className="mx-auto w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4">
                 <svg
@@ -376,90 +404,136 @@ export default function DashboardPage() {
               </a>
             </div>
           ) : (
-            <div className="space-y-4">
-              {/* Active artifacts */}
-              {activeArtifacts.map((artifact) => (
-                <div
-                  key={artifact.artifactId}
-                  className="bg-white rounded-lg shadow-sm border border-gray-200 p-4"
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-sm font-mono font-medium text-gray-900">
-                          {artifact.artifactId}
-                        </span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
-                          Active
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-sm text-blue-600 truncate">
-                          {artifact.url}
-                        </span>
-                        <button
-                          onClick={() =>
-                            handleCopyUrl(artifact.url, artifact.artifactId)
-                          }
-                          className="flex-shrink-0 text-xs px-2 py-1 bg-gray-100 border border-gray-200 rounded hover:bg-gray-200 transition-colors"
-                          aria-label={`Copy URL for ${artifact.artifactId}`}
-                        >
-                          {copiedId === artifact.artifactId
-                            ? "Copied!"
-                            : "Copy"}
-                        </button>
-                      </div>
-                      <div className="flex items-center gap-4 text-xs text-gray-500">
-                        <span>Created: {formatDate(artifact.createdAt)}</span>
-                        <span>Updated: {formatDate(artifact.updatedAt)}</span>
-                        {artifact.expiresAt && (
-                          <span>
-                            Expires: {formatDate(artifact.expiresAt)}
-                          </span>
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
+              <table className="w-full min-w-[640px]">
+                <thead>
+                  <tr className="border-b border-gray-200 text-left text-xs text-gray-500 uppercase tracking-wider">
+                    <th className="px-4 py-3 font-medium">ID</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">URL</th>
+                    <th className="px-4 py-3 font-medium">
+                      <button
+                        onClick={() => handleSort("viewCount")}
+                        className="inline-flex items-center gap-1 hover:text-gray-900 transition-colors"
+                      >
+                        Views
+                        {sortField === "viewCount" && (
+                          <span>{sortDirection === "asc" ? "↑" : "↓"}</span>
                         )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {/* Expired artifacts */}
-              {expiredArtifacts.length > 0 && (
-                <div className="mt-6">
-                  <h3 className="text-sm font-medium text-gray-500 mb-3">
-                    Expired
-                  </h3>
-                  {expiredArtifacts.map((artifact) => (
-                    <div
-                      key={artifact.artifactId}
-                      className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 opacity-60 mb-3"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-sm font-mono font-medium text-gray-900">
-                              {artifact.artifactId}
+                      </button>
+                    </th>
+                    <th className="px-4 py-3 font-medium">
+                      <button
+                        onClick={() => handleSort("createdAt")}
+                        className="inline-flex items-center gap-1 hover:text-gray-900 transition-colors"
+                      >
+                        Created
+                        {sortField === "createdAt" && (
+                          <span>{sortDirection === "asc" ? "↑" : "↓"}</span>
+                        )}
+                      </button>
+                    </th>
+                    <th className="px-4 py-3 font-medium">
+                      <button
+                        onClick={() => handleSort("updatedAt")}
+                        className="inline-flex items-center gap-1 hover:text-gray-900 transition-colors"
+                      >
+                        Updated
+                        {sortField === "updatedAt" && (
+                          <span>{sortDirection === "asc" ? "↑" : "↓"}</span>
+                        )}
+                      </button>
+                    </th>
+                    <th className="px-4 py-3 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {sortedArtifacts.map((artifact) => {
+                    const expired = isExpired(artifact.expiresAt);
+                    return (
+                      <tr
+                        key={artifact.artifactId}
+                        className={expired ? "opacity-60" : ""}
+                      >
+                        <td className="px-4 py-3 text-sm font-mono font-medium text-gray-900">
+                          {artifact.artifactId}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+                              expired
+                                ? "bg-orange-100 text-orange-800"
+                                : "bg-green-100 text-green-800"
+                            }`}
+                          >
+                            {expired ? "Expired" : "Active"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm text-blue-600 truncate max-w-[200px]">
+                              {artifact.url}
                             </span>
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-orange-100 text-orange-800">
-                              Expired
-                            </span>
+                            <button
+                              onClick={() =>
+                                handleCopyUrl(artifact.url, artifact.artifactId)
+                              }
+                              className="flex-shrink-0 text-xs px-2 py-1 bg-gray-100 border border-gray-200 rounded hover:bg-gray-200 transition-colors"
+                              aria-label={`Copy URL for ${artifact.artifactId}`}
+                            >
+                              {copiedId === artifact.artifactId
+                                ? "Copied!"
+                                : "Copy"}
+                            </button>
                           </div>
-                          <div className="flex items-center gap-4 text-xs text-gray-500">
-                            <span>
-                              Created: {formatDate(artifact.createdAt)}
-                            </span>
-                            {artifact.expiresAt && (
-                              <span>
-                                Expired: {formatDate(artifact.expiresAt)}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-gray-600">
+                          {artifact.viewCount ?? 0}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-gray-500">
+                          {formatDate(artifact.createdAt)}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-gray-500">
+                          {formatDate(artifact.updatedAt)}
+                        </td>
+                        <td className="px-4 py-3">
+                          {deleteConfirmId === artifact.artifactId ? (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-red-600">
+                                Are you sure?
                               </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                              <button
+                                onClick={() =>
+                                  handleDelete(artifact.artifactId)
+                                }
+                                disabled={isDeleting}
+                                className="text-xs bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700 disabled:opacity-50"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                onClick={() => setDeleteConfirmId(null)}
+                                className="text-xs text-gray-500 hover:text-gray-700"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() =>
+                                setDeleteConfirmId(artifact.artifactId)
+                              }
+                              className="text-xs text-red-600 hover:text-red-800"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
