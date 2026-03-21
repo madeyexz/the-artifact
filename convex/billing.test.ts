@@ -332,6 +332,62 @@ describe("Stripe checkout and billing portal actions", () => {
       returnUrl: `${APP_URL}/dashboard`,
     });
   });
+
+  it("prefers the webhook-linked Stripe customer when a Pro user opens billing portal after webhook upgrade", async () => {
+    const t = createBillingTest();
+    const { userId, sessionToken, email } = await seedUser(t, {
+      plan: "free",
+      email: "portal@example.com",
+    });
+    const userIdString = String(userId);
+
+    await t.mutation(componentsAny.stripe.public.createOrUpdateCustomer, {
+      stripeCustomerId: "cus_stale_portal",
+      email,
+      name: email,
+      metadata: { userId: userIdString },
+    });
+
+    const webhookResponse = await sendWebhook(
+      t,
+      buildSubscriptionEvent({
+        eventId: "evt_portal_customer_reconcile",
+        type: "customer.subscription.created",
+        userId: userIdString,
+        customerId: "cus_live_portal",
+        subscriptionId: "sub_live_portal",
+      }),
+    );
+
+    expect(webhookResponse.status).toBe(200);
+
+    stripeClientMocks.getOrCreateCustomer.mockResolvedValue({
+      customerId: "cus_stale_portal",
+      isNew: false,
+    });
+    stripeClientMocks.createCustomerPortalSession.mockResolvedValue({
+      url: "https://billing.stripe.com/p/session/reconciled",
+    });
+
+    const portalUrl = await t.action(
+      apiAny.dashboardActions.createBillingPortalSession,
+      {
+        sessionToken,
+      },
+    );
+
+    expect(portalUrl).toBe(
+      "https://billing.stripe.com/p/session/reconciled",
+    );
+    expect(stripeClientMocks.getOrCreateCustomer).not.toHaveBeenCalled();
+    expect(stripeClientMocks.createCustomerPortalSession).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        customerId: "cus_live_portal",
+        returnUrl: `${APP_URL}/dashboard`,
+      },
+    );
+  });
 });
 
 describe("Stripe webhook verification and syncing", () => {

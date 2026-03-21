@@ -3,7 +3,8 @@
 import { StripeSubscriptions } from "@convex-dev/stripe";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import { internalAction } from "./_generated/server";
+import { internalAction, type ActionCtx } from "./_generated/server";
+import { mapStripeSubscriptionToPlan } from "./billing";
 
 const stripeComponent = (components as Record<string, any>).stripe;
 const stripe = new StripeSubscriptions(stripeComponent, {});
@@ -15,6 +16,42 @@ function getAppUrl() {
 
 function getProPriceId() {
   return process.env.STRIPE_PRO_PRICE_ID || DEFAULT_STRIPE_PRO_PRICE_ID;
+}
+
+async function resolveBillingPortalCustomerId(
+  ctx: ActionCtx,
+  user: { _id: string; email: string },
+) {
+  const subscriptions: Array<{
+    stripeCustomerId: string;
+    status: string;
+    currentPeriodEnd: number;
+  }> = await ctx.runQuery(stripeComponent.public.listSubscriptionsByUserId, {
+    userId: String(user._id),
+  });
+
+  const activeSubscription = subscriptions
+    .filter((subscription) => mapStripeSubscriptionToPlan(subscription.status) === "pro")
+    .sort((left, right) => right.currentPeriodEnd - left.currentPeriodEnd)[0];
+
+  if (activeSubscription) {
+    await ctx.runMutation(stripeComponent.public.createOrUpdateCustomer, {
+      stripeCustomerId: activeSubscription.stripeCustomerId,
+      email: user.email,
+      name: user.email,
+      metadata: { userId: String(user._id) },
+    });
+
+    return activeSubscription.stripeCustomerId;
+  }
+
+  const { customerId } = await stripe.getOrCreateCustomer(ctx, {
+    userId: String(user._id),
+    email: user.email,
+    name: user.email,
+  });
+
+  return customerId;
 }
 
 export const createCheckoutUrl = internalAction({
@@ -81,11 +118,7 @@ export const createBillingPortalSessionUrl = internalAction({
       throw new Error("Only Pro users can manage billing");
     }
 
-    const { customerId } = await stripe.getOrCreateCustomer(ctx, {
-      userId: String(user._id),
-      email: user.email,
-      name: user.email,
-    });
+    const customerId = await resolveBillingPortalCustomerId(ctx, user);
 
     const session = await stripe.createCustomerPortalSession(ctx, {
       customerId,
