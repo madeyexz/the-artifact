@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useQuery, useMutation, useAction } from "convex/react";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
 
 const FREE_TIER_LIMIT = 3;
 const BILLING_ERROR_MESSAGE =
   "We couldn't start the billing flow right now. Please try again in a moment.";
 
-function formatDate(timestamp: number): string {
+function formatDate(timestamp: number) {
   const date = new Date(timestamp);
   return date.toLocaleDateString("en-US", {
     year: "numeric",
@@ -20,61 +21,51 @@ function formatDate(timestamp: number): string {
   });
 }
 
-function isExpired(expiresAt: number | undefined): boolean {
-  if (!expiresAt) return false;
+function isExpired(expiresAt: number | undefined) {
+  if (!expiresAt) {
+    return false;
+  }
   return expiresAt <= Date.now();
 }
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const { signOut } = useAuthActions();
+  const { isAuthenticated, isLoading } = useConvexAuth();
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
-  const [showRegenConfirm, setShowRegenConfirm] = useState(false);
-  const [isRegenerating, setIsRegenerating] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
-  const [sortField, setSortField] = useState<"createdAt" | "updatedAt" | "viewCount">("createdAt");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const [showRegenConfirm, setShowRegenConfirm] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isGeneratingKey, setIsGeneratingKey] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [isManagingBilling, setIsManagingBilling] = useState(false);
   const [billingError, setBillingError] = useState<string | null>(null);
 
-  // Read session token from localStorage on mount
   useEffect(() => {
-    const storedSession = localStorage.getItem("msa_session");
-    if (!storedSession) {
+    if (!isLoading && !isAuthenticated) {
       router.push("/auth");
-      return;
     }
-    setSessionToken(storedSession);
-  }, [router]);
+  }, [isAuthenticated, isLoading, router]);
 
   const profile = useQuery(
     api.dashboard.getUserProfile,
-    sessionToken ? { sessionToken } : "skip",
+    isAuthenticated ? {} : "skip",
   );
   const artifacts = useQuery(
     api.dashboard.listMyArtifacts,
-    sessionToken ? { sessionToken } : "skip",
+    isAuthenticated ? {} : "skip",
   );
-  const regenerateApiKeyMutation = useMutation(api.magicLink.regenerateApiKey);
+  const generateApiKeyMutation = useMutation(api.apiKeys.generate);
+  const regenerateApiKeyMutation = useMutation(api.apiKeys.regenerate);
   const deleteArtifactMutation = useMutation(api.dashboard.deleteMyArtifact);
   const createCheckoutAction = useAction(api.dashboardActions.createCheckout);
   const createBillingPortalSessionAction = useAction(
     api.dashboardActions.createBillingPortalSession,
   );
 
-  // Redirect if not verified or user not found
-  useEffect(() => {
-    if (profile === null || (profile && !profile.isVerified)) {
-      router.push("/auth");
-    }
-  }, [profile, router]);
-
-  // Loading state (profile === undefined means query is still loading)
-  if (!sessionToken || profile === undefined) {
+  if (isLoading || (isAuthenticated && profile === undefined)) {
     return (
       <main className="min-h-screen bg-gray-50">
         <div className="max-w-4xl mx-auto px-4 py-8">
@@ -87,36 +78,25 @@ export default function DashboardPage() {
     );
   }
 
-  // Profile is null (user not found) or not verified — redirect in progress
-  if (!profile || !profile.isVerified) {
+  if (!isAuthenticated || !profile) {
     return null;
   }
 
   const allArtifacts = artifacts ?? [];
-  const activeCount = allArtifacts.filter((a) => !isExpired(a.expiresAt)).length;
+  const activeCount = allArtifacts.filter((artifact) => !isExpired(artifact.expiresAt)).length;
+  const hasVisibleApiKey = newApiKey !== null;
+  const hasStoredApiKey = profile.hasApiKey;
+  const hasPersistedApiKey = hasStoredApiKey || hasVisibleApiKey;
 
-  function handleSort(field: "createdAt" | "updatedAt" | "viewCount") {
-    if (sortField === field) {
-      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
-    } else {
-      setSortField(field);
-      setSortDirection("desc");
-    }
+  async function handleSignOut() {
+    await signOut();
+    router.push("/auth");
   }
 
-  const sortedArtifacts = [...allArtifacts].sort((a, b) => {
-    const aVal = a[sortField] ?? 0;
-    const bVal = b[sortField] ?? 0;
-    return sortDirection === "asc" ? aVal - bVal : bVal - aVal;
-  });
-
   async function handleDelete(artifactId: string) {
-    if (!sessionToken) return;
     setIsDeleting(true);
     try {
-      await deleteArtifactMutation({ sessionToken, artifactId });
-    } catch {
-      // Error handling
+      await deleteArtifactMutation({ artifactId });
     } finally {
       setIsDeleting(false);
       setDeleteConfirmId(null);
@@ -129,74 +109,73 @@ export default function DashboardPage() {
       setCopiedId(artifactId);
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      // Fallback - silently fail
+      // Ignore clipboard failures.
     }
   }
 
   async function handleCopyKey() {
-    if (!newApiKey) return;
+    if (!newApiKey) {
+      return;
+    }
+
     try {
       await navigator.clipboard.writeText(newApiKey);
       setCopiedKey(true);
       setTimeout(() => setCopiedKey(false), 2000);
     } catch {
-      // Fallback
+      // Ignore clipboard failures.
     }
   }
 
-  async function handleUpgrade() {
-    await handleBillingRedirect(setIsUpgrading, createCheckoutAction);
-  }
-
-  async function handleManageBilling() {
-    if (!sessionToken) return;
-    await handleBillingRedirect(
-      setIsManagingBilling,
-      createBillingPortalSessionAction,
-    );
-  }
-
-  async function handleBillingRedirect(
-    setPending: (value: boolean) => void,
-    action: (args: { sessionToken: string }) => Promise<string>,
-  ) {
-    if (!sessionToken) return;
-
-    setPending(true);
-    setBillingError(null);
-
-    try {
-      const redirectUrl = await action({ sessionToken });
-      window.location.href = redirectUrl;
-    } catch {
-      setBillingError(BILLING_ERROR_MESSAGE);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function handleRegenerate() {
-    if (!sessionToken) return;
-    setIsRegenerating(true);
+  async function handleGenerateKey() {
+    setIsGeneratingKey(true);
     setShowRegenConfirm(false);
 
     try {
-      const result = await regenerateApiKeyMutation({ sessionToken });
+      const result = hasStoredApiKey
+        ? await regenerateApiKeyMutation({})
+        : await generateApiKeyMutation({});
+
       if (result.success && result.apiKey) {
         setNewApiKey(result.apiKey);
         setCopiedKey(false);
       }
-    } catch {
-      // Error handling
     } finally {
-      setIsRegenerating(false);
+      setIsGeneratingKey(false);
+    }
+  }
+
+  async function handleUpgrade() {
+    setIsUpgrading(true);
+    setBillingError(null);
+
+    try {
+      const redirectUrl = await createCheckoutAction({});
+      window.location.href = redirectUrl;
+    } catch {
+      setBillingError(BILLING_ERROR_MESSAGE);
+    } finally {
+      setIsUpgrading(false);
+    }
+  }
+
+  async function handleManageBilling() {
+    setIsManagingBilling(true);
+    setBillingError(null);
+
+    try {
+      const redirectUrl = await createBillingPortalSessionAction({});
+      window.location.href = redirectUrl;
+    } catch {
+      setBillingError(BILLING_ERROR_MESSAGE);
+    } finally {
+      setIsManagingBilling(false);
     }
   }
 
   return (
     <main className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto px-4 py-8">
-        {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
@@ -212,18 +191,21 @@ export default function DashboardPage() {
             >
               {profile.plan === "pro" ? "Pro" : "Free"}
             </span>
-            {profile.plan === "free" && (
+            {profile.plan === "free" ? (
               <button
-                onClick={handleUpgrade}
+                onClick={() => {
+                  void handleUpgrade();
+                }}
                 disabled={isUpgrading}
                 className="text-sm bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors"
               >
                 {isUpgrading ? "Redirecting..." : "Upgrade to Pro"}
               </button>
-            )}
-            {profile.plan === "pro" && (
+            ) : (
               <button
-                onClick={handleManageBilling}
+                onClick={() => {
+                  void handleManageBilling();
+                }}
                 disabled={isManagingBilling}
                 className="text-sm bg-gray-100 text-gray-800 px-4 py-2 rounded-md hover:bg-gray-200 disabled:opacity-50 transition-colors"
               >
@@ -232,8 +214,7 @@ export default function DashboardPage() {
             )}
             <button
               onClick={() => {
-                localStorage.removeItem("msa_session");
-                router.push("/auth");
+                void handleSignOut();
               }}
               className="text-sm text-gray-500 hover:text-gray-700 px-3 py-2 transition-colors"
             >
@@ -242,14 +223,12 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Billing error message */}
         {billingError && (
           <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4">
             <p className="text-sm text-red-600">{billingError}</p>
           </div>
         )}
 
-        {/* Quota indicator for free users */}
         {profile.plan === "free" && (
           <div className="mb-6 bg-white rounded-lg shadow-sm border border-gray-200 p-4">
             <div className="flex items-center justify-between">
@@ -259,59 +238,29 @@ export default function DashboardPage() {
                   {activeCount} of {FREE_TIER_LIMIT}
                 </span>
               </span>
-              <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    activeCount >= FREE_TIER_LIMIT
-                      ? "bg-red-500"
-                      : activeCount >= FREE_TIER_LIMIT - 1
-                        ? "bg-yellow-500"
-                        : "bg-green-500"
-                  }`}
-                  style={{
-                    width: `${Math.min((activeCount / FREE_TIER_LIMIT) * 100, 100)}%`,
-                  }}
-                />
-              </div>
             </div>
           </div>
         )}
 
-        {/* API Key Section */}
         <div className="mb-8 bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            API Key
-          </h2>
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">API Key</h2>
 
-          {newApiKey ? (
-            <div>
+          {hasVisibleApiKey ? (
+            <div className="mb-4">
               <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4 mb-4">
-                <div className="flex items-start">
-                  <svg
-                    className="w-5 h-5 text-yellow-600 mr-2 flex-shrink-0 mt-0.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                    />
-                  </svg>
-                  <p className="text-sm text-yellow-800">
-                    <strong>Copy this key now!</strong> It will not be shown
-                    again.
-                  </p>
-                </div>
+                <p className="text-sm text-yellow-800">
+                  <strong>Copy this key now!</strong> It will not be shown
+                  again.
+                </p>
               </div>
-              <div className="flex items-center gap-2 mb-4">
+              <div className="flex items-center gap-2">
                 <code className="flex-1 bg-gray-100 border border-gray-200 rounded-md px-3 py-2 text-sm font-mono text-gray-900 break-all">
                   {newApiKey}
                 </code>
                 <button
-                  onClick={handleCopyKey}
+                  onClick={() => {
+                    void handleCopyKey();
+                  }}
                   className="px-3 py-2 bg-gray-100 border border-gray-200 rounded-md hover:bg-gray-200 transition-colors text-sm"
                 >
                   {copiedKey ? "Copied!" : "Copy"}
@@ -320,15 +269,26 @@ export default function DashboardPage() {
             </div>
           ) : (
             <p className="text-sm text-gray-600 mb-4">
-              Your API key is stored securely. It was shown once when generated.
-              If you need a new one, regenerate it below.
+              {hasPersistedApiKey
+                ? "Your API key is stored securely. If you need a new one, regenerate it below."
+                : "Generate an API key to authenticate requests to the artifact API."}
             </p>
           )}
 
-          {!showRegenConfirm ? (
+          {!hasStoredApiKey ? (
+            <button
+              onClick={() => {
+                void handleGenerateKey();
+              }}
+              disabled={isGeneratingKey}
+              className="text-sm bg-gray-900 text-white px-4 py-2 rounded-md hover:bg-gray-800 disabled:opacity-50 transition-colors"
+            >
+              {isGeneratingKey ? "Generating..." : "Generate API Key"}
+            </button>
+          ) : !showRegenConfirm ? (
             <button
               onClick={() => setShowRegenConfirm(true)}
-              disabled={isRegenerating}
+              disabled={isGeneratingKey}
               className="text-sm text-red-600 hover:text-red-800 disabled:opacity-50"
             >
               Regenerate API Key
@@ -336,16 +296,17 @@ export default function DashboardPage() {
           ) : (
             <div className="mt-2 p-4 bg-red-50 border border-red-200 rounded-md">
               <p className="text-sm text-red-600 mb-3">
-                This will invalidate your current API key. All existing
-                integrations using the old key will stop working.
+                This will invalidate your current API key.
               </p>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={handleRegenerate}
-                  disabled={isRegenerating}
+                  onClick={() => {
+                    void handleGenerateKey();
+                  }}
+                  disabled={isGeneratingKey}
                   className="text-sm bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 disabled:opacity-50 transition-colors"
                 >
-                  {isRegenerating ? "Regenerating..." : "Confirm Regeneration"}
+                  {isGeneratingKey ? "Regenerating..." : "Confirm Regeneration"}
                 </button>
                 <button
                   onClick={() => setShowRegenConfirm(false)}
@@ -358,7 +319,6 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Artifacts Section */}
         <div>
           <h2 className="text-lg font-semibold text-gray-900 mb-4">
             Your Artifacts
@@ -370,21 +330,6 @@ export default function DashboardPage() {
             </div>
           ) : allArtifacts.length === 0 ? (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
-              <div className="mx-auto w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-                <svg
-                  className="w-6 h-6 text-gray-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                  />
-                </svg>
-              </div>
               <h3 className="text-lg font-medium text-gray-900 mb-2">
                 No artifacts yet
               </h3>
@@ -397,19 +342,6 @@ export default function DashboardPage() {
                 className="inline-flex items-center text-blue-600 hover:text-blue-800 font-medium"
               >
                 Get started with the docs
-                <svg
-                  className="w-4 h-4 ml-1"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 5l7 7-7 7"
-                  />
-                </svg>
               </a>
             </div>
           ) : (
@@ -420,50 +352,17 @@ export default function DashboardPage() {
                     <th className="px-4 py-3 font-medium">ID</th>
                     <th className="px-4 py-3 font-medium">Status</th>
                     <th className="px-4 py-3 font-medium">URL</th>
-                    <th className="px-4 py-3 font-medium">
-                      <button
-                        onClick={() => handleSort("viewCount")}
-                        className="inline-flex items-center gap-1 hover:text-gray-900 transition-colors"
-                      >
-                        Views
-                        {sortField === "viewCount" && (
-                          <span>{sortDirection === "asc" ? "↑" : "↓"}</span>
-                        )}
-                      </button>
-                    </th>
-                    <th className="px-4 py-3 font-medium">
-                      <button
-                        onClick={() => handleSort("createdAt")}
-                        className="inline-flex items-center gap-1 hover:text-gray-900 transition-colors"
-                      >
-                        Created
-                        {sortField === "createdAt" && (
-                          <span>{sortDirection === "asc" ? "↑" : "↓"}</span>
-                        )}
-                      </button>
-                    </th>
-                    <th className="px-4 py-3 font-medium">
-                      <button
-                        onClick={() => handleSort("updatedAt")}
-                        className="inline-flex items-center gap-1 hover:text-gray-900 transition-colors"
-                      >
-                        Updated
-                        {sortField === "updatedAt" && (
-                          <span>{sortDirection === "asc" ? "↑" : "↓"}</span>
-                        )}
-                      </button>
-                    </th>
+                    <th className="px-4 py-3 font-medium">Views</th>
+                    <th className="px-4 py-3 font-medium">Created</th>
+                    <th className="px-4 py-3 font-medium">Updated</th>
                     <th className="px-4 py-3 font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {sortedArtifacts.map((artifact) => {
+                  {allArtifacts.map((artifact) => {
                     const expired = isExpired(artifact.expiresAt);
                     return (
-                      <tr
-                        key={artifact.artifactId}
-                        className={expired ? "opacity-60" : ""}
-                      >
+                      <tr key={artifact.artifactId} className={expired ? "opacity-60" : ""}>
                         <td className="px-4 py-3 text-sm font-mono font-medium text-gray-900">
                           {artifact.artifactId}
                         </td>
@@ -489,15 +388,12 @@ export default function DashboardPage() {
                               {artifact.url}
                             </a>
                             <button
-                              onClick={() =>
-                                handleCopyUrl(artifact.url, artifact.artifactId)
-                              }
+                              onClick={() => {
+                                void handleCopyUrl(artifact.url, artifact.artifactId);
+                              }}
                               className="flex-shrink-0 text-xs px-2 py-1 bg-gray-100 border border-gray-200 rounded hover:bg-gray-200 transition-colors whitespace-nowrap"
-                              aria-label={`Copy URL for ${artifact.artifactId}`}
                             >
-                              {copiedId === artifact.artifactId
-                                ? "Copied!"
-                                : "Copy"}
+                              {copiedId === artifact.artifactId ? "Copied!" : "Copy"}
                             </button>
                           </div>
                         </td>
@@ -513,15 +409,13 @@ export default function DashboardPage() {
                         <td className="px-4 py-3">
                           {deleteConfirmId === artifact.artifactId ? (
                             <div className="flex items-center gap-2">
-                              <span className="text-xs text-red-600">
-                                Are you sure?
-                              </span>
+                              <span className="text-xs text-red-600">Are you sure?</span>
                               <button
-                                onClick={() =>
-                                  handleDelete(artifact.artifactId)
-                                }
+                                onClick={() => {
+                                  void handleDelete(artifact.artifactId);
+                                }}
                                 disabled={isDeleting}
-                                className="text-xs bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700 disabled:opacity-50"
+                                className="text-xs text-white bg-red-600 px-2 py-1 rounded hover:bg-red-700 disabled:opacity-50"
                               >
                                 Confirm
                               </button>
@@ -534,9 +428,7 @@ export default function DashboardPage() {
                             </div>
                           ) : (
                             <button
-                              onClick={() =>
-                                setDeleteConfirmId(artifact.artifactId)
-                              }
+                              onClick={() => setDeleteConfirmId(artifact.artifactId)}
                               className="text-xs text-red-600 hover:text-red-800"
                             >
                               Delete

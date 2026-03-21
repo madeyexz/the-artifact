@@ -1,90 +1,33 @@
 "use client";
 
-import { useState } from "react";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
-
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-}
+import { useAuthActions } from "@convex-dev/auth/react";
+import { useConvexAuth } from "convex/react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 export default function AuthPage() {
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
+  const router = useRouter();
+  const { signIn } = useAuthActions();
+  const { isAuthenticated, isLoading } = useConvexAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const requestMagicLink = useMutation(api.magicLink.requestMagicLink);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-
-    const trimmed = email.trim();
-
-    if (!trimmed) {
-      setError("Email is required");
-      return;
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      router.push("/dashboard");
     }
+  }, [isAuthenticated, isLoading, router]);
 
-    if (!isValidEmail(trimmed)) {
-      setError("Please enter a valid email address");
-      return;
-    }
-
+  async function handleGitHubSignIn() {
+    setError(null);
     setIsSubmitting(true);
+
     try {
-      await requestMagicLink({ email: trimmed });
-      setIsSuccess(true);
+      await signIn("github", { redirectTo: "/dashboard" });
     } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
+      setError("We couldn't start GitHub sign-in. Please try again.");
       setIsSubmitting(false);
     }
-  }
-
-  if (isSuccess) {
-    return (
-      <main className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md w-full mx-auto p-8">
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
-            <div className="mx-auto w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mb-4">
-              <svg
-                className="w-6 h-6 text-green-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                />
-              </svg>
-            </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">
-              Check your email
-            </h1>
-            <p className="text-gray-600 mb-4">
-              We sent a magic link to{" "}
-              <span className="font-medium text-gray-900">{email.trim()}</span>.
-              Click the link to sign in.
-            </p>
-            <p className="text-sm text-gray-500">
-              The link will expire in 15 minutes. Check your spam folder if you
-              don&apos;t see it.
-            </p>
-            <p className="text-sm text-gray-400 mt-4">
-              <em>
-                Dev mode: Check the Convex function logs for the verification
-                URL.
-              </em>
-            </p>
-          </div>
-        </div>
-      </main>
-    );
   }
 
   return (
@@ -93,49 +36,33 @@ export default function AuthPage() {
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Sign in</h1>
           <p className="text-gray-600 mb-6">
-            Enter your email to receive a magic link.
+            Continue with GitHub to access your dashboard and manage API keys.
           </p>
 
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="mb-4">
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
-                Email address
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (error) setError("");
-                }}
-                placeholder="you@example.com"
-                className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  error
-                    ? "border-red-300 text-red-900 placeholder-red-300"
-                    : "border-gray-300 text-gray-900 placeholder-gray-400"
-                }`}
-                disabled={isSubmitting}
-                autoFocus
-              />
-              {error && (
-                <p className="mt-1 text-sm text-red-600" role="alert">
-                  {error}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          <button
+            type="button"
+            onClick={() => {
+              void handleGitHubSignIn();
+            }}
+            disabled={isSubmitting || isLoading}
+            className="w-full flex items-center justify-center gap-3 bg-gray-900 text-white py-3 px-4 rounded-md hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <svg
+              aria-hidden="true"
+              className="w-5 h-5"
+              fill="currentColor"
+              viewBox="0 0 24 24"
             >
-              {isSubmitting ? "Sending..." : "Send magic link"}
-            </button>
-          </form>
+              <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 008 10.94c.58.1.79-.25.79-.56v-2.16c-3.25.71-3.94-1.57-3.94-1.57-.53-1.35-1.3-1.7-1.3-1.7-1.07-.73.08-.72.08-.72 1.18.08 1.8 1.22 1.8 1.22 1.05 1.8 2.76 1.28 3.43.98.1-.77.41-1.28.74-1.58-2.6-.3-5.33-1.3-5.33-5.8 0-1.28.46-2.32 1.2-3.14-.12-.3-.52-1.52.12-3.16 0 0 .98-.31 3.2 1.2a11.1 11.1 0 015.83 0c2.2-1.51 3.18-1.2 3.18-1.2.65 1.64.25 2.86.13 3.16.75.82 1.2 1.86 1.2 3.14 0 4.5-2.73 5.5-5.34 5.79.42.36.8 1.08.8 2.18v3.24c0 .31.2.67.8.56A11.5 11.5 0 0023.5 12C23.5 5.65 18.35.5 12 .5z" />
+            </svg>
+            {isSubmitting ? "Redirecting..." : "Continue with GitHub"}
+          </button>
+
+          {error && (
+            <p className="mt-4 text-sm text-red-600" role="alert">
+              {error}
+            </p>
+          )}
         </div>
       </div>
     </main>

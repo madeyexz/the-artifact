@@ -9,6 +9,8 @@
  */
 
 import type * as abuse from "../abuse.js";
+import type * as apiKeyUtils from "../apiKeyUtils.js";
+import type * as apiKeys from "../apiKeys.js";
 import type * as artifacts from "../artifacts.js";
 import type * as auth from "../auth.js";
 import type * as billing from "../billing.js";
@@ -19,7 +21,6 @@ import type * as dashboardActions from "../dashboardActions.js";
 import type * as email from "../email.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
-import type * as magicLink from "../magicLink.js";
 import type * as posthog from "../posthog.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as users from "../users.js";
@@ -32,6 +33,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   abuse: typeof abuse;
+  apiKeyUtils: typeof apiKeyUtils;
+  apiKeys: typeof apiKeys;
   artifacts: typeof artifacts;
   auth: typeof auth;
   billing: typeof billing;
@@ -42,7 +45,6 @@ declare const fullApi: ApiFromModules<{
   email: typeof email;
   events: typeof events;
   http: typeof http;
-  magicLink: typeof magicLink;
   posthog: typeof posthog;
   rateLimit: typeof rateLimit;
   users: typeof users;

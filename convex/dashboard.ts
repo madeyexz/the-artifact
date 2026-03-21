@@ -1,52 +1,60 @@
-import { v, ConvexError } from "convex/values";
-import { query, mutation, internalQuery } from "./_generated/server";
+import { ConvexError, v } from "convex/values";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { getCurrentIdentity, requireCurrentIdentity } from "./users";
 
-/**
- * Get the authenticated user's profile for the dashboard.
- * Validates session token server-side to identify the user.
- * Returns plan, email, verification status.
- * Does NOT return apiKeyHash (never expose it).
- */
+async function getCurrentUserRecord(
+  ctx: QueryCtx | MutationCtx,
+  tokenIdentifier: string,
+) {
+  return await ctx.db
+    .query("users")
+    .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", tokenIdentifier))
+    .unique();
+}
+
+function getIdentityEmail(identity: {
+  email?: string | null;
+  name?: string | null;
+  subject: string;
+  tokenIdentifier: string;
+}) {
+  return (
+    identity.email ??
+    identity.name ??
+    identity.subject ??
+    identity.tokenIdentifier
+  );
+}
+
 export const getUserProfile = query({
-  args: {
-    sessionToken: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_sessionToken", (q) => q.eq("sessionToken", args.sessionToken))
-      .unique();
-
-    if (!user) {
+  args: {},
+  handler: async (ctx) => {
+    const identity = await getCurrentIdentity(ctx);
+    if (!identity) {
       return null;
     }
 
+    const user = await getCurrentUserRecord(ctx, identity.tokenIdentifier);
+
     return {
-      email: user.email,
-      isVerified: !!user.emailVerifiedAt,
-      hasApiKey: !!user.apiKeyHash,
-      plan: user.plan,
+      email: user?.email ?? getIdentityEmail(identity),
+      isVerified: true,
+      hasApiKey: !!user?.apiKeyHash,
+      plan: user?.plan ?? "free",
       billingPortalUrl: undefined,
     };
   },
 });
 
-/**
- * List the authenticated user's active artifacts for the dashboard.
- * Validates session token server-side to identify the user.
- * Excludes soft-deleted artifacts. Includes expired status for display.
- * Returns artifact metadata with public URL.
- */
 export const listMyArtifacts = query({
-  args: {
-    sessionToken: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_sessionToken", (q) => q.eq("sessionToken", args.sessionToken))
-      .unique();
+  args: {},
+  handler: async (ctx) => {
+    const identity = await getCurrentIdentity(ctx);
+    if (!identity) {
+      return [];
+    }
 
+    const user = await getCurrentUserRecord(ctx, identity.tokenIdentifier);
     if (!user) {
       return [];
     }
@@ -58,38 +66,28 @@ export const listMyArtifacts = query({
 
     const siteUrl = process.env.CONVEX_SITE_URL || "";
 
-    // Filter out soft-deleted artifacts, but include expired ones (marked as expired)
     return artifacts
-      .filter((a) => !a.deletedAt)
-      .map((a) => ({
-        artifactId: a.artifactId,
-        url: `${siteUrl}/a/${a.artifactId}`,
-        createdAt: a.createdAt,
-        updatedAt: a.updatedAt,
-        expiresAt: a.expiresAt,
-        viewCount: a.viewCount,
-        lastViewedAt: a.lastViewedAt,
+      .filter((artifact) => !artifact.deletedAt)
+      .map((artifact) => ({
+        artifactId: artifact.artifactId,
+        url: `${siteUrl}/a/${artifact.artifactId}`,
+        createdAt: artifact.createdAt,
+        updatedAt: artifact.updatedAt,
+        expiresAt: artifact.expiresAt,
+        viewCount: artifact.viewCount,
+        lastViewedAt: artifact.lastViewedAt,
       }))
       .sort((a, b) => b.createdAt - a.createdAt);
   },
 });
 
-/**
- * Delete an artifact from the dashboard.
- * Validates session token, checks ownership, soft-deletes.
- */
 export const deleteMyArtifact = mutation({
   args: {
-    sessionToken: v.string(),
     artifactId: v.string(),
   },
   handler: async (ctx, args) => {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_sessionToken", (q) =>
-        q.eq("sessionToken", args.sessionToken),
-      )
-      .unique();
+    const identity = await requireCurrentIdentity(ctx);
+    const user = await getCurrentUserRecord(ctx, identity.tokenIdentifier);
 
     if (!user) {
       throw new ConvexError({ code: "UNAUTHORIZED", message: "Unauthorized" });
@@ -97,9 +95,7 @@ export const deleteMyArtifact = mutation({
 
     const artifact = await ctx.db
       .query("artifacts")
-      .withIndex("by_artifactId", (q) =>
-        q.eq("artifactId", args.artifactId),
-      )
+      .withIndex("by_artifactId", (q) => q.eq("artifactId", args.artifactId))
       .unique();
 
     if (!artifact || artifact.deletedAt) {
@@ -115,31 +111,5 @@ export const deleteMyArtifact = mutation({
 
     await ctx.db.patch(artifact._id, { deletedAt: Date.now() });
     return { artifactId: artifact.artifactId };
-  },
-});
-
-/**
- * Internal query to get user by session token.
- * Used by dashboardActions to validate session before creating checkout.
- */
-export const getUserBySession = internalQuery({
-  args: {
-    sessionToken: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_sessionToken", (q) => q.eq("sessionToken", args.sessionToken))
-      .unique();
-
-    if (!user) {
-      return null;
-    }
-
-    return {
-      _id: user._id,
-      email: user.email,
-      plan: user.plan,
-    };
   },
 });

@@ -1,4 +1,5 @@
 import { defineSchema, defineTable } from "convex/server";
+import { authTables } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { rateLimitTables } from "convex-helpers/server/rateLimit";
 
@@ -19,9 +20,13 @@ export const eventTypeValidator = v.union(
 );
 
 export default defineSchema({
+  ...authTables,
   ...rateLimitTables,
   users: defineTable({
+    tokenIdentifier: v.optional(v.string()),
     email: v.string(),
+    name: v.optional(v.string()),
+    image: v.optional(v.string()),
     emailVerifiedAt: v.optional(v.number()),
     apiKeyHash: v.optional(v.string()),
     magicLinkTokenHash: v.optional(v.string()),
@@ -31,9 +36,9 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_email", ["email"])
-    .index("by_apiKeyHash", ["apiKeyHash"])
-    .index("by_sessionToken", ["sessionToken"]),
+    .index("by_apiKeyHash", ["apiKeyHash"]),
 
   artifacts: defineTable({
     artifactId: v.string(),

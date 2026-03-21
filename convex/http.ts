@@ -4,7 +4,8 @@ import type { GenericActionCtx, GenericDataModel } from "convex/server";
 import { HonoWithConvex, HttpRouterWithHono } from "convex-helpers/server/hono";
 import type { ActionCtx } from "./_generated/server";
 import { components, internal } from "./_generated/api";
-import { hashApiKey } from "./auth";
+import { auth } from "./auth";
+import { hashApiKey } from "./apiKeyUtils";
 import {
   generateArtifactId,
   MAX_PAYLOAD_SIZE,
@@ -724,6 +725,7 @@ app.post("/admin/abuse-report", async (c: AppContext) => {
 });
 
 const http = new HttpRouterWithHono(app);
+auth.addHttpRoutes(http);
 
 registerRoutes(http, stripeComponent, {
   webhookPath: "/stripe/webhook",

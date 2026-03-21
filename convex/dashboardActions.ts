@@ -1,21 +1,43 @@
 "use node";
 
-import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 
+function getIdentityEmail(identity: {
+  email?: string | null;
+  name?: string | null;
+  subject: string;
+  tokenIdentifier: string;
+}) {
+  return (
+    identity.email ??
+    identity.name ??
+    identity.subject ??
+    identity.tokenIdentifier
+  );
+}
+
 export const createCheckout = action({
-  args: {
-    sessionToken: v.string(),
-  },
-  handler: async (ctx, args): Promise<string> => {
-    // Validate session and get user
-    const user = await ctx.runQuery(internal.dashboard.getUserBySession, {
-      sessionToken: args.sessionToken,
-    });
+  args: {},
+  handler: async (ctx): Promise<string> => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Unauthorized");
+    }
+
+    const user =
+      (await ctx.runQuery(internal.users.getUserByTokenIdentifier, {
+        tokenIdentifier: identity.tokenIdentifier,
+      })) ??
+      (await ctx.runMutation(internal.users.ensureUserByIdentity, {
+        tokenIdentifier: identity.tokenIdentifier,
+        email: getIdentityEmail(identity),
+        name: identity.name ?? undefined,
+        image: identity.pictureUrl ?? undefined,
+      }));
 
     if (!user) {
-      throw new Error("Unauthorized");
+      throw new Error("Unable to create account");
     }
 
     if (user.plan === "pro") {
@@ -34,12 +56,15 @@ export const createCheckout = action({
 });
 
 export const createBillingPortalSession = action({
-  args: {
-    sessionToken: v.string(),
-  },
-  handler: async (ctx, args): Promise<string> => {
-    const user = await ctx.runQuery(internal.dashboard.getUserBySession, {
-      sessionToken: args.sessionToken,
+  args: {},
+  handler: async (ctx): Promise<string> => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Unauthorized");
+    }
+
+    const user = await ctx.runQuery(internal.users.getUserByTokenIdentifier, {
+      tokenIdentifier: identity.tokenIdentifier,
     });
 
     if (!user) {
