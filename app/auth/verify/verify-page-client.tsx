@@ -273,7 +273,7 @@ export default function VerifyPageClient({
   -H "Authorization: Bearer ${apiKey}" \\
   -H "Content-Type: text/html" \\
   -d '<h1>Hello World</h1>' \\
-  YOUR_CONVEX_SITE_URL/v1/artifacts`}
+  ${process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "YOUR_CONVEX_SITE_URL"}/v1/artifacts`}
               </pre>
             </div>
 
