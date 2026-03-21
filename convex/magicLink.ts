@@ -151,24 +151,36 @@ export const verifyMagicLink = mutation({
       return { success: false, error: "Invalid or expired link" };
     }
 
-    // Generate API key
-    const apiKey = generateApiKey();
-    const apiKeyHash = await hashApiKey(apiKey);
     const sessionToken = generateSessionToken();
     const now = Date.now();
+    const isFirstVerification = !user.emailVerifiedAt;
+    const alreadyHasApiKey = !!user.apiKeyHash;
 
-    // Update user: verify email, store API key hash, session token, clear magic link token
-    await ctx.db.patch(user._id, {
-      emailVerifiedAt: user.emailVerifiedAt ?? now,
-      apiKeyHash,
-      sessionToken,
-      magicLinkTokenHash: undefined,
-      magicLinkExpiresAt: undefined,
-      updatedAt: now,
-    });
+    // Only generate a new API key if the user doesn't already have one
+    let apiKey: string | undefined;
+    if (!alreadyHasApiKey) {
+      apiKey = generateApiKey();
+      const apiKeyHash = await hashApiKey(apiKey);
+      await ctx.db.patch(user._id, {
+        emailVerifiedAt: user.emailVerifiedAt ?? now,
+        apiKeyHash,
+        sessionToken,
+        magicLinkTokenHash: undefined,
+        magicLinkExpiresAt: undefined,
+        updatedAt: now,
+      });
+    } else {
+      await ctx.db.patch(user._id, {
+        emailVerifiedAt: user.emailVerifiedAt ?? now,
+        sessionToken,
+        magicLinkTokenHash: undefined,
+        magicLinkExpiresAt: undefined,
+        updatedAt: now,
+      });
+    }
 
     // Emit signup_verified event (only on first verification)
-    if (!user.emailVerifiedAt) {
+    if (isFirstVerification) {
       await ctx.runMutation(internal.events.trackEvent, {
         type: "signup_verified",
         userId: user._id,
@@ -176,12 +188,14 @@ export const verifyMagicLink = mutation({
       });
     }
 
-    // Emit api_key_issued event
-    await ctx.runMutation(internal.events.trackEvent, {
-      type: "api_key_issued",
-      userId: user._id,
-      timestamp: now,
-    });
+    // Emit api_key_issued event (only when a new key is generated)
+    if (apiKey) {
+      await ctx.runMutation(internal.events.trackEvent, {
+        type: "api_key_issued",
+        userId: user._id,
+        timestamp: now,
+      });
+    }
 
     return { success: true, apiKey, sessionToken };
   },

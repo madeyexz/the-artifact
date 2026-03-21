@@ -14,6 +14,7 @@ export default function VerifyPageClient({
   email,
 }: VerifyPageClientProps) {
   const [apiKey, setApiKey] = useState<string | null>(null);
+  const [verified, setVerified] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -47,10 +48,13 @@ export default function VerifyPageClient({
 
     try {
       const result = await verifyMagicLink({ email, token });
-      if (result.success && result.apiKey && result.sessionToken) {
-        setApiKey(result.apiKey);
+      if (result.success && result.sessionToken) {
         setSessionToken(result.sessionToken);
         localStorage.setItem("msa_session", result.sessionToken);
+        setVerified(true);
+        if (result.apiKey) {
+          setApiKey(result.apiKey);
+        }
       } else {
         setError(result.error || "Verification failed");
       }
@@ -194,7 +198,7 @@ export default function VerifyPageClient({
     );
   }
 
-  if (apiKey) {
+  if (verified && apiKey) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="max-w-lg w-full mx-auto p-8">
@@ -278,34 +282,81 @@ export default function VerifyPageClient({
             </div>
 
             <div className="mt-6 flex items-center justify-between">
-              {!showRegenConfirm ? (
-                <button
-                  onClick={() => setShowRegenConfirm(true)}
-                  className="text-sm text-gray-500 hover:text-gray-700"
-                >
-                  Regenerate API key
-                </button>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-red-600">
-                    This will invalidate your current key.
-                  </span>
+              <div>
+                {!showRegenConfirm ? (
                   <button
-                    onClick={handleRegenerate}
-                    disabled={isRegenerating}
-                    className="text-sm bg-red-600 text-white px-3 py-1 rounded-md hover:bg-red-700 disabled:opacity-50"
-                  >
-                    {isRegenerating ? "Regenerating..." : "Confirm"}
-                  </button>
-                  <button
-                    onClick={() => setShowRegenConfirm(false)}
+                    onClick={() => setShowRegenConfirm(true)}
                     className="text-sm text-gray-500 hover:text-gray-700"
                   >
-                    Cancel
+                    Regenerate API key
                   </button>
-                </div>
-              )}
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-red-600">
+                      This will invalidate your current key.
+                    </span>
+                    <button
+                      onClick={handleRegenerate}
+                      disabled={isRegenerating}
+                      className="text-sm bg-red-600 text-white px-3 py-1 rounded-md hover:bg-red-700 disabled:opacity-50"
+                    >
+                      {isRegenerating ? "Regenerating..." : "Confirm"}
+                    </button>
+                    <button
+                      onClick={() => setShowRegenConfirm(false)}
+                      className="text-sm text-gray-500 hover:text-gray-700"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+              <a
+                href="/dashboard"
+                className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+              >
+                Go to Dashboard &rarr;
+              </a>
             </div>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (verified && !apiKey) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="max-w-md w-full mx-auto p-8">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
+            <div className="mx-auto w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mb-4">
+              <svg
+                className="w-6 h-6 text-green-600"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 13l4 4L19 7"
+                />
+              </svg>
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">
+              Welcome back!
+            </h1>
+            <p className="text-gray-600 mb-6">
+              You&apos;re signed in as <strong>{email}</strong>. Your existing
+              API key is still active.
+            </p>
+            <a
+              href="/dashboard"
+              className="inline-block bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors font-medium"
+            >
+              Go to Dashboard
+            </a>
           </div>
         </div>
       </main>
@@ -340,35 +391,44 @@ export default function VerifyPageClient({
               key was shown once at verification time and cannot be retrieved.
             </p>
 
-            {!showRegenConfirm ? (
-              <button
-                onClick={() => setShowRegenConfirm(true)}
-                className="text-blue-600 hover:text-blue-800 text-sm"
-              >
-                Need a new API key? Regenerate it
-              </button>
-            ) : (
-              <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-md">
-                <p className="text-sm text-red-600 mb-2">
-                  This will invalidate your current API key.
-                </p>
-                <div className="flex items-center justify-center gap-2">
-                  <button
-                    onClick={handleRegenerate}
-                    disabled={isRegenerating}
-                    className="text-sm bg-red-600 text-white px-3 py-1 rounded-md hover:bg-red-700 disabled:opacity-50"
-                  >
-                    {isRegenerating ? "Regenerating..." : "Confirm regeneration"}
-                  </button>
-                  <button
-                    onClick={() => setShowRegenConfirm(false)}
-                    className="text-sm text-gray-500 hover:text-gray-700"
-                  >
-                    Cancel
-                  </button>
+            <a
+              href="/dashboard"
+              className="inline-block bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors font-medium mb-4"
+            >
+              Go to Dashboard
+            </a>
+
+            <div className="border-t border-gray-200 pt-4 mt-4">
+              {!showRegenConfirm ? (
+                <button
+                  onClick={() => setShowRegenConfirm(true)}
+                  className="text-blue-600 hover:text-blue-800 text-sm"
+                >
+                  Need a new API key? Regenerate it
+                </button>
+              ) : (
+                <div className="mt-2 p-4 bg-red-50 border border-red-200 rounded-md">
+                  <p className="text-sm text-red-600 mb-2">
+                    This will invalidate your current API key.
+                  </p>
+                  <div className="flex items-center justify-center gap-2">
+                    <button
+                      onClick={handleRegenerate}
+                      disabled={isRegenerating}
+                      className="text-sm bg-red-600 text-white px-3 py-1 rounded-md hover:bg-red-700 disabled:opacity-50"
+                    >
+                      {isRegenerating ? "Regenerating..." : "Confirm regeneration"}
+                    </button>
+                    <button
+                      onClick={() => setShowRegenConfirm(false)}
+                      className="text-sm text-gray-500 hover:text-gray-700"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </main>
