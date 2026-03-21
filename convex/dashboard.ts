@@ -1,5 +1,5 @@
-import { v } from "convex/values";
-import { query, internalQuery } from "./_generated/server";
+import { v, ConvexError } from "convex/values";
+import { query, mutation, internalQuery } from "./_generated/server";
 
 /**
  * Get the authenticated user's profile for the dashboard.
@@ -67,8 +67,54 @@ export const listMyArtifacts = query({
         createdAt: a.createdAt,
         updatedAt: a.updatedAt,
         expiresAt: a.expiresAt,
+        viewCount: a.viewCount,
+        lastViewedAt: a.lastViewedAt,
       }))
       .sort((a, b) => b.createdAt - a.createdAt);
+  },
+});
+
+/**
+ * Delete an artifact from the dashboard.
+ * Validates session token, checks ownership, soft-deletes.
+ */
+export const deleteMyArtifact = mutation({
+  args: {
+    sessionToken: v.string(),
+    artifactId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_sessionToken", (q) =>
+        q.eq("sessionToken", args.sessionToken),
+      )
+      .unique();
+
+    if (!user) {
+      throw new ConvexError({ code: "UNAUTHORIZED", message: "Unauthorized" });
+    }
+
+    const artifact = await ctx.db
+      .query("artifacts")
+      .withIndex("by_artifactId", (q) =>
+        q.eq("artifactId", args.artifactId),
+      )
+      .unique();
+
+    if (!artifact || artifact.deletedAt) {
+      throw new ConvexError({
+        code: "NOT_FOUND",
+        message: "Artifact not found",
+      });
+    }
+
+    if (artifact.ownerId !== user._id) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    await ctx.db.patch(artifact._id, { deletedAt: Date.now() });
+    return { artifactId: artifact.artifactId };
   },
 });
 
