@@ -187,17 +187,26 @@ export default function DocsPage() {
           <ol className="list-decimal pl-6 text-gray-700 space-y-2 mb-6">
             <li>
               <Link href="/auth" className="text-blue-600 hover:underline">
-                Sign up
+                Sign in with GitHub
               </Link>{" "}
-              with your email address.
-            </li>
-            <li>Check your email for a magic link and click it to verify.</li>
-            <li>
-              After verification, your API key is displayed{" "}
-              <strong>once</strong>. Copy it and store it securely.
+              to create or access your dashboard account.
             </li>
             <li>
-              If you lose your key, you can regenerate it from the{" "}
+              Open the{" "}
+              <Link
+                href="/dashboard"
+                className="text-blue-600 hover:underline"
+              >
+                dashboard
+              </Link>{" "}
+              after sign-in.
+            </li>
+            <li>
+              Generate your API key from the dashboard. It is displayed{" "}
+              <strong>once</strong>, so copy it and store it securely.
+            </li>
+            <li>
+              If you lose your key, regenerate it from the{" "}
               <Link
                 href="/dashboard"
                 className="text-blue-600 hover:underline"

@@ -8,7 +8,8 @@ One-request static hosting for agents.
 
 The shipped MVP includes:
 
-- email magic-link auth with one-time API key issuance and regeneration
+- GitHub OAuth via Convex Auth for dashboard sign-in
+- one-time API key generation and regeneration from the dashboard
 - REST artifact CRUD (`POST`, `PUT`, `GET`, `DELETE`) backed by Convex storage
 - public artifact serving at `/a/:id`
 - safety controls: payload limits, per-key and per-IP rate limiting, sandboxed serving headers, soft delete, abuse reporting, and admin takedown
@@ -19,7 +20,7 @@ The shipped MVP includes:
 ## Stack
 
 - Next.js 15 / React 19
-- Convex for data, storage, auth/session state, and HTTP actions
+- Convex for data, storage, auth, and HTTP actions
 - Hono for REST routing on the Convex site URL
 - Stripe via `@convex-dev/stripe`
 - PostHog via `posthog-node`
@@ -30,8 +31,8 @@ The shipped MVP includes:
 
 ### Auth and dashboard
 
-- Users sign in with an email magic link.
-- After verification, an API key is shown once and can be regenerated from the dashboard.
+- Users sign in with GitHub OAuth.
+- API keys are generated from the dashboard, shown once, and can be regenerated later.
 - The dashboard shows current plan, artifact list, copyable URLs, and Stripe billing actions.
 
 ### Artifacts
@@ -85,7 +86,9 @@ Set these on your Convex deployment:
 
 ```bash
 bunx convex env set CONVEX_SITE_URL https://<your-deployment>.convex.site
-bunx convex env set NEXT_PUBLIC_APP_URL http://localhost:3001
+bunx convex env set SITE_URL http://localhost:3001
+bunx convex env set AUTH_GITHUB_ID <github-oauth-client-id>
+bunx convex env set AUTH_GITHUB_SECRET <github-oauth-client-secret>
 bunx convex env set STRIPE_SECRET_KEY sk_test_...
 bunx convex env set STRIPE_WEBHOOK_SECRET whsec_...
 bunx convex env set STRIPE_PRO_PRICE_ID price_...
@@ -102,7 +105,9 @@ bunx convex env set DEV_MAGIC_LINK_TOKEN true
 What these are for:
 
 - `CONVEX_SITE_URL`: canonical base URL for returned artifact links and server-side HTTP responses
-- `NEXT_PUBLIC_APP_URL`: app origin used in magic links and Stripe success/cancel/portal redirects
+- `SITE_URL`: app origin Convex Auth redirects back to after OAuth
+- `AUTH_GITHUB_ID`: GitHub OAuth app client ID
+- `AUTH_GITHUB_SECRET`: GitHub OAuth app client secret
 - `STRIPE_SECRET_KEY`: Stripe API access for Checkout + billing portal
 - `STRIPE_WEBHOOK_SECRET`: verifies webhook signatures for `/stripe/webhook`
 - `STRIPE_PRO_PRICE_ID`: recurring Stripe price for the Pro subscription
