@@ -2,9 +2,184 @@
 
 One-request static hosting for agents.
 
-This repository currently contains the product specification and a test-driven implementation plan for the MVP.
+`mysite-artifact` is an API-first HTML hosting service for agents, automations, and CI workflows. Send raw HTML in one request, get back a live public URL, and manage artifacts from a small authenticated dashboard.
 
-## Documents
+## MVP status
+
+The shipped MVP includes:
+
+- email magic-link auth with one-time API key issuance and regeneration
+- REST artifact CRUD (`POST`, `PUT`, `GET`, `DELETE`) backed by Convex storage
+- public artifact serving at `/a/:id`
+- safety controls: payload limits, per-key and per-IP rate limiting, sandboxed serving headers, soft delete, abuse reporting, and admin takedown
+- Stripe billing with free/pro entitlements, Checkout, billing portal, and webhook-driven plan changes
+- PostHog event forwarding for key product events
+- landing page, docs page, dashboard, and validation coverage with Vitest + TypeScript + Next lint
+
+## Stack
+
+- Next.js 15 / React 19
+- Convex for data, storage, auth/session state, and HTTP actions
+- Hono for REST routing on the Convex site URL
+- Stripe via `@convex-dev/stripe`
+- PostHog via `posthog-node`
+- Tailwind CSS
+- Vitest + Testing Library
+
+## Product behavior
+
+### Auth and dashboard
+
+- Users sign in with an email magic link.
+- After verification, an API key is shown once and can be regenerated from the dashboard.
+- The dashboard shows current plan, artifact list, copyable URLs, and Stripe billing actions.
+
+### Artifacts
+
+- `POST /v1/artifacts` creates an artifact from a `text/html` body.
+- `PUT /v1/artifacts/:id` updates an existing artifact without changing its public URL.
+- `GET /v1/artifacts` lists the caller's active artifacts.
+- `DELETE /v1/artifacts/:id` soft-deletes an artifact.
+- `GET /a/:id` serves the uploaded HTML with sandbox/security headers.
+
+### Plans and billing
+
+- **Free**: up to 3 active artifacts, 24-hour expiry, lower API rate limits.
+- **Pro**: higher API limits and no automatic artifact expiry.
+- Free users upgrade through Stripe Checkout from the dashboard.
+- Pro users open Stripe's billing portal from the dashboard.
+- Stripe webhooks at `/stripe/webhook` keep plan state in sync.
+
+## Quick start
+
+### Prerequisites
+
+- [Bun](https://bun.sh)
+- a Convex project/deployment
+- a Stripe account with a recurring Pro price
+- a PostHog project/API key if you want analytics enabled
+
+### 1. Install dependencies
+
+```bash
+bun install
+```
+
+### 2. Configure Next.js env (`.env.local`)
+
+At minimum:
+
+```bash
+NEXT_PUBLIC_CONVEX_URL=https://<your-deployment>.convex.cloud
+NEXT_PUBLIC_CONVEX_SITE_URL=https://<your-deployment>.convex.site
+```
+
+Notes:
+
+- `NEXT_PUBLIC_CONVEX_URL` is used by the React client.
+- `NEXT_PUBLIC_CONVEX_SITE_URL` is used by the landing/docs pages for real API examples.
+
+### 3. Configure Convex env vars
+
+Set these on your Convex deployment:
+
+```bash
+bunx convex env set CONVEX_SITE_URL https://<your-deployment>.convex.site
+bunx convex env set NEXT_PUBLIC_APP_URL http://localhost:3001
+bunx convex env set STRIPE_SECRET_KEY sk_test_...
+bunx convex env set STRIPE_WEBHOOK_SECRET whsec_...
+bunx convex env set STRIPE_PRO_PRICE_ID price_...
+bunx convex env set POSTHOG_API_KEY phc_...
+```
+
+Optional but useful:
+
+```bash
+bunx convex env set ADMIN_SECRET <secret-for-admin-routes>
+bunx convex env set DEV_MAGIC_LINK_TOKEN true
+```
+
+What these are for:
+
+- `CONVEX_SITE_URL`: canonical base URL for returned artifact links and server-side HTTP responses
+- `NEXT_PUBLIC_APP_URL`: app origin used in magic links and Stripe success/cancel/portal redirects
+- `STRIPE_SECRET_KEY`: Stripe API access for Checkout + billing portal
+- `STRIPE_WEBHOOK_SECRET`: verifies webhook signatures for `/stripe/webhook`
+- `STRIPE_PRO_PRICE_ID`: recurring Stripe price for the Pro subscription
+- `POSTHOG_API_KEY`: enables server-side analytics forwarding; if omitted, analytics becomes a no-op
+- `ADMIN_SECRET`: protects `/admin/takedown/:id` and `/admin/abuse-report`
+- `DEV_MAGIC_LINK_TOKEN`: returns the verification token in development responses for easier local testing
+
+### 4. Start Convex
+
+For first-time setup, run Convex interactively to select or create a deployment:
+
+```bash
+bunx convex dev
+```
+
+Keep it running while developing Convex functions.
+
+### 5. Start the app
+
+```bash
+bun dev
+```
+
+The app runs on `http://localhost:3001`.
+
+## Stripe billing setup
+
+This repo now uses Stripe for the Pro plan flow.
+
+1. Create a recurring monthly price in Stripe and copy its `price_...` id into `STRIPE_PRO_PRICE_ID`.
+2. Make sure `NEXT_PUBLIC_APP_URL` matches your local or deployed app origin.
+3. Point Stripe webhooks at:
+
+   ```text
+   https://<your-deployment>.convex.site/stripe/webhook
+   ```
+
+4. Subscribe to at least these Stripe events:
+
+   - `customer.subscription.created`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+
+5. Copy the webhook signing secret into `STRIPE_WEBHOOK_SECRET`.
+
+For local Stripe testing, you can use the Stripe CLI and forward events to your Convex site URL.
+
+## Example API request
+
+```bash
+curl -X POST https://<your-deployment>.convex.site/v1/artifacts \
+  -H "Authorization: Bearer msa_your_api_key" \
+  -H "Content-Type: text/html" \
+  -d '<html><body><h1>Hello from my agent!</h1></body></html>'
+```
+
+Successful responses return JSON like:
+
+```json
+{
+  "id": "abc12345",
+  "url": "https://<your-deployment>.convex.site/a/abc12345"
+}
+```
+
+## Validation
+
+Run the repo validators with:
+
+```bash
+bunx vitest run
+bunx tsc --noEmit
+bunx next lint
+```
+
+## Additional project docs
 
 - [Product spec](./docs/product-spec.md)
 - [Implementation plan (TDD)](./docs/implementation-plan-tdd.md)
+- [Validation contracts](./docs/validation-contracts.md)
