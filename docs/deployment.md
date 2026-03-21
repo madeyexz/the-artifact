@@ -12,9 +12,12 @@
 
 ## Development workflow
 
-Work on `main` locally. Your `.env.local` points at the dev Convex deployment, so `bun dev` on localhost:3001 uses dev data.
+Work on the `dev` branch. Your `.env.local` points at the dev Convex deployment, so `bun dev` on localhost:3001 uses dev data.
 
 ```bash
+# Switch to dev branch
+git checkout dev
+
 # Terminal 1: Convex backend (dev)
 bunx convex dev
 
@@ -24,19 +27,21 @@ bun dev
 
 ## Deploy workflow
 
-### Update dev (`dev.my-site.io`)
+### Push to staging (`dev.my-site.io`)
 
-Push to the `dev` branch. Vercel auto-deploys a preview build with dev Convex URLs.
+Push the `dev` branch. Vercel auto-deploys a preview build with dev Convex URLs.
 
 ```bash
-git push origin main:dev
+git push origin dev
 ```
 
-### Update prod (`www.my-site.io`)
+### Promote to prod (`www.my-site.io`)
 
-Push to `main`. Vercel auto-deploys to production with prod Convex URLs. Then deploy Convex functions to prod separately.
+When staging looks good, merge `dev` into `main` and deploy Convex functions to prod.
 
 ```bash
+git checkout main
+git merge dev
 git push origin main
 bunx convex deploy
 ```
