@@ -14,6 +14,9 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "my-site.io",
   description: "One-request static hosting for agents",
+  icons: {
+    icon: "/favicon-4-deploy.svg",
+  },
 };
 
 export default async function RootLayout({

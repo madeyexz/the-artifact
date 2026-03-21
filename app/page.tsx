@@ -452,6 +452,7 @@ function Nav() {
     <nav className="sticky top-0 z-50 border-b border-site-border bg-site-bg/80 backdrop-blur-md">
       <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
         <div className="flex items-center gap-2">
+          <Image src="/favicon-4-deploy.svg" alt="my-site.io" width={24} height={24} />
           <span className="font-sans font-bold text-sm text-site-text">
             my-site.io
           </span>
