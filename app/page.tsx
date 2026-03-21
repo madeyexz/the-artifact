@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 const SITE_URL =
@@ -486,7 +487,7 @@ export default function LandingPage() {
       {/* ── HERO ── */}
       <section className="relative px-6 pt-20 pb-20 md:pt-28 md:pb-28 overflow-hidden">
         <div className="absolute inset-0">
-          <img src="/hero-bg.png" alt="" className="w-full h-full object-cover opacity-30" />
+          <Image src="/hero-bg.png" alt="" fill className="object-cover opacity-30" />
           <div className="absolute inset-0 bg-gradient-to-b from-site-bg/60 via-site-bg/40 to-site-bg" />
           <div className="absolute inset-0 bg-gradient-to-r from-site-bg/80 via-transparent to-site-bg/80" />
         </div>
@@ -565,9 +566,11 @@ export default function LandingPage() {
             </div>
             <div className="relative">
               <div className="absolute -inset-4 bg-site-blue/5 rounded-2xl blur-2xl" />
-              <img
+              <Image
                 src="/feature-illustration.png"
                 alt="HTML deployment to live URL"
+                width={1024}
+                height={1024}
                 className="relative rounded-xl border border-site-border shadow-[0_0_40px_rgba(59,130,246,0.1)]"
               />
             </div>
