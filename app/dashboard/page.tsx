@@ -230,6 +230,15 @@ export default function DashboardPage() {
                 {isManagingBilling ? "Opening..." : "Manage Billing"}
               </button>
             )}
+            <button
+              onClick={() => {
+                localStorage.removeItem("msa_session");
+                router.push("/auth");
+              }}
+              className="text-sm text-gray-500 hover:text-gray-700 px-3 py-2 transition-colors"
+            >
+              Log out
+            </button>
           </div>
         </div>
 
@@ -470,15 +479,20 @@ export default function DashboardPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-blue-600 truncate max-w-[200px]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <a
+                              href={artifact.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-blue-600 truncate hover:underline"
+                            >
                               {artifact.url}
-                            </span>
+                            </a>
                             <button
                               onClick={() =>
                                 handleCopyUrl(artifact.url, artifact.artifactId)
                               }
-                              className="flex-shrink-0 text-xs px-2 py-1 bg-gray-100 border border-gray-200 rounded hover:bg-gray-200 transition-colors"
+                              className="flex-shrink-0 text-xs px-2 py-1 bg-gray-100 border border-gray-200 rounded hover:bg-gray-200 transition-colors whitespace-nowrap"
                               aria-label={`Copy URL for ${artifact.artifactId}`}
                             >
                               {copiedId === artifact.artifactId
