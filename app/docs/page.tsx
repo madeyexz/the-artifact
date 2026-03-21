@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "API Documentation — mysite-artifact",
+  title: "API Documentation — my-site.io",
   description:
-    "API reference for mysite-artifact: create, update, list, and delete hosted HTML artifacts.",
+    "API reference for my-site.io: create, update, list, and delete hosted HTML artifacts.",
 };
 
 const API_BASE =
@@ -81,7 +81,7 @@ export default function DocsPage() {
       <header className="border-b border-gray-200 bg-white">
         <nav className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
           <Link href="/" className="text-lg font-bold text-gray-900">
-            mysite-artifact
+            my-site.io
           </Link>
           <div className="flex items-center gap-6">
             <Link
@@ -112,7 +112,7 @@ export default function DocsPage() {
         </h1>
         <p className="text-gray-600 mb-10">
           Everything you need to create, update, list, and delete hosted HTML
-          artifacts via the mysite-artifact REST API.
+          artifacts via the my-site.io REST API.
         </p>
 
         {/* Table of Contents */}
@@ -428,7 +428,7 @@ export default function DocsPage() {
         {/* Acceptable Use Policy Link */}
         <section className="mb-12 p-4 bg-gray-50 rounded-lg border border-gray-200">
           <p className="text-sm text-gray-600">
-            By using the mysite-artifact API, you agree to our{" "}
+            By using the my-site.io API, you agree to our{" "}
             <Link
               href="/policy"
               className="text-blue-600 hover:underline font-medium"

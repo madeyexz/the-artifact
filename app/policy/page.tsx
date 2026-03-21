@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Acceptable Use Policy — mysite-artifact",
-  description: "Acceptable use policy for mysite-artifact hosting service",
+  title: "Acceptable Use Policy — my-site.io",
+  description: "Acceptable use policy for my-site.io hosting service",
 };
 
 export default function PolicyPage() {
@@ -25,7 +25,7 @@ export default function PolicyPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">1. Overview</h2>
           <p className="text-gray-700 leading-relaxed">
-            mysite-artifact provides an API-first static hosting service for
+            my-site.io provides an API-first static hosting service for
             developers and AI agents. By using our service, you agree to comply
             with this Acceptable Use Policy. We reserve the right to suspend or
             terminate access for violations.
@@ -35,7 +35,7 @@ export default function PolicyPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">2. Prohibited Content</h2>
           <p className="text-gray-700 leading-relaxed mb-2">
-            You may not use mysite-artifact to host, distribute, or link to
+            You may not use my-site.io to host, distribute, or link to
             content that:
           </p>
           <ul className="list-disc pl-6 text-gray-700 space-y-1">
@@ -55,7 +55,7 @@ export default function PolicyPage() {
             3. Prohibited Activities
           </h2>
           <p className="text-gray-700 leading-relaxed mb-2">
-            You may not use mysite-artifact to:
+            You may not use my-site.io to:
           </p>
           <ul className="list-disc pl-6 text-gray-700 space-y-1">
             <li>
@@ -95,13 +95,13 @@ export default function PolicyPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">5. Reporting Abuse</h2>
           <p className="text-gray-700 leading-relaxed">
-            If you encounter content hosted on mysite-artifact that violates
+            If you encounter content hosted on my-site.io that violates
             this policy, please report it by contacting us at{" "}
             <a
-              href="mailto:abuse@mysite-artifact.io"
+              href="mailto:abuse@my-site.io"
               className="text-blue-600 hover:underline"
             >
-              abuse@mysite-artifact.io
+              abuse@my-site.io
             </a>
             . Include the artifact URL and a description of the violation. We
             will review all reports and take appropriate action.
@@ -144,10 +144,10 @@ export default function PolicyPage() {
           <p className="text-gray-700 leading-relaxed">
             Questions about this policy? Contact us at{" "}
             <a
-              href="mailto:support@mysite-artifact.io"
+              href="mailto:support@my-site.io"
               className="text-blue-600 hover:underline"
             >
-              support@mysite-artifact.io
+              support@my-site.io
             </a>
             .
           </p>
@@ -156,7 +156,7 @@ export default function PolicyPage() {
 
       <footer className="mt-12 pt-6 border-t border-gray-200 text-sm text-gray-500">
         <Link href="/" className="hover:underline">
-          mysite-artifact
+          my-site.io
         </Link>
         {" · "}
         <span>Acceptable Use Policy</span>

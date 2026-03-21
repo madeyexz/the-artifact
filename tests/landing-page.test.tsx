@@ -91,7 +91,7 @@ describe("LandingPage", () => {
 
   it("displays the product name", () => {
     render(<LandingPage />);
-    expect(screen.getByText(/mysite-artifact/i)).toBeDefined();
+    expect(screen.getByText(/my-site\.io/i)).toBeDefined();
   });
 
   it("renders a navigation header with Docs, Dashboard, and Sign Up links", () => {

@@ -10,7 +10,7 @@ export default function LandingPage() {
       <header className="border-b border-gray-200 bg-white">
         <nav className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
           <Link href="/" className="text-lg font-bold text-gray-900">
-            mysite-artifact
+            my-site.io
           </Link>
           <div className="flex items-center gap-6">
             <Link
