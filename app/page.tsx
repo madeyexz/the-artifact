@@ -228,235 +228,7 @@ const IconGlobe = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-/* ─── Raw text for copy buttons ─── */
-const deployCmdRaw = `curl -X POST ${SITE_URL}/v1/artifacts \\
-  -H "Authorization: Bearer your_artifact_api_key" \\
-  -H "Content-Type: text/html" \\
-  -d '<html>
-    <body>
-      <h1>Hello from my agent!</h1>
-      <p>Deployed at $(date)</p>
-    </body>
-  </html>'`;
-
-const updateCmdRaw = `curl -X PUT ${SITE_URL}/v1/artifacts/art_7kx9m2 \\
-  -H "Authorization: Bearer your_artifact_api_key" \\
-  -H "Content-Type: text/html" \\
-  -d '<html>
-    <body>
-      <h1>Updated content!</h1>
-      <p>Version 2 — same URL, new content.</p>
-    </body>
-  </html>'`;
-
-const manageCmdRaw = `# List all artifacts
-curl ${SITE_URL}/v1/artifacts \\
-  -H "Authorization: Bearer your_artifact_api_key"
-
-# Delete an artifact
-curl -X DELETE ${SITE_URL}/v1/artifacts/art_7kx9m2 \\
-  -H "Authorization: Bearer your_artifact_api_key"`;
-
 const quickCurlRaw = `curl -X POST ${SITE_URL}/v1/artifacts -H "Authorization: Bearer your_artifact_api_key" -H "Content-Type: text/html" -d '<html><body><h1>Hello!</h1></body></html>'`;
-
-/* ─── Showcase Tabs ─── */
-function ShowcaseTabs() {
-  const [activeTab, setActiveTab] = useState(0);
-  const tabs = [
-    { id: "deploy", label: "Deploy", icon: <IconBolt className="w-4 h-4" /> },
-    { id: "update", label: "Update", icon: <IconCode className="w-4 h-4" /> },
-    { id: "manage", label: "Manage", icon: <IconGlobe className="w-4 h-4" /> },
-  ];
-
-  return (
-    <div>
-      <div className="flex gap-1 p-1 rounded-lg bg-site-bg-card border border-site-border mb-6">
-        {tabs.map((tab, i) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(i)}
-            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-xs font-sans transition-all duration-200 ${
-              i === activeTab
-                ? "bg-site-blue/15 text-site-blue-bright border border-site-blue/30 shadow-[0_0_15px_rgba(59,130,246,0.1)]"
-                : "text-site-text-muted hover:text-site-text hover:bg-site-bg-elevated border border-transparent"
-            }`}
-          >
-            <span>{tab.icon}</span>
-            <span>{tab.label}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="rounded-xl border border-site-border bg-site-bg-card/60 backdrop-blur-sm overflow-hidden">
-        {/* Deploy Tab */}
-        {activeTab === 0 && (
-          <div className="p-6">
-            <div className="flex items-center gap-2 mb-1">
-              <Dot color="green" />
-              <span className="text-[10px] font-sans uppercase tracking-widest text-site-green">
-                one request &middot; one live url
-              </span>
-            </div>
-            <div className="bg-site-bg rounded-xl border border-site-border p-5 mt-4 space-y-5">
-              <div>
-                <div className="text-sm font-sans text-site-text font-semibold mb-1">
-                  Deploy raw HTML instantly
-                </div>
-                <div className="text-xs font-sans text-site-text-muted">
-                  Send HTML in the request body. Get a public URL back in milliseconds.
-                </div>
-              </div>
-
-              <Terminal title="terminal" copyText={deployCmdRaw}>
-                <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>POST</span> <span className={S.url}>{SITE_URL}/v1/artifacts</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Content-Type: text/html&quot;</span> \{"\n"}
-                {"  "}<span className={S.flag}>-d</span> <span className={S.str}>&apos;</span><span className={S.tag}>&lt;html&gt;</span>{"\n"}
-                {"    "}<span className={S.tag}>&lt;body&gt;</span>{"\n"}
-                {"      "}<span className={S.tag}>&lt;h1&gt;</span><span className={S.html}>Hello from my agent!</span><span className={S.tag}>&lt;/h1&gt;</span>{"\n"}
-                {"      "}<span className={S.tag}>&lt;p&gt;</span><span className={S.html}>Deployed at $(date)</span><span className={S.tag}>&lt;/p&gt;</span>{"\n"}
-                {"    "}<span className={S.tag}>&lt;/body&gt;</span>{"\n"}
-                {"  "}<span className={S.tag}>&lt;/html&gt;</span><span className={S.str}>&apos;</span>
-              </Terminal>
-
-              {/* Response */}
-              <div className="rounded-lg border border-site-green/20 bg-site-green/5 p-4">
-                <div className="text-xs font-sans text-site-green font-semibold flex items-center gap-2 mb-3">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  Response — 200 OK
-                </div>
-                <pre className="font-mono text-xs leading-relaxed">
-                  <span className={S.brace}>{"{"}</span>{"\n"}
-                  {"  "}<span className={S.key}>&quot;id&quot;</span>: <span className={S.val}>&quot;art_7kx9m2&quot;</span>,{"\n"}
-                  {"  "}<span className={S.key}>&quot;url&quot;</span>: <span className={S.val}>&quot;{SITE_URL}/a/art_7kx9m2&quot;</span>,{"\n"}
-                  {"  "}<span className={S.key}>&quot;createdAt&quot;</span>: <span className={S.val}>&quot;2026-03-21T09:15:00Z&quot;</span>,{"\n"}
-                  {"  "}<span className={S.key}>&quot;expiresAt&quot;</span>: <span className={S.val}>&quot;2026-03-22T09:15:00Z&quot;</span>{"\n"}
-                  <span className={S.brace}>{"}"}</span>
-                </pre>
-              </div>
-
-              <div className="text-[10px] font-sans text-site-text-dim">
-                Artifact is live immediately at the returned URL
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Update Tab */}
-        {activeTab === 1 && (
-          <div className="p-6">
-            <div className="flex items-center gap-2 mb-1">
-              <Dot color="blue" />
-              <span className="text-[10px] font-sans uppercase tracking-widest text-site-blue">
-                same url &middot; new content
-              </span>
-            </div>
-            <div className="bg-site-bg rounded-xl border border-site-border p-5 mt-4 space-y-5">
-              <div>
-                <div className="text-sm font-sans text-site-text font-semibold mb-1">
-                  Update in place
-                </div>
-                <div className="text-xs font-sans text-site-text-muted">
-                  PUT new HTML to the same artifact ID. The URL stays the same, content updates instantly.
-                </div>
-              </div>
-
-              <Terminal title="terminal" copyText={updateCmdRaw}>
-                <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>PUT</span> <span className={S.url}>{SITE_URL}/v1/artifacts/art_7kx9m2</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Content-Type: text/html&quot;</span> \{"\n"}
-                {"  "}<span className={S.flag}>-d</span> <span className={S.str}>&apos;</span><span className={S.tag}>&lt;html&gt;</span>{"\n"}
-                {"    "}<span className={S.tag}>&lt;body&gt;</span>{"\n"}
-                {"      "}<span className={S.tag}>&lt;h1&gt;</span><span className={S.html}>Updated content!</span><span className={S.tag}>&lt;/h1&gt;</span>{"\n"}
-                {"      "}<span className={S.tag}>&lt;p&gt;</span><span className={S.html}>Version 2 — same URL, new content.</span><span className={S.tag}>&lt;/p&gt;</span>{"\n"}
-                {"    "}<span className={S.tag}>&lt;/body&gt;</span>{"\n"}
-                {"  "}<span className={S.tag}>&lt;/html&gt;</span><span className={S.str}>&apos;</span>
-              </Terminal>
-
-              <div className="rounded-lg border border-site-blue/20 bg-site-blue/5 p-4 space-y-2">
-                <div className="text-xs font-sans text-site-blue font-semibold">
-                  How it works
-                </div>
-                <div className="text-xs font-sans text-site-text leading-relaxed space-y-1">
-                  <p>
-                    <span className="text-site-green font-bold">Same URL</span>{" "}
-                    — visitors see the new content immediately
-                  </p>
-                  <p>
-                    <span className="text-site-blue font-bold">Versioned</span>{" "}
-                    — each update is a new version under the hood
-                  </p>
-                  <p>
-                    <span className="text-site-amber font-bold">Atomic</span>{" "}
-                    — the switch from old to new is instant, no downtime
-                  </p>
-                </div>
-              </div>
-
-              <div className="text-[10px] font-sans text-site-text-dim">
-                Perfect for agent-generated reports, dashboards, and previews
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Manage Tab */}
-        {activeTab === 2 && (
-          <div className="p-6">
-            <div className="flex items-center gap-2 mb-1">
-              <Dot color="amber" />
-              <span className="text-[10px] font-sans uppercase tracking-widest text-site-amber">
-                full crud &middot; rest api
-              </span>
-            </div>
-            <div className="bg-site-bg rounded-xl border border-site-border p-5 mt-4 space-y-5">
-              <div>
-                <div className="text-sm font-sans text-site-text font-semibold mb-1">
-                  Full lifecycle management
-                </div>
-                <div className="text-xs font-sans text-site-text-muted">
-                  List, inspect, and delete artifacts programmatically. Every operation is a single API call.
-                </div>
-              </div>
-
-              <Terminal title="terminal" copyText={manageCmdRaw}>
-                <span className={S.comment}># List all artifacts</span>{"\n"}
-                <span className={S.cmd}>curl</span> <span className={S.url}>{SITE_URL}/v1/artifacts</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span>{"\n"}
-                {"\n"}
-                <span className={S.comment}># Delete an artifact</span>{"\n"}
-                <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>DELETE</span> <span className={S.url}>{SITE_URL}/v1/artifacts/art_7kx9m2</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span>
-              </Terminal>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {[
-                  { method: "GET", path: "/v1/artifacts", desc: "List all artifacts", color: "text-site-green" },
-                  { method: "GET", path: "/v1/artifacts/:id", desc: "Get artifact details", color: "text-site-blue" },
-                  { method: "DELETE", path: "/v1/artifacts/:id", desc: "Remove an artifact", color: "text-red-400" },
-                ].map((ep) => (
-                  <div key={ep.path + ep.method} className="rounded-lg border border-site-border bg-site-bg-elevated p-3">
-                    <div className="text-[10px] font-mono text-site-text-dim mb-1">
-                      <span className={`font-bold ${ep.color}`}>{ep.method}</span>{" "}
-                      {ep.path}
-                    </div>
-                    <div className="text-xs font-sans text-site-text-muted">{ep.desc}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="text-[10px] font-sans text-site-text-dim">
-                All endpoints require Bearer token authentication
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 /* ─── Nav ─── */
 function Nav() {
@@ -631,6 +403,63 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ── JSON-RENDER ── */}
+      <section className="px-6 py-16 w-full border-t border-site-border bg-site-bg-elevated/30">
+        <div className="max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div className="order-2 md:order-1 relative">
+              <div className="absolute -inset-4 bg-site-blue/5 rounded-2xl blur-2xl" />
+              <Image
+                src="/json-render-illustration.png"
+                alt="JSON spec transformed into a rendered webpage"
+                width={1024}
+                height={1024}
+                className="relative rounded-xl border border-site-border shadow-[0_0_40px_rgba(59,130,246,0.1)]"
+              />
+            </div>
+            <div className="order-1 md:order-2">
+              <p className="text-[10px] font-sans uppercase tracking-widest text-site-blue mb-3">
+                structured input
+              </p>
+              <h2 className="text-2xl md:text-3xl font-bold font-sans text-site-text mb-4">
+                Supports{" "}
+                <a
+                  href="https://json-render.dev/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-site-blue hover:text-site-blue-bright transition-colors underline underline-offset-4"
+                >
+                  json-render
+                </a>
+              </h2>
+              <p className="text-site-text-muted leading-relaxed mb-6">
+                Skip raw HTML entirely. Send a JSON spec and let the server render
+                it to a full page. Perfect for AI agents that generate structured
+                output — guardrails-first, with a catalog of allowed components.
+              </p>
+              <div className="space-y-3">
+                {[
+                  { icon: <IconCode className="w-4 h-4 text-site-blue" />, text: "Flat element tree — no nested HTML strings" },
+                  { icon: <IconShield className="w-4 h-4 text-site-blue" />, text: "Script, iframe, event handlers blocked" },
+                  { icon: <IconBolt className="w-4 h-4 text-site-blue" />, text: "Pre-styled component catalog included" },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-center gap-3 text-sm text-site-text-muted font-sans">
+                    {item.icon}
+                    <span>{item.text}</span>
+                  </div>
+                ))}
+              </div>
+              <Link
+                href="/docs#json-render"
+                className="inline-block mt-6 text-sm font-sans text-site-blue hover:text-site-blue-bright transition-colors"
+              >
+                Read the docs &rarr;
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── QUICK DEPLOY ── */}
       <section className="px-6 py-20 w-full border-t border-site-border bg-site-bg-elevated/30">
         <div className="max-w-6xl mx-auto">
@@ -685,23 +514,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── INTERACTIVE SHOWCASE ── */}
-      <section className="px-6 py-20 w-full border-t border-site-border">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-14">
-            <p className="text-[10px] font-sans uppercase tracking-widest text-site-blue mb-2">
-              full api surface
-            </p>
-            <h2 className="text-2xl md:text-3xl font-bold font-sans mb-3 text-site-text">
-              API Showcase
-            </h2>
-            <p className="text-site-text-muted max-w-2xl mx-auto">
-              Create, update, and manage artifacts with simple REST calls. Every operation is a single request.
-            </p>
-          </div>
-          <ShowcaseTabs />
-        </div>
-      </section>
 
       {/* ── PRICING ── */}
       <section id="pricing" className="px-6 py-20 w-full border-t border-site-border bg-site-bg-elevated/30">

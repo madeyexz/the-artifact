@@ -350,7 +350,15 @@ X-Run-Id: run_abc123`}
         {/* JSON Render */}
         <section id="json-render" className="mb-12 scroll-mt-8">
           <h2 className="text-2xl font-bold text-site-text mb-4">
-            JSON Render — Structured Input
+            <a
+              href="https://json-render.dev/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-site-blue hover:text-site-blue-bright transition-colors underline underline-offset-4"
+            >
+              JSON Render
+            </a>{" "}
+            — Structured Input
           </h2>
           <p className="text-site-text-muted mb-4">
             Instead of raw HTML, you can send a JSON spec with{" "}
