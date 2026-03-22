@@ -9,6 +9,7 @@
  */
 
 import type * as abuse from "../abuse.js";
+import type * as analytics from "../analytics.js";
 import type * as apiKeyUtils from "../apiKeyUtils.js";
 import type * as apiKeys from "../apiKeys.js";
 import type * as artifacts from "../artifacts.js";
@@ -34,6 +35,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   abuse: typeof abuse;
+  analytics: typeof analytics;
   apiKeyUtils: typeof apiKeyUtils;
   apiKeys: typeof apiKeys;
   artifacts: typeof artifacts;

@@ -81,12 +81,26 @@ describe("trackEvent (internal mutation)", () => {
     const eventTypes = [
       "signup_verified",
       "api_key_issued",
+      "api_key_regenerated",
       "artifact_created",
+      "first_artifact_created",
       "artifact_updated",
       "artifact_viewed",
+      "first_artifact_viewed",
+      "artifact_view_failed",
       "paywall_hit",
       "plan_upgraded",
       "artifact_deleted",
+      "artifact_takedown",
+      "artifact_create_failed",
+      "artifact_update_failed",
+      "artifact_delete_failed",
+      "checkout_started",
+      "billing_portal_opened",
+      "subscription_cancelled",
+      "api_request_completed",
+      "rate_limit_hit",
+      "abuse_report_submitted",
     ] as const;
 
     for (const type of eventTypes) {

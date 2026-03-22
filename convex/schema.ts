@@ -10,13 +10,26 @@ import { rateLimitTables } from "convex-helpers/server/rateLimit";
 export const eventTypeValidator = v.union(
   v.literal("signup_verified"),
   v.literal("api_key_issued"),
+  v.literal("api_key_regenerated"),
   v.literal("artifact_created"),
+  v.literal("first_artifact_created"),
   v.literal("artifact_updated"),
   v.literal("artifact_viewed"),
+  v.literal("first_artifact_viewed"),
+  v.literal("artifact_view_failed"),
   v.literal("paywall_hit"),
   v.literal("plan_upgraded"),
   v.literal("artifact_deleted"),
   v.literal("artifact_takedown"),
+  v.literal("artifact_create_failed"),
+  v.literal("artifact_update_failed"),
+  v.literal("artifact_delete_failed"),
+  v.literal("checkout_started"),
+  v.literal("billing_portal_opened"),
+  v.literal("subscription_cancelled"),
+  v.literal("api_request_completed"),
+  v.literal("rate_limit_hit"),
+  v.literal("abuse_report_submitted"),
 );
 
 export default defineSchema({

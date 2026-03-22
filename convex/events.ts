@@ -15,6 +15,8 @@ export const trackEvent = internalMutation({
     type: eventTypeValidator,
     userId: v.optional(v.id("users")),
     artifactId: v.optional(v.string()),
+    actorId: v.optional(v.string()),
+    forwardToPostHog: v.optional(v.boolean()),
     metadata: v.optional(v.any()),
     timestamp: v.number(),
   },
@@ -27,14 +29,16 @@ export const trackEvent = internalMutation({
       timestamp: args.timestamp,
     });
 
-    // Schedule non-blocking PostHog forwarding
-    await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
-      type: args.type,
-      userId: args.userId,
-      artifactId: args.artifactId,
-      metadata: args.metadata,
-      timestamp: args.timestamp,
-    });
+    if (args.forwardToPostHog ?? true) {
+      await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
+        type: args.type,
+        userId: args.userId,
+        artifactId: args.artifactId,
+        actorId: args.actorId,
+        metadata: args.metadata,
+        timestamp: args.timestamp,
+      });
+    }
 
     return eventId;
   },

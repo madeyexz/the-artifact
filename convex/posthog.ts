@@ -3,6 +3,10 @@
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { PostHog } from "posthog-node";
+import {
+  buildUserActorId,
+  flattenAnalyticsMetadata,
+} from "./analytics";
 
 /**
  * PostHog event forwarding via the posthog-node SDK.
@@ -15,6 +19,7 @@ export const forwardEventToPostHog = internalAction({
     type: v.string(),
     userId: v.optional(v.string()),
     artifactId: v.optional(v.string()),
+    actorId: v.optional(v.string()),
     metadata: v.optional(v.any()),
     timestamp: v.number(),
   },
@@ -25,15 +30,21 @@ export const forwardEventToPostHog = internalAction({
       return;
     }
 
-    // Use userId as distinctId, fallback to "anonymous" for events without a user
-    const distinctId = args.userId ?? "anonymous";
+    const flattenedMetadata = flattenAnalyticsMetadata(args.metadata);
+    const distinctId =
+      args.actorId ??
+      (typeof flattenedMetadata.actor_id === "string"
+        ? flattenedMetadata.actor_id
+        : undefined) ??
+      (args.userId ? buildUserActorId(args.userId) : undefined) ??
+      "anonymous";
 
-    const properties: Record<string, unknown> = {};
+    const properties: Record<string, unknown> = { ...flattenedMetadata };
     if (args.artifactId) {
       properties.artifactId = args.artifactId;
     }
-    if (args.metadata) {
-      properties.metadata = args.metadata;
+    if (args.userId) {
+      properties.user_id = args.userId;
     }
 
     const client = new PostHog(apiKey, {
