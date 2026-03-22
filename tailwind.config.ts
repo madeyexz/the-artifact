@@ -49,10 +49,16 @@ const config: Config = {
           "0%, 100%": { opacity: "0.4" },
           "50%": { opacity: "0.8" },
         },
+        "key-shine": {
+          "0%": { textShadow: "0 0 4px rgba(96,165,250,0.4)" },
+          "50%": { textShadow: "0 0 12px rgba(96,165,250,0.7), 0 0 24px rgba(96,165,250,0.3)" },
+          "100%": { textShadow: "0 0 4px rgba(96,165,250,0.4)" },
+        },
       },
       animation: {
         blink: "blink 1s step-end infinite",
         "glow-pulse": "glow-pulse 3s ease-in-out infinite",
+        "key-shine": "key-shine 2s ease-in-out infinite",
       },
     },
   },

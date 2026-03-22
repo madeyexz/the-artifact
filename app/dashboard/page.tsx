@@ -309,80 +309,103 @@ export default function DashboardPage() {
 
         <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="bg-site-bg-card rounded-lg border border-site-border p-6">
-            <h2 className="text-lg font-semibold text-site-text mb-4">API Key</h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-site-text">API Key</h2>
+              {hasPersistedApiKey && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-site-green">
+                  <span className="w-1.5 h-1.5 rounded-full bg-site-green" />
+                  Active
+                </span>
+              )}
+            </div>
 
             {hasVisibleApiKey ? (
-              <div className="mb-4">
-                <div className="bg-yellow-900/30 border border-yellow-800/50 rounded-md p-4 mb-4">
-                  <p className="text-sm text-yellow-400">
-                    <strong>Copy this key now!</strong> It will not be shown
-                    again.
+              <div className="space-y-3">
+                <div className="flex items-start gap-2.5 bg-site-amber/10 border border-site-amber/20 rounded-lg px-3.5 py-3">
+                  <svg className="w-4 h-4 text-site-amber mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <p className="text-sm text-site-amber leading-snug">
+                    <strong className="font-semibold">Copy this key now</strong> — it won&apos;t be shown again.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <code className="flex-1 bg-site-bg-elevated border border-site-border rounded-md px-3 py-2 text-sm font-mono text-site-text break-all">
+                <div className="group relative bg-site-bg-elevated border border-site-border rounded-lg p-3">
+                  <code className="block text-sm font-mono text-site-text break-all pr-16 leading-relaxed">
                     {newApiKey}
                   </code>
                   <button
                     onClick={() => {
                       void handleCopyKey();
                     }}
-                    className="px-3 py-2 bg-site-bg-elevated border border-site-border rounded-md hover:bg-site-border transition-colors text-sm text-site-text-muted"
+                    className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-site-bg-card border border-site-border text-site-text-muted hover:text-site-text hover:border-site-text-dim transition-colors"
                   >
-                    {copiedKey ? "Copied!" : "Copy"}
+                    {copiedKey ? (
+                      <>
+                        <svg className="w-3.5 h-3.5 text-site-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                        Copy
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-site-text-muted mb-4">
+              <p className="text-sm text-site-text-muted leading-relaxed">
                 {hasPersistedApiKey
                   ? "Your API key is stored securely. Regenerating will revoke the current key immediately, but your existing artifacts will remain live."
                   : "Generate an API key to authenticate requests to the artifact API."}
               </p>
             )}
 
-            {!hasStoredApiKey ? (
-              <button
-                onClick={() => {
-                  void handleGenerateKey();
-                }}
-                disabled={isGeneratingKey}
-                className="text-sm bg-site-blue text-white px-4 py-2 rounded-md hover:bg-site-blue-bright disabled:opacity-50 transition-colors"
-              >
-                {isGeneratingKey ? "Generating..." : "Generate API Key"}
-              </button>
-            ) : !showRegenConfirm ? (
-              <button
-                onClick={() => setShowRegenConfirm(true)}
-                disabled={isGeneratingKey}
-                className="text-sm text-red-400 hover:text-red-300 disabled:opacity-50"
-              >
-                Regenerate API Key
-              </button>
-            ) : (
-              <div className="mt-2 p-4 bg-red-900/30 border border-red-800/50 rounded-md">
-                <p className="text-sm text-red-400 mb-3">
-                  This will invalidate your current API key.
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      void handleGenerateKey();
-                    }}
-                    disabled={isGeneratingKey}
-                    className="text-sm bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 disabled:opacity-50 transition-colors"
-                  >
-                    {isGeneratingKey ? "Regenerating..." : "Confirm Regeneration"}
-                  </button>
-                  <button
-                    onClick={() => setShowRegenConfirm(false)}
-                    className="text-sm text-site-text-muted hover:text-site-text px-4 py-2"
-                  >
-                    Cancel
-                  </button>
+            <div className="mt-4 pt-4 border-t border-site-border-subtle">
+              {!hasStoredApiKey ? (
+                <button
+                  onClick={() => {
+                    void handleGenerateKey();
+                  }}
+                  disabled={isGeneratingKey}
+                  className="w-full text-sm bg-site-blue text-white px-4 py-2.5 rounded-lg hover:bg-site-blue-bright disabled:opacity-50 transition-colors font-medium"
+                >
+                  {isGeneratingKey ? "Generating..." : "Generate API Key"}
+                </button>
+              ) : !showRegenConfirm ? (
+                <button
+                  onClick={() => setShowRegenConfirm(true)}
+                  disabled={isGeneratingKey}
+                  className="inline-flex items-center gap-1.5 text-sm text-site-text-dim hover:text-red-400 disabled:opacity-50 transition-colors"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                  Regenerate key
+                </button>
+              ) : (
+                <div className="p-3.5 bg-red-950/40 border border-red-900/40 rounded-lg">
+                  <p className="text-sm text-red-400 mb-3">
+                    This will invalidate your current API key immediately.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        void handleGenerateKey();
+                      }}
+                      disabled={isGeneratingKey}
+                      className="text-sm bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500 disabled:opacity-50 transition-colors font-medium"
+                    >
+                      {isGeneratingKey ? "Regenerating..." : "Confirm"}
+                    </button>
+                    <button
+                      onClick={() => setShowRegenConfirm(false)}
+                      className="text-sm text-site-text-muted hover:text-site-text px-3 py-2 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           <div className="bg-site-bg-card rounded-lg border border-site-border p-6 flex flex-col">
@@ -390,7 +413,12 @@ export default function DashboardPage() {
             <p className="text-sm text-site-text-muted mb-4">Just copy this command to your agent and let it handle the rest.</p>
             <div className="bg-site-bg-elevated rounded-md border border-site-border px-3 py-2 overflow-x-auto mt-auto">
               <code className="text-xs font-mono text-site-text-muted whitespace-pre-wrap break-all">
-                curl -X POST {SITE_URL}/v1/artifacts -H &quot;Authorization: Bearer {newApiKey ?? "your_artifact_api_key"}&quot; -H &quot;Content-Type: text/html&quot; -d &apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;
+                curl -X POST {SITE_URL}/v1/artifacts -H &quot;Authorization: Bearer {newApiKey ? (
+                  <span className="relative inline text-site-blue-bright animate-key-shine">
+                    <span className="relative z-10">{newApiKey}</span>
+                    <span className="absolute inset-0 rounded bg-site-blue/15 blur-sm animate-glow-pulse" />
+                  </span>
+                ) : "your_artifact_api_key"}&quot; -H &quot;Content-Type: text/html&quot; -d &apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;
               </code>
             </div>
             <button
