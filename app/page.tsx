@@ -496,13 +496,11 @@ export default function LandingPage() {
         <div className="relative z-10 max-w-5xl mx-auto w-full text-center">
           <div className="inline-flex items-center rounded-full border border-site-blue/30 bg-site-blue/10 backdrop-blur-sm px-4 py-1.5 text-xs font-sans text-site-blue-bright mb-8 gap-2">
             <Dot color="blue" />
-            <span>instant html hosting</span>
-            <span className="text-site-text-dim">|</span>
-            <span className="text-site-blue">for agents</span>
+            <span>built for AI agents & dev tools</span>
           </div>
 
           <h1
-            className="text-5xl md:text-8xl font-bold tracking-tight mb-6 font-sans leading-[1.15] pb-2"
+            className="text-4xl md:text-7xl font-bold tracking-tight mb-6 font-sans leading-[1.15] pb-2"
             style={{
               background: "linear-gradient(180deg, #ffffff, #a1a1aa)",
               backgroundClip: "text",
@@ -510,20 +508,21 @@ export default function LandingPage() {
               WebkitTextFillColor: "transparent",
             }}
           >
-            <Typewriter text="my-site.io" speed={100} />
+            <Typewriter text="Ship HTML to a live URL in one request" speed={50} />
           </h1>
 
           <p className="text-lg md:text-xl text-site-text-muted max-w-2xl mx-auto leading-relaxed mb-10">
-            One-request static hosting for agents. Send raw HTML in a single API
-            call. Get a live public URL back instantly.
+            One POST. Raw HTML in, public URL out.
+            <br className="hidden md:block" />
+            No builds, no deploys, no config.
           </p>
 
-          <div className="flex justify-center gap-4">
+          <div className="flex justify-center gap-4 mb-14">
             <Link
               href="/auth"
               className="group rounded-lg bg-site-blue text-white px-8 py-3.5 text-sm font-sans font-medium transition-all duration-200 hover:bg-site-blue-bright hover:shadow-[0_0_40px_rgba(59,130,246,0.35)]"
             >
-              Get Started
+              Deploy Your First Page
             </Link>
             <Link
               href="/docs"
@@ -531,6 +530,28 @@ export default function LandingPage() {
             >
               Read the Docs &rarr;
             </Link>
+          </div>
+
+          {/* Mini terminal demo */}
+          <div className="max-w-2xl mx-auto">
+            <div className="rounded-lg border border-site-border bg-site-bg-elevated/80 backdrop-blur-sm overflow-hidden">
+              <div className="flex items-center gap-2 px-4 py-2 bg-site-bg-card/80 border-b border-site-border">
+                <div className="flex gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-red-500/60" />
+                  <span className="w-2 h-2 rounded-full bg-site-amber/60" />
+                  <span className="w-2 h-2 rounded-full bg-site-green/60" />
+                </div>
+                <span className="text-[10px] font-mono text-site-text-dim">terminal</span>
+              </div>
+              <div className="p-4 font-mono text-xs leading-relaxed">
+                <div className="text-site-text-muted mb-2">
+                  <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>POST</span> <span className={S.url}>/v1/artifacts</span> <span className={S.flag}>-d</span> <span className={S.str}>&apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;</span>
+                </div>
+                <div className="text-site-green">
+                  <span className={S.brace}>{"{"}</span> <span className={S.key}>&quot;url&quot;</span>: <span className={S.val}>&quot;https://my-site.io/a/art_7kx9m2&quot;</span> <span className={S.brace}>{"}"}</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
