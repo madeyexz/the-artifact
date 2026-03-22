@@ -182,6 +182,12 @@ export default function DashboardPage() {
             <p className="text-gray-600 mt-1">{profile.email}</p>
           </div>
           <div className="flex items-center gap-3">
+            <a
+              href="/docs"
+              className="text-sm text-gray-500 hover:text-gray-700 px-3 py-2 transition-colors"
+            >
+              Docs
+            </a>
             <span
               className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
                 profile.plan === "pro"
