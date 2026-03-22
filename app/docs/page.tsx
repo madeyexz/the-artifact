@@ -145,6 +145,22 @@ export default function DocsPage() {
             </li>
             <li>
               <a
+                href="#json-render"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                JSON Render — Structured Input
+              </a>
+            </li>
+            <li>
+              <a
+                href="#catalog-components"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                Component Catalog
+              </a>
+            </li>
+            <li>
+              <a
                 href="#error-responses"
                 className="text-site-blue hover:text-site-blue-bright hover:underline"
               >
@@ -320,6 +336,393 @@ X-Run-Id: run_abc123`}
 
         <hr className="border-site-border my-12" />
 
+        {/* JSON Render */}
+        <section id="json-render" className="mb-12 scroll-mt-8">
+          <h2 className="text-2xl font-bold text-site-text mb-4">
+            JSON Render — Structured Input
+          </h2>
+          <p className="text-site-text-muted mb-4">
+            Instead of raw HTML, you can send a JSON spec with{" "}
+            <code className="bg-site-bg-elevated px-1.5 py-0.5 rounded text-sm font-mono border border-site-border">
+              Content-Type: application/json
+            </code>
+            . The spec is validated and rendered to a full HTML page server-side.
+            This is ideal for AI agents and programmatic content generation.
+          </p>
+
+          <h3 className="text-lg font-semibold text-site-text mb-3">
+            Spec Format
+          </h3>
+          <p className="text-site-text-muted mb-3">
+            A flat tree of elements with ID-based references:
+          </p>
+          <TrackedCodeBlock
+            copyText={`{
+  "root": "page",
+  "meta": { "title": "My Page", "style": "body { margin: 0; }" },
+  "elements": {
+    "page": { "type": "div", "children": ["heading", "content"] },
+    "heading": { "type": "h1", "text": "Hello World" },
+    "content": { "type": "p", "text": "Built from JSON." }
+  }
+}`}
+            eventProperties={{ endpoint: "json-render", method: "SPEC" }}
+          >
+            {`{
+  "root": "page",
+  "meta": { "title": "My Page", "style": "body { margin: 0; }" },
+  "elements": {
+    "page": { "type": "div", "children": ["heading", "content"] },
+    "heading": { "type": "h1", "text": "Hello World" },
+    "content": { "type": "p", "text": "Built from JSON." }
+  }
+}`}
+          </TrackedCodeBlock>
+
+          <h4 className="text-sm font-semibold text-site-text-dim mt-6 mb-2">
+            Element Fields
+          </h4>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border border-site-border rounded-lg">
+              <thead>
+                <tr className="bg-site-bg-elevated">
+                  <th className="text-left px-4 py-3 font-semibold text-site-text-dim border-b border-site-border">
+                    Field
+                  </th>
+                  <th className="text-left px-4 py-3 font-semibold text-site-text-dim border-b border-site-border">
+                    Type
+                  </th>
+                  <th className="text-left px-4 py-3 font-semibold text-site-text-dim border-b border-site-border">
+                    Description
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-site-border">
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs">type</td>
+                  <td className="px-4 py-3 text-site-text-muted">string</td>
+                  <td className="px-4 py-3 text-site-text-dim">
+                    HTML tag name or catalog component name
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs">props</td>
+                  <td className="px-4 py-3 text-site-text-muted">object?</td>
+                  <td className="px-4 py-3 text-site-text-dim">
+                    HTML attributes or component props.{" "}
+                    <code className="text-xs">style</code> accepts objects (camelCase → kebab-case)
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs">children</td>
+                  <td className="px-4 py-3 text-site-text-muted">string[]?</td>
+                  <td className="px-4 py-3 text-site-text-dim">
+                    IDs of child elements. Takes precedence over{" "}
+                    <code className="text-xs">text</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-mono text-xs">text</td>
+                  <td className="px-4 py-3 text-site-text-muted">string?</td>
+                  <td className="px-4 py-3 text-site-text-dim">
+                    Text content (HTML-escaped automatically)
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h4 className="text-sm font-semibold text-site-text-dim mt-6 mb-2">
+            Example: Create with JSON
+          </h4>
+          <TrackedCodeBlock
+            copyText={`curl -X POST ${API_BASE}/v1/artifacts \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "root": "r",
+    "meta": { "title": "Hello" },
+    "elements": {
+      "r": { "type": "h1", "text": "Hello from JSON!" }
+    }
+  }'`}
+            eventProperties={{ endpoint: "json-render", method: "POST" }}
+          >
+            {`curl -X POST ${API_BASE}/v1/artifacts \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "root": "r",
+    "meta": { "title": "Hello" },
+    "elements": {
+      "r": { "type": "h1", "text": "Hello from JSON!" }
+    }
+  }'`}
+          </TrackedCodeBlock>
+
+          <p className="text-sm text-site-text-dim mt-3">
+            Security: <code className="text-xs">script</code>,{" "}
+            <code className="text-xs">iframe</code>,{" "}
+            <code className="text-xs">object</code> tags are blocked. Event handler
+            attributes (<code className="text-xs">onclick</code>, etc.) and{" "}
+            <code className="text-xs">javascript:</code> URLs are rejected.
+            Max 500 elements, 50 levels of nesting.
+          </p>
+        </section>
+
+        <hr className="border-site-border my-12" />
+
+        {/* Component Catalog */}
+        <section id="catalog-components" className="mb-12 scroll-mt-8">
+          <h2 className="text-2xl font-bold text-site-text mb-4">
+            Component Catalog
+          </h2>
+          <p className="text-site-text-muted mb-6">
+            High-level components that expand into pre-styled HTML. Use them as
+            the <code className="bg-site-bg-elevated px-1.5 py-0.5 rounded text-sm font-mono border border-site-border">type</code> field
+            in any element — no CSS knowledge required. Can be mixed with raw HTML
+            elements in the same spec.
+          </p>
+
+          <div className="space-y-8">
+            {/* metric-card */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                metric-card
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Single metric display with label, value, and optional trend.
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "metric-card", "props": { "label": "Revenue", "value": "$4.2M", "trend": "+12%" } }`}
+                eventProperties={{ endpoint: "catalog", method: "metric-card" }}
+              >
+                {`{ "type": "metric-card", "props": { "label": "Revenue", "value": "$4.2M", "trend": "+12%" } }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* stat-grid */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                stat-grid
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Grid layout for metrics. Accepts children (typically metric-cards).
+                Optional <code className="text-xs">columns</code> prop (default: 3).
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "stat-grid", "props": { "columns": 3 }, "children": ["m1", "m2", "m3"] }`}
+                eventProperties={{ endpoint: "catalog", method: "stat-grid" }}
+              >
+                {`{ "type": "stat-grid", "props": { "columns": 3 }, "children": ["m1", "m2", "m3"] }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* hero */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                hero
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Hero section with title, subtitle, and optional CTA button.
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "hero", "props": { "title": "Welcome", "subtitle": "Build something great", "ctaText": "Get Started", "ctaHref": "/start" } }`}
+                eventProperties={{ endpoint: "catalog", method: "hero" }}
+              >
+                {`{ "type": "hero", "props": { "title": "Welcome", "subtitle": "Build something great", "ctaText": "Get Started", "ctaHref": "/start" } }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* card */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                card
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Generic container with optional title/subtitle. Accepts children for content.
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "card", "props": { "title": "Settings", "subtitle": "Manage your account" }, "children": ["content"] }`}
+                eventProperties={{ endpoint: "catalog", method: "card" }}
+              >
+                {`{ "type": "card", "props": { "title": "Settings", "subtitle": "Manage your account" }, "children": ["content"] }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* data-table */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                data-table
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Renders a styled table from structured data. Pass column headers and row arrays.
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "data-table", "props": { "columns": ["Name", "Role", "Status"], "rows": [["Alice", "Engineer", "Active"], ["Bob", "Designer", "Away"]] } }`}
+                eventProperties={{ endpoint: "catalog", method: "data-table" }}
+              >
+                {`{ "type": "data-table", "props": {
+  "columns": ["Name", "Role", "Status"],
+  "rows": [["Alice", "Engineer", "Active"], ["Bob", "Designer", "Away"]]
+} }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* section-header */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                section-header
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Section title with optional subtitle.
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "section-header", "props": { "title": "Features", "subtitle": "Everything included" } }`}
+                eventProperties={{ endpoint: "catalog", method: "section-header" }}
+              >
+                {`{ "type": "section-header", "props": { "title": "Features", "subtitle": "Everything included" } }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* badge */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                badge
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Pill-shaped label. Variants:{" "}
+                <code className="text-xs">default</code>,{" "}
+                <code className="text-xs">success</code>,{" "}
+                <code className="text-xs">warning</code>,{" "}
+                <code className="text-xs">error</code>.
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "badge", "props": { "text": "Live", "variant": "success" } }`}
+                eventProperties={{ endpoint: "catalog", method: "badge" }}
+              >
+                {`{ "type": "badge", "props": { "text": "Live", "variant": "success" } }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* blockquote-card */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                blockquote-card
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Styled quote with optional author and source attribution.
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "blockquote-card", "props": { "quote": "Ship it.", "author": "Every PM", "source": "Every standup" } }`}
+                eventProperties={{ endpoint: "catalog", method: "blockquote-card" }}
+              >
+                {`{ "type": "blockquote-card", "props": { "quote": "Ship it.", "author": "Every PM", "source": "Every standup" } }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* cta-button */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                cta-button
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Call-to-action link styled as a button. Variants:{" "}
+                <code className="text-xs">primary</code> (filled),{" "}
+                <code className="text-xs">secondary</code> (outline).
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "cta-button", "props": { "text": "Sign Up", "href": "/signup", "variant": "primary" } }`}
+                eventProperties={{ endpoint: "catalog", method: "cta-button" }}
+              >
+                {`{ "type": "cta-button", "props": { "text": "Sign Up", "href": "/signup", "variant": "primary" } }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* nav-bar */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                nav-bar
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Navigation bar with brand name and link items.
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "nav-bar", "props": { "brand": "Acme", "links": [{ "label": "Home", "href": "/" }, { "label": "Docs", "href": "/docs" }] } }`}
+                eventProperties={{ endpoint: "catalog", method: "nav-bar" }}
+              >
+                {`{ "type": "nav-bar", "props": {
+  "brand": "Acme",
+  "links": [{ "label": "Home", "href": "/" }, { "label": "Docs", "href": "/docs" }]
+} }`}
+              </TrackedCodeBlock>
+            </div>
+
+            {/* footer */}
+            <div className="p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+              <h3 className="text-base font-semibold font-mono text-site-text mb-1">
+                footer
+              </h3>
+              <p className="text-sm text-site-text-dim mb-3">
+                Page footer with text and optional links.
+              </p>
+              <TrackedCodeBlock
+                copyText={`{ "type": "footer", "props": { "text": "© 2026 Acme Inc", "links": [{ "label": "Privacy", "href": "/privacy" }] } }`}
+                eventProperties={{ endpoint: "catalog", method: "footer" }}
+              >
+                {`{ "type": "footer", "props": {
+  "text": "© 2026 Acme Inc",
+  "links": [{ "label": "Privacy", "href": "/privacy" }]
+} }`}
+              </TrackedCodeBlock>
+            </div>
+          </div>
+
+          <h3 className="text-lg font-semibold text-site-text mt-8 mb-3">
+            Full Example — Dashboard with Catalog
+          </h3>
+          <TrackedCodeBlock
+            copyText={`curl -X POST ${API_BASE}/v1/artifacts \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "root": "page",
+    "elements": {
+      "page": { "type": "div", "children": ["nav", "hero", "grid", "table", "foot"] },
+      "nav": { "type": "nav-bar", "props": { "brand": "Acme", "links": [{"label": "Home", "href": "/"}] } },
+      "hero": { "type": "hero", "props": { "title": "Dashboard", "subtitle": "Real-time overview" } },
+      "grid": { "type": "stat-grid", "children": ["m1", "m2", "m3"] },
+      "m1": { "type": "metric-card", "props": { "label": "Users", "value": "1,234", "trend": "+12%" } },
+      "m2": { "type": "metric-card", "props": { "label": "Revenue", "value": "$42K", "trend": "+8%" } },
+      "m3": { "type": "metric-card", "props": { "label": "Uptime", "value": "99.9%" } },
+      "table": { "type": "data-table", "props": { "columns": ["Service", "Status"], "rows": [["API", "Healthy"], ["Auth", "Healthy"]] } },
+      "foot": { "type": "footer", "props": { "text": "© 2026 Acme" } }
+    }
+  }'`}
+            eventProperties={{ endpoint: "catalog", method: "full-example" }}
+          >
+            {`curl -X POST ${API_BASE}/v1/artifacts \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "root": "page",
+    "elements": {
+      "page": { "type": "div", "children": ["nav", "hero", "grid", "table", "foot"] },
+      "nav": { "type": "nav-bar", "props": { "brand": "Acme", "links": [{"label": "Home", "href": "/"}] } },
+      "hero": { "type": "hero", "props": { "title": "Dashboard", "subtitle": "Real-time overview" } },
+      "grid": { "type": "stat-grid", "children": ["m1", "m2", "m3"] },
+      "m1": { "type": "metric-card", "props": { "label": "Users", "value": "1,234", "trend": "+12%" } },
+      "m2": { "type": "metric-card", "props": { "label": "Revenue", "value": "$42K", "trend": "+8%" } },
+      "m3": { "type": "metric-card", "props": { "label": "Uptime", "value": "99.9%" } },
+      "table": { "type": "data-table", "props": { "columns": ["Service", "Status"], "rows": [["API", "Healthy"], ["Auth", "Healthy"]] } },
+      "foot": { "type": "footer", "props": { "text": "© 2026 Acme" } }
+    }
+  }'`}
+          </TrackedCodeBlock>
+        </section>
+
+        <hr className="border-site-border my-12" />
+
         {/* Error Responses */}
         <section id="error-responses" className="mb-12 scroll-mt-8">
           <h2 className="text-2xl font-bold text-site-text mb-4">
@@ -407,6 +810,10 @@ X-Run-Id: run_abc123`}
                     is not{" "}
                     <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
                       text/html
+                    </code>{" "}
+                    or{" "}
+                    <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
+                      application/json
                     </code>
                     .
                   </td>

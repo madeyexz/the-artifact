@@ -318,6 +318,111 @@ describe("POST /v1/artifacts — JSON input", () => {
     expect(response.status).toBe(201);
   });
 
+  it("creates artifact from catalog components (201)", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const response = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        root: "page",
+        elements: {
+          page: { type: "div", children: ["hero", "metrics"] },
+          hero: {
+            type: "hero",
+            props: { title: "Dashboard", subtitle: "Overview" },
+          },
+          metrics: {
+            type: "stat-grid",
+            children: ["m1", "m2"],
+          },
+          m1: {
+            type: "metric-card",
+            props: { label: "Users", value: "1,234" },
+          },
+          m2: {
+            type: "metric-card",
+            props: { label: "Revenue", value: "$42K", trend: "+12%" },
+          },
+        },
+      }),
+    });
+
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+
+    // Verify stored HTML contains expanded catalog content
+    const artifact = await t.run(async (ctx) => {
+      return await ctx.db
+        .query("artifacts")
+        .withIndex("by_artifactId", (q) => q.eq("artifactId", id))
+        .unique();
+    });
+    const storedHtml = await t.run(async (ctx) => {
+      const blob = await ctx.storage.get(artifact!.storageId);
+      return blob ? await blob.text() : null;
+    });
+
+    expect(storedHtml).toContain("Dashboard");
+    expect(storedHtml).toContain("Users");
+    expect(storedHtml).toContain("1,234");
+    expect(storedHtml).toContain("Revenue");
+    expect(storedHtml).toContain("$42K");
+    expect(storedHtml).toContain("+12%");
+    expect(storedHtml).toContain("<!DOCTYPE html>");
+  });
+
+  it("creates artifact with data-table catalog component", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const response = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        root: "t",
+        elements: {
+          t: {
+            type: "data-table",
+            props: {
+              columns: ["Name", "Status"],
+              rows: [
+                ["API v2", "Live"],
+                ["Auth", "Beta"],
+              ],
+            },
+          },
+        },
+      }),
+    });
+
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+
+    const artifact = await t.run(async (ctx) => {
+      return await ctx.db
+        .query("artifacts")
+        .withIndex("by_artifactId", (q) => q.eq("artifactId", id))
+        .unique();
+    });
+    const storedHtml = await t.run(async (ctx) => {
+      const blob = await ctx.storage.get(artifact!.storageId);
+      return blob ? await blob.text() : null;
+    });
+
+    expect(storedHtml).toContain("<table");
+    expect(storedHtml).toContain("Name");
+    expect(storedHtml).toContain("API v2");
+    expect(storedHtml).toContain("Beta");
+  });
+
   it("returns 415 for unsupported Content-Type (text/plain)", async () => {
     const t = convexTest(schema, modules);
     const { apiKey } = await seedUser(t);

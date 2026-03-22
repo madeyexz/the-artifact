@@ -18,7 +18,7 @@ import {
   buildUserActorId,
   mergeAnalyticsMetadata,
 } from "./analytics";
-import { validateSpec, renderSpec } from "./jsonRender";
+import { renderSpec } from "./jsonRender";
 import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
@@ -139,11 +139,10 @@ async function resolveHtmlBody(
       return { error: jsonError(c, 400, "Invalid JSON body") };
     }
 
-    // Validate + render
+    // Validate + render (renderSpec handles catalog expansion + validation)
     let htmlString: string;
     try {
-      const spec = validateSpec(parsed);
-      htmlString = renderSpec(spec);
+      htmlString = renderSpec(parsed);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Invalid spec";
       return { error: jsonError(c, 400, msg) };

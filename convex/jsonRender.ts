@@ -241,12 +241,29 @@ export function validateSpec(input: unknown): JsonRenderSpec {
 // renderSpec
 // ---------------------------------------------------------------------------
 
+import { expandCatalog, CATALOG_TYPES } from "./catalog";
+
+/** Check whether a spec contains any catalog component types. */
+function hasCatalogTypes(input: unknown): boolean {
+  if (typeof input !== "object" || input === null) return false;
+  const obj = input as Record<string, unknown>;
+  const elements = obj.elements;
+  if (typeof elements !== "object" || elements === null) return false;
+  for (const el of Object.values(elements as Record<string, unknown>)) {
+    if (typeof el === "object" && el !== null) {
+      const type = (el as Record<string, unknown>).type;
+      if (typeof type === "string" && CATALOG_TYPES.has(type.toLowerCase())) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function renderSpec(input: JsonRenderSpec | unknown): string {
-  const spec =
-    (input as JsonRenderSpec).root !== undefined &&
-    (input as JsonRenderSpec).elements !== undefined
-      ? validateSpec(input)
-      : validateSpec(input);
+  // If the spec contains catalog types, expand them first
+  const expanded = hasCatalogTypes(input) ? expandCatalog(input) : input;
+  const spec = validateSpec(expanded);
 
   const bodyHtml = renderElement(spec, spec.root, 0);
   return wrapDocument(bodyHtml, spec.meta);
