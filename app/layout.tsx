@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { ConvexAuthNextjsServerProvider } from "@convex-dev/auth/nextjs/server";
 import { Inter } from "next/font/google";
-import Link from "next/link";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
+import { SiteFooter } from "@/components/SiteFooter";
 import "./globals.css";
 
 const inter = Inter({
@@ -33,15 +33,7 @@ export default async function RootLayout({
         <ConvexAuthNextjsServerProvider>
           <ConvexClientProvider>
             <div className="flex-1">{children}</div>
-            <footer className="border-t border-site-border py-6 px-6">
-              <div className="max-w-6xl mx-auto flex items-center justify-between">
-                <p className="text-xs font-mono text-site-text-dim">
-                  <span className="text-site-blue">my-site.io</span>
-                  <span className="mx-2">/</span>
-                  {new Date().getFullYear()}
-                </p>
-              </div>
-            </footer>
+            <SiteFooter />
           </ConvexClientProvider>
         </ConvexAuthNextjsServerProvider>
       </body>
