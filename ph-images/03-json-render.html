@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 1270px; height: 760px;
+    background: #0a0a0f;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+  body::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h2 {
+    font-size: 42px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 8px;
+    letter-spacing: -0.5px;
+    text-align: center;
+  }
+  h2 span {
+    background: linear-gradient(135deg, #818cf8, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle {
+    color: rgba(255,255,255,0.45);
+    font-size: 18px;
+    margin-bottom: 48px;
+    text-align: center;
+  }
+  .panels {
+    display: flex;
+    gap: 24px;
+    align-items: stretch;
+  }
+  .panel {
+    background: #111118;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    overflow: hidden;
+    width: 480px;
+  }
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .panel-header .dots {
+    display: flex; gap: 5px;
+  }
+  .panel-header .dots span {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .panel-header .dots span:nth-child(1) { background: #ff5f57; }
+  .panel-header .dots span:nth-child(2) { background: #febc2e; }
+  .panel-header .dots span:nth-child(3) { background: #28c840; }
+  .panel-header .title {
+    color: rgba(255,255,255,0.4);
+    font-size: 12px;
+    font-family: 'SF Mono', monospace;
+  }
+  .panel-body {
+    padding: 20px;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 12.5px;
+    line-height: 1.7;
+  }
+  .json-panel .panel-body {
+    color: rgba(255,255,255,0.7);
+  }
+  .json-panel .panel-header { border-bottom-color: rgba(99,102,241,0.2); }
+  .key { color: #818cf8; }
+  .str { color: #a78bfa; }
+  .punc { color: rgba(255,255,255,0.3); }
+
+  /* rendered preview */
+  .render-panel .panel-body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: #fff;
+    color: #1a1a2e;
+    padding: 28px;
+  }
+  .render-panel .panel-header { border-bottom-color: rgba(74,222,128,0.2); }
+  .rendered-title {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: #1a1a2e;
+  }
+  .rendered-text {
+    font-size: 13px;
+    color: #555;
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .rendered-card {
+    background: #f5f5ff;
+    border: 1px solid #e0e0f0;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 12px;
+  }
+  .rendered-card h4 {
+    font-size: 14px;
+    color: #6366f1;
+    margin-bottom: 4px;
+  }
+  .rendered-card p {
+    font-size: 12px;
+    color: #666;
+  }
+  .rendered-badge {
+    display: inline-block;
+    background: #6366f1;
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .arrow-mid {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255,255,255,0.2);
+    font-size: 28px;
+    flex-shrink: 0;
+  }
+  .badge-row {
+    display: flex;
+    gap: 16px;
+    margin-top: 40px;
+    justify-content: center;
+  }
+  .feat-badge {
+    background: rgba(99,102,241,0.1);
+    border: 1px solid rgba(99,102,241,0.2);
+    color: #a78bfa;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+  <div class="content">
+    <h2>Structured input with <span>json-render</span></h2>
+    <p class="subtitle">Skip raw HTML. Send JSON, get a styled page.</p>
+    <div class="panels">
+      <div class="panel json-panel">
+        <div class="panel-header">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="title">input.json</span>
+        </div>
+        <div class="panel-body">
+          <span class="punc">{</span><br>
+          &nbsp;&nbsp;<span class="key">"type"</span><span class="punc">:</span> <span class="str">"json-render"</span><span class="punc">,</span><br>
+          &nbsp;&nbsp;<span class="key">"elements"</span><span class="punc">: [</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;<span class="punc">{</span> <span class="key">"tag"</span><span class="punc">:</span> <span class="str">"heading"</span><span class="punc">,</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"text"</span><span class="punc">:</span> <span class="str">"Sprint Report"</span> <span class="punc">},</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;<span class="punc">{</span> <span class="key">"tag"</span><span class="punc">:</span> <span class="str">"text"</span><span class="punc">,</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"content"</span><span class="punc">:</span> <span class="str">"Q1 velocity up 23%"</span> <span class="punc">},</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;<span class="punc">{</span> <span class="key">"tag"</span><span class="punc">:</span> <span class="str">"card"</span><span class="punc">,</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"title"</span><span class="punc">:</span> <span class="str">"Auth v2"</span><span class="punc">,</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"desc"</span><span class="punc">:</span> <span class="str">"Shipped to prod"</span> <span class="punc">},</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;<span class="punc">{</span> <span class="key">"tag"</span><span class="punc">:</span> <span class="str">"button"</span><span class="punc">,</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"label"</span><span class="punc">:</span> <span class="str">"View Details"</span> <span class="punc">}</span><br>
+          &nbsp;&nbsp;<span class="punc">]</span><br>
+          <span class="punc">}</span>
+        </div>
+      </div>
+      <div class="arrow-mid">&rarr;</div>
+      <div class="panel render-panel">
+        <div class="panel-header">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="title">my-site.io/a/x7kQ9m2</span>
+        </div>
+        <div class="panel-body">
+          <div class="rendered-title">Sprint Report</div>
+          <div class="rendered-text">Q1 velocity up 23%</div>
+          <div class="rendered-card">
+            <h4>Auth v2</h4>
+            <p>Shipped to prod</p>
+          </div>
+          <div class="rendered-badge">View Details</div>
+        </div>
+      </div>
+    </div>
+    <div class="badge-row">
+      <span class="feat-badge">Flat element tree</span>
+      <span class="feat-badge">Scripts blocked</span>
+      <span class="feat-badge">Pre-styled components</span>
+      <span class="feat-badge">Agent-native</span>
+    </div>
+  </div>
+</body>
+</html>

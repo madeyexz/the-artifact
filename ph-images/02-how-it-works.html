@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 1270px; height: 760px;
+    background: #0a0a0f;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+  body::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .content {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+  }
+  h2 {
+    font-size: 42px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 12px;
+    letter-spacing: -0.5px;
+  }
+  .subtitle {
+    color: rgba(255,255,255,0.45);
+    font-size: 18px;
+    margin-bottom: 60px;
+  }
+  .steps {
+    display: flex;
+    gap: 32px;
+    align-items: center;
+  }
+  .step {
+    background: #111118;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 36px 32px;
+    width: 260px;
+    text-align: center;
+    position: relative;
+  }
+  .step-num {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #6366f1;
+    color: #fff;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .step-icon {
+    font-size: 40px;
+    margin-bottom: 16px;
+    display: block;
+  }
+  .step h3 {
+    color: #fff;
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .step p {
+    color: rgba(255,255,255,0.45);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .arrow {
+    color: rgba(255,255,255,0.15);
+    font-size: 32px;
+    flex-shrink: 0;
+  }
+  .metrics {
+    display: flex;
+    gap: 48px;
+    margin-top: 56px;
+  }
+  .metric {
+    text-align: center;
+  }
+  .metric .val {
+    font-size: 36px;
+    font-weight: 700;
+    color: #818cf8;
+  }
+  .metric .label {
+    font-size: 13px;
+    color: rgba(255,255,255,0.4);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+  <div class="content">
+    <h2>How it works</h2>
+    <p class="subtitle">Three steps. Under 3 seconds.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <span class="step-icon">&#9000;</span>
+        <h3>POST your content</h3>
+        <p>Send HTML or JSON via a single curl command with your API key</p>
+      </div>
+      <div class="arrow">&rarr;</div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <span class="step-icon">&#9889;</span>
+        <h3>Instant deploy</h3>
+        <p>No build step, no pipeline. Content goes live on an isolated origin immediately</p>
+      </div>
+      <div class="arrow">&rarr;</div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <span class="step-icon">&#128279;</span>
+        <h3>Share the URL</h3>
+        <p>Get back a public URL. Share it with anyone, embed it anywhere</p>
+      </div>
+    </div>
+    <div class="metrics">
+      <div class="metric">
+        <div class="val">&lt;50ms</div>
+        <div class="label">Deploy time (p99)</div>
+      </div>
+      <div class="metric">
+        <div class="val">99.9%</div>
+        <div class="label">Uptime (30-day)</div>
+      </div>
+      <div class="metric">
+        <div class="val">28ms</div>
+        <div class="label">API Latency (avg)</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
