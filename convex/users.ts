@@ -9,6 +9,8 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { buildUserActorId } from "./analytics";
 
 type IdentityContext = QueryCtx | MutationCtx | ActionCtx;
 type UserWriteContext = Pick<MutationCtx, "db">;
@@ -50,7 +52,11 @@ async function syncUserRecord(
     updatedAt: now,
   });
 
-  return await ctx.db.get(userId);
+  const user = await ctx.db.get(userId);
+  return {
+    user,
+    isNewUser: existing.createdAt === undefined,
+  };
 }
 
 export async function getCurrentIdentity(ctx: IdentityContext) {
@@ -78,7 +84,22 @@ export const ensureCurrentUser = mutation({
   handler: async (ctx) => {
     const identity = await requireCurrentIdentity(ctx);
     const userId = await requireCurrentUserId(ctx);
-    return await syncUserRecord(ctx, userId, identity);
+    const result = await syncUserRecord(ctx, userId, identity);
+
+    if (result.user && result.isNewUser) {
+      await ctx.runMutation(internal.events.trackEvent, {
+        type: "signup_verified",
+        userId: result.user._id,
+        actorId: buildUserActorId(result.user._id),
+        metadata: {
+          source_surface: "dashboard",
+          actor_type: "signed_in_user",
+        },
+        timestamp: Date.now(),
+      });
+    }
+
+    return result.user;
   },
 });
 
@@ -91,13 +112,15 @@ export const ensureUserById = internalMutation({
     image: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    return await syncUserRecord(ctx, args.userId, {
+    const result = await syncUserRecord(ctx, args.userId, {
       tokenIdentifier: args.tokenIdentifier,
       email: args.email,
       name: args.name,
       pictureUrl: args.image,
       subject: args.tokenIdentifier,
     });
+
+    return result.user;
   },
 });
 

@@ -3,6 +3,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { buildUserActorId } from "./analytics";
 
 function getIdentityEmail(identity: {
   email?: string | null;
@@ -50,6 +51,18 @@ export const createCheckout = action({
       },
     );
 
+    await ctx.runMutation(internal.events.trackEvent, {
+      type: "checkout_started",
+      userId: user._id,
+      actorId: buildUserActorId(user._id),
+      metadata: {
+        source_surface: "dashboard",
+        actor_type: "signed_in_user",
+        plan: user.plan,
+      },
+      timestamp: Date.now(),
+    });
+
     return checkoutUrl;
   },
 });
@@ -85,6 +98,18 @@ export const createBillingPortalSession = action({
         userId: user._id,
       },
     );
+
+    await ctx.runMutation(internal.events.trackEvent, {
+      type: "billing_portal_opened",
+      userId: user._id,
+      actorId: buildUserActorId(user._id),
+      metadata: {
+        source_surface: "dashboard",
+        actor_type: "signed_in_user",
+        plan: user.plan,
+      },
+      timestamp: Date.now(),
+    });
 
     return portalUrl;
   },

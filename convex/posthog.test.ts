@@ -73,17 +73,31 @@ describe("PostHog analytics integration", () => {
       expect(events[0].metadata).toEqual({ source: "api" });
     });
 
-    it("schedules PostHog forwarding for all 8 standard event types", async () => {
+    it("schedules PostHog forwarding for all supported event types", async () => {
       const t = convexTest(schema, modules);
       const eventTypes = [
         "signup_verified",
         "api_key_issued",
+        "api_key_regenerated",
         "artifact_created",
+        "first_artifact_created",
         "artifact_updated",
         "artifact_viewed",
+        "first_artifact_viewed",
+        "artifact_view_failed",
         "paywall_hit",
         "plan_upgraded",
         "artifact_deleted",
+        "artifact_takedown",
+        "artifact_create_failed",
+        "artifact_update_failed",
+        "artifact_delete_failed",
+        "checkout_started",
+        "billing_portal_opened",
+        "subscription_cancelled",
+        "api_request_completed",
+        "rate_limit_hit",
+        "abuse_report_submitted",
       ] as const;
 
       for (const type of eventTypes) {
@@ -149,15 +163,17 @@ describe("PostHog analytics integration", () => {
       const events = await t.run(async (ctx) => {
         return await ctx.db.query("events").collect();
       });
-      expect(events).toHaveLength(1);
-      expect(events[0].type).toBe("artifact_viewed");
-      expect(events[0].artifactId).toBe("view123");
+      expect(events.some((event) => event.type === "artifact_viewed")).toBe(true);
+      expect(
+        events.some((event) => event.type === "first_artifact_viewed"),
+      ).toBe(true);
+      expect(events.some((event) => event.artifactId === "view123")).toBe(true);
 
       // Verify PostHog forwarding was scheduled
       const scheduledFns = await t.run(async (ctx) => {
         return await ctx.db.system.query("_scheduled_functions").collect();
       });
-      expect(scheduledFns.length).toBeGreaterThanOrEqual(1);
+      expect(scheduledFns.length).toBeGreaterThanOrEqual(2);
     });
 
     it("handleSubscriptionCreated schedules PostHog forwarding for plan_upgraded", async () => {
@@ -194,7 +210,7 @@ describe("PostHog analytics integration", () => {
     });
   });
 
-  describe("all 8 event types have at least one code path (VAL-CROSS-013)", () => {
+  describe("tracked event types have at least one code path (VAL-CROSS-013)", () => {
     it("signup_verified is emitted via trackEvent (called in magicLink.verifyMagicLink)", async () => {
       const t = convexTest(schema, modules);
       await t.mutation(internal.events.trackEvent, {
@@ -213,6 +229,16 @@ describe("PostHog analytics integration", () => {
       });
       const events = await t.run(async (ctx) => ctx.db.query("events").collect());
       expect(events[0].type).toBe("api_key_issued");
+    });
+
+    it("api_key_regenerated is emitted via trackEvent", async () => {
+      const t = convexTest(schema, modules);
+      await t.mutation(internal.events.trackEvent, {
+        type: "api_key_regenerated",
+        timestamp: Date.now(),
+      });
+      const events = await t.run(async (ctx) => ctx.db.query("events").collect());
+      expect(events[0].type).toBe("api_key_regenerated");
     });
 
     it("artifact_created is emitted via trackEvent (called in POST /v1/artifacts)", async () => {
@@ -312,6 +338,34 @@ describe("PostHog analytics integration", () => {
       });
       const events = await t.run(async (ctx) => ctx.db.query("events").collect());
       expect(events[0].type).toBe("artifact_deleted");
+    });
+
+    it("tracks request quality and abuse lifecycle events via trackEvent", async () => {
+      const t = convexTest(schema, modules);
+      const eventTypes = [
+        "artifact_view_failed",
+        "artifact_create_failed",
+        "artifact_update_failed",
+        "artifact_delete_failed",
+        "checkout_started",
+        "billing_portal_opened",
+        "subscription_cancelled",
+        "api_request_completed",
+        "rate_limit_hit",
+        "abuse_report_submitted",
+      ] as const;
+
+      for (const type of eventTypes) {
+        await t.mutation(internal.events.trackEvent, {
+          type,
+          timestamp: Date.now(),
+        });
+      }
+
+      const events = await t.run(async (ctx) => ctx.db.query("events").collect());
+      expect(events.map((event) => event.type).sort()).toEqual(
+        [...eventTypes].sort(),
+      );
     });
   });
 });

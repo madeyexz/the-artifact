@@ -11,6 +11,13 @@ import {
   MAX_PAYLOAD_SIZE,
   FREE_TIER_TTL_MS,
 } from "./artifacts";
+import {
+  bucketArtifactSize,
+  buildApiKeyActorId,
+  buildClientContext,
+  buildUserActorId,
+  mergeAnalyticsMetadata,
+} from "./analytics";
 import { validateSpec, renderSpec } from "./jsonRender";
 import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
@@ -52,14 +59,14 @@ app.use("/v1/*", async (c, next) => {
   await next();
   c.res.headers.set("Access-Control-Allow-Origin", "*");
   c.res.headers.set(
-    "Access-Control-Allow-Methods",
-    "GET, POST, PUT, DELETE, OPTIONS",
-  );
-  c.res.headers.set(
-    "Access-Control-Allow-Headers",
-    "Content-Type, Authorization",
-  );
-});
+      "Access-Control-Allow-Methods",
+      "GET, POST, PUT, DELETE, OPTIONS",
+    );
+    c.res.headers.set(
+      "Access-Control-Allow-Headers",
+      "Content-Type, Authorization, X-Client-Name, X-Client-Version, X-Run-Id",
+    );
+  });
 
 app.options("/v1/*", (c) => {
   return new Response(null, {
@@ -67,7 +74,8 @@ app.options("/v1/*", (c) => {
     headers: {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Access-Control-Allow-Headers":
+        "Content-Type, Authorization, X-Client-Name, X-Client-Version, X-Run-Id",
       "Access-Control-Max-Age": "86400",
     },
   });
@@ -195,6 +203,120 @@ async function authenticateBearer(
   return { userId: user._id, plan: user.plan ?? "free", apiKeyHash };
 }
 
+function getClientRequestContext(c: AppContext) {
+  return buildClientContext({
+    clientName: c.req.header("X-Client-Name"),
+    clientVersion: c.req.header("X-Client-Version"),
+    runId: c.req.header("X-Run-Id"),
+    userAgent: c.req.header("User-Agent"),
+  });
+}
+
+function getRequestId(c: AppContext) {
+  return c.req.header("X-Request-Id") ?? crypto.randomUUID();
+}
+
+function buildApiEventMetadata(
+  c: AppContext,
+  route: string,
+  requestId: string,
+  auth?: {
+    userId: Id<"users">;
+    plan: string;
+    apiKeyHash: string;
+  } | null,
+  extra?: Record<string, unknown>,
+) {
+  return mergeAnalyticsMetadata(
+    {
+      source_surface: route === "/a/:id" ? "public_artifact" : "api",
+      route,
+      method: c.req.method,
+      request_id: requestId,
+      auth_state: auth ? "api_key" : "missing",
+      actor_type: auth ? "api_key_actor" : "anonymous_web",
+      actor_id: auth ? buildApiKeyActorId(auth.apiKeyHash) : undefined,
+      user_actor_id: auth ? buildUserActorId(auth.userId) : undefined,
+      plan: auth?.plan,
+    },
+    getClientRequestContext(c),
+    extra,
+  );
+}
+
+function buildArtifactPayloadMetadata(bytes: number) {
+  return {
+    request_bytes: bytes,
+    artifact_size_bucket: bucketArtifactSize(bytes),
+  };
+}
+
+async function trackHttpEvent(
+  c: AppContext,
+  args: {
+    type: string;
+    route: string;
+    requestId: string;
+    auth?: {
+      userId: Id<"users">;
+      plan: string;
+      apiKeyHash: string;
+    } | null;
+    artifactId?: string;
+    forwardToPostHog?: boolean;
+    metadata?: Record<string, unknown>;
+  },
+) {
+  const metadata = buildApiEventMetadata(
+    c,
+    args.route,
+    args.requestId,
+    args.auth,
+    args.metadata,
+  );
+
+  await c.env.runMutation(internal.events.trackEvent, {
+    type: args.type as any,
+    userId: args.auth?.userId,
+    actorId:
+      typeof metadata?.actor_id === "string" ? metadata.actor_id : undefined,
+    artifactId: args.artifactId,
+    forwardToPostHog: args.forwardToPostHog,
+    metadata,
+    timestamp: Date.now(),
+  });
+}
+
+async function trackApiRequestCompleted(
+  c: AppContext,
+  args: {
+    route: string;
+    requestId: string;
+    startedAt: number;
+    statusCode: number;
+    auth?: {
+      userId: Id<"users">;
+      plan: string;
+      apiKeyHash: string;
+    } | null;
+    artifactId?: string;
+    metadata?: Record<string, unknown>;
+  },
+) {
+  await trackHttpEvent(c, {
+    type: "api_request_completed",
+    route: args.route,
+    requestId: args.requestId,
+    auth: args.auth,
+    artifactId: args.artifactId,
+    metadata: mergeAnalyticsMetadata(args.metadata, {
+      status_code: args.statusCode,
+      latency_ms: Date.now() - args.startedAt,
+    }),
+    forwardToPostHog: false,
+  });
+}
+
 // --- Helper: Check per-API-key rate limit (returns 429 Response or null) ---
 async function checkApiKeyRateLimit(
   c: AppContext,
@@ -250,6 +372,9 @@ function notFoundRedirect(variant: "expired" | "not_found") {
 
 // --- GET /a/:id — Public artifact serving ---
 app.get("/a/:id", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/a/:id";
   // Check per-IP rate limit (use X-Forwarded-For or fallback to "unknown")
   // Wrapped in try/catch: any error from the rate-limit mutation gracefully returns 429.
   const ip =
@@ -262,6 +387,18 @@ app.get("/a/:id", async (c: AppContext) => {
       { ip },
     );
     if (!ipRateResult.ok) {
+      await trackHttpEvent(c, {
+        type: "rate_limit_hit",
+        route,
+        requestId,
+        forwardToPostHog: false,
+        metadata: {
+          actor_type: "anonymous_web",
+          auth_state: "public",
+          rate_limit_scope: "ip",
+          status_code: 429,
+        },
+      });
       const retryAfterSecs = Math.ceil(
         Math.max(0, ipRateResult.retryAfter! - Date.now()) / 1000,
       );
@@ -274,6 +411,18 @@ app.get("/a/:id", async (c: AppContext) => {
       });
     }
   } catch {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      forwardToPostHog: false,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        rate_limit_scope: "ip",
+        status_code: 429,
+      },
+    });
     // If the rate-limit mutation throws (e.g., OCC conflict under burst load),
     // treat it as rate-limited rather than returning 500.
     return new Response("Rate limit exceeded. Try again later.", {
@@ -294,6 +443,18 @@ app.get("/a/:id", async (c: AppContext) => {
 
   // Artifact never existed
   if (!artifact) {
+    await trackHttpEvent(c, {
+      type: "artifact_view_failed",
+      route,
+      requestId,
+      artifactId,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        status_code: 404,
+        failure_reason: "not_found",
+      },
+    });
     return notFoundRedirect("not_found");
   }
 
@@ -301,17 +462,54 @@ app.get("/a/:id", async (c: AppContext) => {
 
   // Deleted (including admin takedown)
   if (artifact.deletedAt) {
+    await trackHttpEvent(c, {
+      type: "artifact_view_failed",
+      route,
+      requestId,
+      artifactId,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        status_code: 404,
+        failure_reason: "deleted",
+      },
+    });
     return notFoundRedirect("not_found");
   }
 
   // Expired — show upsell page
   if (artifact.expiresAt && artifact.expiresAt <= now) {
+    await trackHttpEvent(c, {
+      type: "artifact_view_failed",
+      route,
+      requestId,
+      artifactId,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        status_code: 302,
+        failure_reason: "expired",
+        latency_ms: Date.now() - startedAt,
+      },
+    });
     return notFoundRedirect("expired");
   }
 
   // Retrieve HTML blob from storage
   const blob = await c.env.storage.get(artifact.storageId);
   if (!blob) {
+    await trackHttpEvent(c, {
+      type: "artifact_view_failed",
+      route,
+      requestId,
+      artifactId,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        status_code: 404,
+        failure_reason: "missing_blob",
+      },
+    });
     return notFoundRedirect("not_found");
   }
 
@@ -320,6 +518,7 @@ app.get("/a/:id", async (c: AppContext) => {
   // Schedule non-blocking view tracking
   await c.env.scheduler.runAfter(0, internal.artifacts.recordView, {
     artifactId,
+    artifactSizeBytes: htmlBytes.byteLength,
   });
 
   // Return HTML with security headers
@@ -338,20 +537,75 @@ app.get("/a/:id", async (c: AppContext) => {
 
 // --- POST /v1/artifacts ---
 app.post("/v1/artifacts", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/artifacts";
+  let requestBytes = 0;
+
   // 1. Authenticate
   const auth = await authenticateBearer(c);
   if (!auth) {
-    return jsonError(c, 401, "Unauthorized");
+    const response = jsonError(c, 401, "Unauthorized");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+      metadata: { request_bytes: requestBytes },
+    });
+    return response;
   }
 
   // 1b. Check per-API-key rate limit
   const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
-  if (rateLimited) return rateLimited;
+  if (rateLimited) {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+      metadata: {
+        rate_limit_scope: "api_key",
+        status_code: rateLimited.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: rateLimited.status,
+      auth,
+      metadata: { request_bytes: requestBytes },
+    });
+    return rateLimited;
+  }
 
   // 2–4. Resolve body (text/html pass-through or application/json → render)
   const result = await resolveHtmlBody(c);
-  if ("error" in result) return result.error;
+  if ("error" in result) {
+    await trackHttpEvent(c, {
+      type: "artifact_create_failed",
+      route,
+      requestId,
+      auth,
+      metadata: {
+        failure_reason: "invalid_body",
+        status_code: result.error.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: result.error.status,
+      auth,
+      metadata: { request_bytes: requestBytes },
+    });
+    return result.error;
+  }
   const body = result.html;
+  requestBytes = body.byteLength;
 
   // 5. Generate artifact ID
   const artifactId = generateArtifactId();
@@ -367,8 +621,13 @@ app.post("/v1/artifacts", async (c: AppContext) => {
   // 8. Create artifact record with transactional quota check.
   //    If the mutation fails (quota exceeded or other error), clean up the stored blob.
   let createError: unknown = null;
+  let createState:
+    | {
+        isFirstArtifactCreated: boolean;
+      }
+    | null = null;
   try {
-    await c.env.runMutation(internal.artifacts.createArtifact, {
+    createState = await c.env.runMutation(internal.artifacts.createArtifact, {
       artifactId,
       ownerId: auth.userId,
       storageId,
@@ -386,35 +645,101 @@ app.post("/v1/artifacts", async (c: AppContext) => {
     // Check if this is a quota exceeded error (ConvexError with QUOTA_EXCEEDED code)
     if (isQuotaExceededError(createError)) {
       // Emit paywall_hit event
-      await c.env.runMutation(internal.events.trackEvent, {
+      await trackHttpEvent(c, {
         type: "paywall_hit",
-        userId: auth.userId,
-        timestamp: Date.now(),
+        route,
+        requestId,
+        auth,
+        metadata: {
+          paywall_reason: "free_tier_limit",
+          ...buildArtifactPayloadMetadata(requestBytes),
+        },
       });
-      return jsonError(
+      await trackHttpEvent(c, {
+        type: "artifact_create_failed",
+        route,
+        requestId,
+        auth,
+        metadata: {
+          failure_reason: "quota_exceeded",
+          status_code: 402,
+          ...buildArtifactPayloadMetadata(requestBytes),
+        },
+      });
+      const response = jsonError(
         c,
         402,
         "Free tier limit reached. Upgrade to Pro for more artifacts at https://www.my-site.io/",
       );
+      await trackApiRequestCompleted(c, {
+        route,
+        requestId,
+        startedAt,
+        statusCode: response.status,
+        auth,
+        metadata: buildArtifactPayloadMetadata(requestBytes),
+      });
+      return response;
     }
 
+    await trackHttpEvent(c, {
+      type: "artifact_create_failed",
+      route,
+      requestId,
+      auth,
+      metadata: {
+        failure_reason: "internal_error",
+        status_code: 500,
+        ...buildArtifactPayloadMetadata(requestBytes),
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: 500,
+      auth,
+      metadata: buildArtifactPayloadMetadata(requestBytes),
+    });
     // Re-throw unknown errors
     throw createError;
   }
 
   // 9. Emit artifact_created event
-  await c.env.runMutation(internal.events.trackEvent, {
+  await trackHttpEvent(c, {
     type: "artifact_created",
-    userId: auth.userId,
+    route,
+    requestId,
+    auth,
     artifactId,
-    timestamp: Date.now(),
+    metadata: buildArtifactPayloadMetadata(requestBytes),
   });
+
+  if (createState?.isFirstArtifactCreated) {
+    await trackHttpEvent(c, {
+      type: "first_artifact_created",
+      route,
+      requestId,
+      auth,
+      artifactId,
+      metadata: buildArtifactPayloadMetadata(requestBytes),
+    });
+  }
 
   // 10. Return success response
   const siteUrl = process.env.CONVEX_SITE_URL || "";
   const url = `${siteUrl}/a/${artifactId}`;
-
-  return c.json({ id: artifactId, url }, 201);
+  const response = c.json({ id: artifactId, url }, 201);
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    artifactId,
+    metadata: buildArtifactPayloadMetadata(requestBytes),
+  });
+  return response;
 });
 
 // --- Helper: Check ConvexError code ---
@@ -533,20 +858,75 @@ async function handleStripeSubscriptionWebhook(
 
 // --- PUT /v1/artifacts/:id — Update artifact HTML ---
 app.put("/v1/artifacts/:id", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/artifacts/:id";
+  let requestBytes = 0;
+
   // 1. Authenticate
   const auth = await authenticateBearer(c);
   if (!auth) {
-    return jsonError(c, 401, "Unauthorized");
+    const response = jsonError(c, 401, "Unauthorized");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+      metadata: { request_bytes: requestBytes },
+    });
+    return response;
   }
 
   // 1b. Check per-API-key rate limit
   const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
-  if (rateLimited) return rateLimited;
+  if (rateLimited) {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+      metadata: {
+        rate_limit_scope: "api_key",
+        status_code: rateLimited.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: rateLimited.status,
+      auth,
+      metadata: { request_bytes: requestBytes },
+    });
+    return rateLimited;
+  }
 
   // 2–4. Resolve body (text/html pass-through or application/json → render)
   const result = await resolveHtmlBody(c);
-  if ("error" in result) return result.error;
+  if ("error" in result) {
+    await trackHttpEvent(c, {
+      type: "artifact_update_failed",
+      route,
+      requestId,
+      auth,
+      metadata: {
+        failure_reason: "invalid_body",
+        status_code: result.error.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: result.error.status,
+      auth,
+      metadata: { request_bytes: requestBytes },
+    });
+    return result.error;
+  }
   const body = result.html;
+  requestBytes = body.byteLength;
 
   const artifactId = c.req.param("id") as string;
 
@@ -572,40 +952,146 @@ app.put("/v1/artifacts/:id", async (c: AppContext) => {
 
     const code = getConvexErrorCode(updateError);
     if (code === "NOT_FOUND") {
-      return jsonError(c, 404, "Artifact not found");
+      await trackHttpEvent(c, {
+        type: "artifact_update_failed",
+        route,
+        requestId,
+        auth,
+        artifactId,
+        metadata: {
+          failure_reason: "not_found",
+          status_code: 404,
+          ...buildArtifactPayloadMetadata(requestBytes),
+        },
+      });
+      const response = jsonError(c, 404, "Artifact not found");
+      await trackApiRequestCompleted(c, {
+        route,
+        requestId,
+        startedAt,
+        statusCode: response.status,
+        auth,
+        artifactId,
+        metadata: buildArtifactPayloadMetadata(requestBytes),
+      });
+      return response;
     }
     if (code === "FORBIDDEN") {
-      return jsonError(c, 403, "Forbidden");
+      await trackHttpEvent(c, {
+        type: "artifact_update_failed",
+        route,
+        requestId,
+        auth,
+        artifactId,
+        metadata: {
+          failure_reason: "forbidden",
+          status_code: 403,
+          ...buildArtifactPayloadMetadata(requestBytes),
+        },
+      });
+      const response = jsonError(c, 403, "Forbidden");
+      await trackApiRequestCompleted(c, {
+        route,
+        requestId,
+        startedAt,
+        statusCode: response.status,
+        auth,
+        artifactId,
+        metadata: buildArtifactPayloadMetadata(requestBytes),
+      });
+      return response;
     }
+    await trackHttpEvent(c, {
+      type: "artifact_update_failed",
+      route,
+      requestId,
+      auth,
+      artifactId,
+      metadata: {
+        failure_reason: "internal_error",
+        status_code: 500,
+        ...buildArtifactPayloadMetadata(requestBytes),
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: 500,
+      auth,
+      artifactId,
+      metadata: buildArtifactPayloadMetadata(requestBytes),
+    });
     throw updateError;
   }
 
   // 7. Emit artifact_updated event
-  await c.env.runMutation(internal.events.trackEvent, {
+  await trackHttpEvent(c, {
     type: "artifact_updated",
-    userId: auth.userId,
+    route,
+    requestId,
+    auth,
     artifactId,
-    timestamp: Date.now(),
+    metadata: buildArtifactPayloadMetadata(requestBytes),
   });
 
   // 8. Return success response
   const siteUrl = process.env.CONVEX_SITE_URL || "";
   const url = `${siteUrl}/a/${artifactId}`;
-
-  return c.json({ id: artifactId, url, updated: true }, 200);
+  const response = c.json({ id: artifactId, url, updated: true }, 200);
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    artifactId,
+    metadata: buildArtifactPayloadMetadata(requestBytes),
+  });
+  return response;
 });
 
 // --- GET /v1/artifacts — List caller's artifacts ---
 app.get("/v1/artifacts", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/artifacts";
   // 1. Authenticate
   const auth = await authenticateBearer(c);
   if (!auth) {
-    return jsonError(c, 401, "Unauthorized");
+    const response = jsonError(c, 401, "Unauthorized");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
   }
 
   // 1b. Check per-API-key rate limit
   const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
-  if (rateLimited) return rateLimited;
+  if (rateLimited) {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+      metadata: {
+        rate_limit_scope: "api_key",
+        status_code: rateLimited.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: rateLimited.status,
+      auth,
+    });
+    return rateLimited;
+  }
 
   // 2. Query user's active artifacts
   const artifacts = await c.env.runQuery(internal.artifacts.listUserArtifacts, {
@@ -621,20 +1107,61 @@ app.get("/v1/artifacts", async (c: AppContext) => {
     updatedAt: a.updatedAt,
   }));
 
-  return c.json(result, 200);
+  const response = c.json(result, 200);
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    metadata: {
+      artifact_count: result.length,
+    },
+  });
+  return response;
 });
 
 // --- DELETE /v1/artifacts/:id — Soft-delete artifact ---
 app.delete("/v1/artifacts/:id", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/artifacts/:id";
   // 1. Authenticate
   const auth = await authenticateBearer(c);
   if (!auth) {
-    return jsonError(c, 401, "Unauthorized");
+    const response = jsonError(c, 401, "Unauthorized");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
   }
 
   // 1b. Check per-API-key rate limit
   const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
-  if (rateLimited) return rateLimited;
+  if (rateLimited) {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+      metadata: {
+        rate_limit_scope: "api_key",
+        status_code: rateLimited.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: rateLimited.status,
+      auth,
+    });
+    return rateLimited;
+  }
 
   const artifactId = c.req.param("id") as string;
 
@@ -652,24 +1179,93 @@ app.delete("/v1/artifacts/:id", async (c: AppContext) => {
   if (deleteError !== null) {
     const code = getConvexErrorCode(deleteError);
     if (code === "NOT_FOUND") {
-      return jsonError(c, 404, "Artifact not found");
+      await trackHttpEvent(c, {
+        type: "artifact_delete_failed",
+        route,
+        requestId,
+        auth,
+        artifactId,
+        metadata: {
+          failure_reason: "not_found",
+          status_code: 404,
+        },
+      });
+      const response = jsonError(c, 404, "Artifact not found");
+      await trackApiRequestCompleted(c, {
+        route,
+        requestId,
+        startedAt,
+        statusCode: response.status,
+        auth,
+        artifactId,
+      });
+      return response;
     }
     if (code === "FORBIDDEN") {
-      return jsonError(c, 403, "Forbidden");
+      await trackHttpEvent(c, {
+        type: "artifact_delete_failed",
+        route,
+        requestId,
+        auth,
+        artifactId,
+        metadata: {
+          failure_reason: "forbidden",
+          status_code: 403,
+        },
+      });
+      const response = jsonError(c, 403, "Forbidden");
+      await trackApiRequestCompleted(c, {
+        route,
+        requestId,
+        startedAt,
+        statusCode: response.status,
+        auth,
+        artifactId,
+      });
+      return response;
     }
+    await trackHttpEvent(c, {
+      type: "artifact_delete_failed",
+      route,
+      requestId,
+      auth,
+      artifactId,
+      metadata: {
+        failure_reason: "internal_error",
+        status_code: 500,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: 500,
+      auth,
+      artifactId,
+    });
     throw deleteError;
   }
 
   // 3. Emit artifact_deleted event
-  await c.env.runMutation(internal.events.trackEvent, {
+  await trackHttpEvent(c, {
     type: "artifact_deleted",
-    userId: auth.userId,
+    route,
+    requestId,
+    auth,
     artifactId,
-    timestamp: Date.now(),
   });
 
   // 4. Return success response
-  return c.json({ id: artifactId, deleted: true }, 200);
+  const response = c.json({ id: artifactId, deleted: true }, 200);
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    artifactId,
+  });
+  return response;
 });
 
 // --- Helper: Validate ADMIN_SECRET header ---

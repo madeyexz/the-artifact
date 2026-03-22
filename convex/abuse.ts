@@ -39,18 +39,14 @@ export const adminTakedown = internalMutation({
     }
 
     // Emit artifact_takedown event
-    await ctx.db.insert("events", {
+    await ctx.runMutation(internal.events.trackEvent, {
       type: "artifact_takedown",
       artifactId: args.artifactId,
-      metadata: { reason: args.reason },
-      timestamp: now,
-    });
-
-    // Forward to PostHog
-    await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
-      type: "artifact_takedown",
-      artifactId: args.artifactId,
-      metadata: { reason: args.reason },
+      metadata: {
+        reason: args.reason,
+        source_surface: "admin",
+        actor_type: "system",
+      },
       timestamp: now,
     });
   },
@@ -72,11 +68,25 @@ export const createAbuseReport = internalMutation({
   handler: async (ctx, args) => {
     const now = Date.now();
 
-    return await ctx.db.insert("abuseReports", {
+    const reportId = await ctx.db.insert("abuseReports", {
       artifactId: args.artifactId,
       reporterEmail: args.reporterEmail,
       reason: args.reason,
       createdAt: now,
     });
+
+    await ctx.runMutation(internal.events.trackEvent, {
+      type: "abuse_report_submitted",
+      artifactId: args.artifactId,
+      metadata: {
+        source_surface: "admin",
+        actor_type: "system",
+        reporter_email_domain: args.reporterEmail.split("@")[1] ?? undefined,
+        reason: args.reason,
+      },
+      timestamp: now,
+    });
+
+    return reportId;
   },
 });

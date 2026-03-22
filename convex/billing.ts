@@ -4,6 +4,7 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { FREE_TIER_TTL_MS } from "./artifacts";
+import { buildUserActorId } from "./analytics";
 
 const ARTIFACT_BATCH_SIZE = 100;
 type StripeSubscriptionEventType =
@@ -96,15 +97,14 @@ async function emitPlanUpgrade(
   userId: Id<"users">,
   now: number,
 ) {
-  await ctx.db.insert("events", {
+  await ctx.runMutation(internal.events.trackEvent, {
     type: "plan_upgraded",
     userId,
-    timestamp: now,
-  });
-
-  await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
-    type: "plan_upgraded",
-    userId,
+    actorId: buildUserActorId(userId),
+    metadata: {
+      source_surface: "billing",
+      actor_type: "signed_in_user",
+    },
     timestamp: now,
   });
 }
@@ -187,6 +187,17 @@ export const syncStripeSubscription = internalMutation({
         updatedAt: now,
       });
       await setArtifactExpirations(ctx, user._id, now);
+      await ctx.runMutation(internal.events.trackEvent, {
+        type: "subscription_cancelled",
+        userId: user._id,
+        actorId: buildUserActorId(user._id),
+        metadata: {
+          source_surface: "billing",
+          actor_type: "signed_in_user",
+          stripe_event_type: args.eventType,
+        },
+        timestamp: now,
+      });
     } else {
       await ctx.db.patch(user._id, {
         updatedAt: now,

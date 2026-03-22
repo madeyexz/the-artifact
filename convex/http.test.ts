@@ -475,6 +475,7 @@ describe("POST /v1/artifacts", () => {
   it("emits artifact_created event on successful creation", async () => {
     const t = convexTest(schema, modules);
     const { userId, apiKey } = await seedUser(t);
+    const html = "<h1>Event test</h1>";
 
     const response = await t.fetch("/v1/artifacts", {
       method: "POST",
@@ -482,7 +483,7 @@ describe("POST /v1/artifacts", () => {
         "Content-Type": "text/html",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: "<h1>Event test</h1>",
+      body: html,
     });
     const { id } = await response.json();
 
@@ -495,6 +496,43 @@ describe("POST /v1/artifacts", () => {
     expect(createdEvents).toHaveLength(1);
     expect(createdEvents[0].userId).toEqual(userId);
     expect(createdEvents[0].artifactId).toBe(id);
+    expect(createdEvents[0].metadata).toMatchObject({
+      source_surface: "api",
+      actor_type: "api_key_actor",
+      artifact_size_bucket: "tiny",
+      request_bytes: html.length,
+    });
+  });
+
+  it("emits first_artifact_created only for the owner's first artifact", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/html",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: "<h1>First</h1>",
+    });
+
+    await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/html",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: "<h1>Second</h1>",
+    });
+
+    const events = await t.run(async (ctx) => {
+      return await ctx.db.query("events").collect();
+    });
+    const firstCreatedEvents = events.filter(
+      (event) => event.type === "first_artifact_created",
+    );
+    expect(firstCreatedEvents).toHaveLength(1);
   });
 
   it("sets expiresAt for free user artifacts (24h TTL)", async () => {

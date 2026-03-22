@@ -250,6 +250,45 @@ describe("GET /a/:id — Artifact Serving", () => {
     const viewedEvents = events.filter((e) => e.type === "artifact_viewed");
     expect(viewedEvents).toHaveLength(1);
     expect(viewedEvents[0].artifactId).toBe(artifactId);
+    expect(viewedEvents[0].metadata).toMatchObject({
+      source_surface: "public_artifact",
+      actor_type: "anonymous_web",
+      artifact_size_bucket: "tiny",
+    });
+    vi.useRealTimers();
+  });
+
+  it("emits first_artifact_viewed only on the first public view for an owner", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    const { userId } = await seedUser(t);
+    const { artifactId: firstArtifactId } = await seedArtifact(t, userId, {
+      artifactId: "first-view",
+    });
+    const { artifactId: secondArtifactId } = await seedArtifact(t, userId, {
+      artifactId: "second-view",
+    });
+
+    await t.fetch(`/a/${firstArtifactId}`, { method: "GET" });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    await t.fetch(`/a/${secondArtifactId}`, { method: "GET" });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const events = await t.run(async (ctx) => {
+      return await ctx.db.query("events").collect();
+    });
+    const firstViewedEvents = events.filter(
+      (event) => event.type === "first_artifact_viewed",
+    );
+    expect(firstViewedEvents).toHaveLength(1);
+    expect(firstViewedEvents[0].artifactId).toBe(firstArtifactId);
+    expect(firstViewedEvents[0].userId).toBe(userId);
+    expect(firstViewedEvents[0].metadata).toMatchObject({
+      source_surface: "public_artifact",
+      actor_type: "signed_in_user",
+      viewer_actor_type: "anonymous_web",
+      artifact_size_bucket: "tiny",
+    });
     vi.useRealTimers();
   });
 

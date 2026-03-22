@@ -2,6 +2,11 @@ import { ConvexError } from "convex/values";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
+import {
+  bucketArtifactSize,
+  buildUserActorId,
+  mergeAnalyticsMetadata,
+} from "./analytics";
 
 const ARTIFACT_ID_LENGTH = 8;
 const ARTIFACT_ID_CHARS =
@@ -65,6 +70,12 @@ export const createArtifact = internalMutation({
     plan: v.string(),
   },
   handler: async (ctx, args) => {
+    const existingArtifacts = await ctx.db
+      .query("artifacts")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
+      .take(1);
+    const isFirstArtifactCreated = existingArtifacts.length === 0;
+
     // Transactional quota check: count and insert in the same transaction
     if (args.plan === "free") {
       const now = Date.now();
@@ -87,7 +98,7 @@ export const createArtifact = internalMutation({
     }
 
     const now = Date.now();
-    return await ctx.db.insert("artifacts", {
+    await ctx.db.insert("artifacts", {
       artifactId: args.artifactId,
       ownerId: args.ownerId,
       storageId: args.storageId,
@@ -96,6 +107,10 @@ export const createArtifact = internalMutation({
       expiresAt: args.expiresAt,
       viewCount: 0,
     });
+
+    return {
+      isFirstArtifactCreated,
+    };
   },
 });
 
@@ -219,6 +234,7 @@ export const softDeleteArtifact = internalMutation({
 export const recordView = internalMutation({
   args: {
     artifactId: v.string(),
+    artifactSizeBytes: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const artifact = await ctx.db
@@ -230,7 +246,20 @@ export const recordView = internalMutation({
       return;
     }
 
+    let isFirstArtifactViewed = artifact.viewCount === 0;
+    if (isFirstArtifactViewed) {
+      for await (const ownerArtifact of ctx.db
+        .query("artifacts")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", artifact.ownerId))) {
+        if (ownerArtifact._id !== artifact._id && ownerArtifact.viewCount > 0) {
+          isFirstArtifactViewed = false;
+          break;
+        }
+      }
+    }
+
     const now = Date.now();
+    const artifactSizeBucket = bucketArtifactSize(args.artifactSizeBytes);
 
     // Increment view count and update lastViewedAt
     await ctx.db.patch(artifact._id, {
@@ -238,18 +267,35 @@ export const recordView = internalMutation({
       lastViewedAt: now,
     });
 
-    // Emit artifact_viewed event
-    await ctx.db.insert("events", {
+    await ctx.runMutation(internal.events.trackEvent, {
       type: "artifact_viewed",
       artifactId: args.artifactId,
+      metadata: mergeAnalyticsMetadata(
+        {
+          source_surface: "public_artifact",
+          actor_type: "anonymous_web",
+        },
+        { artifact_size_bucket: artifactSizeBucket },
+      ),
       timestamp: now,
     });
 
-    // Forward to PostHog
-    await ctx.scheduler.runAfter(0, internal.posthog.forwardEventToPostHog, {
-      type: "artifact_viewed",
-      artifactId: args.artifactId,
-      timestamp: now,
-    });
+    if (isFirstArtifactViewed) {
+      await ctx.runMutation(internal.events.trackEvent, {
+        type: "first_artifact_viewed",
+        userId: artifact.ownerId,
+        actorId: buildUserActorId(artifact.ownerId),
+        artifactId: args.artifactId,
+        metadata: mergeAnalyticsMetadata(
+          {
+            source_surface: "public_artifact",
+            actor_type: "signed_in_user",
+            viewer_actor_type: "anonymous_web",
+          },
+          { artifact_size_bucket: artifactSizeBucket },
+        ),
+        timestamp: now,
+      });
+    }
   },
 });

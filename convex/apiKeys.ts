@@ -1,7 +1,9 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import { mutation, type MutationCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { generateApiKey, hashApiKey } from "./apiKeyUtils";
+import { buildUserActorId } from "./analytics";
 
 function getIdentityEmail(identity: {
   email?: string | null;
@@ -53,7 +55,22 @@ async function getOrCreateCurrentUser(
     });
   }
 
-  return { identity, user };
+  const isNewUser = existing.createdAt === undefined;
+
+  if (isNewUser) {
+    await ctx.runMutation(internal.events.trackEvent, {
+      type: "signup_verified",
+      userId: user._id,
+      actorId: buildUserActorId(user._id),
+      metadata: {
+        source_surface: "dashboard",
+        actor_type: "signed_in_user",
+      },
+      timestamp: now,
+    });
+  }
+
+  return { identity, user, isNewUser };
 }
 
 export const generate = mutation({
@@ -77,6 +94,17 @@ export const generate = mutation({
       updatedAt: now,
     });
 
+    await ctx.runMutation(internal.events.trackEvent, {
+      type: "api_key_issued",
+      userId: user._id,
+      actorId: buildUserActorId(user._id),
+      metadata: {
+        source_surface: "dashboard",
+        actor_type: "signed_in_user",
+      },
+      timestamp: now,
+    });
+
     return { success: true, apiKey };
   },
 });
@@ -93,6 +121,17 @@ export const regenerate = mutation({
     await ctx.db.patch(user._id, {
       apiKeyHash,
       updatedAt: now,
+    });
+
+    await ctx.runMutation(internal.events.trackEvent, {
+      type: "api_key_regenerated",
+      userId: user._id,
+      actorId: buildUserActorId(user._id),
+      metadata: {
+        source_surface: "dashboard",
+        actor_type: "signed_in_user",
+      },
+      timestamp: now,
     });
 
     return { success: true, apiKey };
