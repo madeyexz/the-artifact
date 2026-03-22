@@ -123,21 +123,23 @@ describe("POST /v1/artifacts", () => {
 
   // --- Content-Type Tests ---
 
-  it("returns 415 with wrong Content-Type (application/json)", async () => {
+  it("returns 415 with wrong Content-Type (text/plain)", async () => {
     const t = convexTest(schema, modules);
     const { apiKey } = await seedUser(t);
 
     const response = await t.fetch("/v1/artifacts", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": "text/plain",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: '{"html": "<h1>Hello</h1>"}',
+      body: "hello",
     });
     expect(response.status).toBe(415);
     const body = await response.json();
-    expect(body).toEqual({ error: "Content-Type must be text/html" });
+    expect(body).toEqual({
+      error: "Content-Type must be text/html or application/json",
+    });
   });
 
   it("returns 415 with missing Content-Type", async () => {
@@ -153,7 +155,9 @@ describe("POST /v1/artifacts", () => {
     });
     expect(response.status).toBe(415);
     const body = await response.json();
-    expect(body).toEqual({ error: "Content-Type must be text/html" });
+    expect(body).toEqual({
+      error: "Content-Type must be text/html or application/json",
+    });
   });
 
   it("accepts Content-Type text/html without charset", async () => {

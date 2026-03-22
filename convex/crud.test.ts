@@ -112,14 +112,16 @@ describe("PUT /v1/artifacts/:id", () => {
     const response = await t.fetch("/v1/artifacts/someid", {
       method: "PUT",
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": "text/plain",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: '{"html": "<h1>Hello</h1>"}',
+      body: "hello",
     });
     expect(response.status).toBe(415);
     const body = await response.json();
-    expect(body).toEqual({ error: "Content-Type must be text/html" });
+    expect(body).toEqual({
+      error: "Content-Type must be text/html or application/json",
+    });
   });
 
   // --- VAL-API-040: Empty body returns 400 ---

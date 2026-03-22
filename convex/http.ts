@@ -11,6 +11,7 @@ import {
   MAX_PAYLOAD_SIZE,
   FREE_TIER_TTL_MS,
 } from "./artifacts";
+import { validateSpec, renderSpec } from "./jsonRender";
 import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
@@ -75,6 +76,89 @@ app.options("/v1/*", (c) => {
 // --- Helper: JSON error response ---
 function jsonError(c: AppContext, status: number, message: string) {
   return c.json({ error: message }, status as Parameters<typeof c.json>[1]);
+}
+
+/** Check whether the Content-Type is text/html. */
+function isHtmlContentType(ct: string | undefined): boolean {
+  return !!ct && ct.toLowerCase().startsWith("text/html");
+}
+
+/** Check whether the Content-Type is application/json. */
+function isJsonContentType(ct: string | undefined): boolean {
+  return !!ct && ct.toLowerCase().startsWith("application/json");
+}
+
+/**
+ * Resolve the request body to an HTML ArrayBuffer.
+ * - text/html  → pass through
+ * - application/json → validate as json-render spec, render to HTML
+ *
+ * Returns { html: ArrayBuffer } on success or { error: Response } on failure.
+ */
+async function resolveHtmlBody(
+  c: AppContext,
+): Promise<{ html: ArrayBuffer } | { error: ReturnType<typeof jsonError> }> {
+  const contentType = c.req.header("Content-Type");
+
+  if (isHtmlContentType(contentType)) {
+    const body = await c.req.arrayBuffer();
+    if (!body || body.byteLength === 0) {
+      return { error: jsonError(c, 400, "Request body must not be empty") };
+    }
+    if (body.byteLength > MAX_PAYLOAD_SIZE) {
+      return {
+        error: jsonError(
+          c,
+          413,
+          `Payload too large. Maximum size is ${MAX_PAYLOAD_SIZE} bytes`,
+        ),
+      };
+    }
+    return { html: body };
+  }
+
+  if (isJsonContentType(contentType)) {
+    // Read raw text first (so we can give good parse errors)
+    const rawText = await c.req.text();
+    if (!rawText || rawText.trim().length === 0) {
+      return { error: jsonError(c, 400, "Request body must not be empty") };
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return { error: jsonError(c, 400, "Invalid JSON body") };
+    }
+
+    // Validate + render
+    let htmlString: string;
+    try {
+      const spec = validateSpec(parsed);
+      htmlString = renderSpec(spec);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Invalid spec";
+      return { error: jsonError(c, 400, msg) };
+    }
+
+    // Enforce size limit on the *rendered* HTML
+    const encoder = new TextEncoder();
+    const htmlBytes = encoder.encode(htmlString);
+    if (htmlBytes.byteLength > MAX_PAYLOAD_SIZE) {
+      return {
+        error: jsonError(
+          c,
+          413,
+          `Payload too large. Maximum size is ${MAX_PAYLOAD_SIZE} bytes`,
+        ),
+      };
+    }
+    return { html: htmlBytes.buffer as ArrayBuffer };
+  }
+
+  return {
+    error: jsonError(c, 415, "Content-Type must be text/html or application/json"),
+  };
 }
 
 // --- Helper: Authenticate Bearer token ---
@@ -269,26 +353,10 @@ app.post("/v1/artifacts", async (c: AppContext) => {
   const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
   if (rateLimited) return rateLimited;
 
-  // 2. Validate Content-Type
-  const contentType = c.req.header("Content-Type");
-  if (!contentType || !contentType.toLowerCase().startsWith("text/html")) {
-    return jsonError(c, 415, "Content-Type must be text/html");
-  }
-
-  // 3. Read body
-  const body = await c.req.arrayBuffer();
-  if (!body || body.byteLength === 0) {
-    return jsonError(c, 400, "Request body must not be empty");
-  }
-
-  // 4. Enforce size limit
-  if (body.byteLength > MAX_PAYLOAD_SIZE) {
-    return jsonError(
-      c,
-      413,
-      `Payload too large. Maximum size is ${MAX_PAYLOAD_SIZE} bytes`,
-    );
-  }
+  // 2–4. Resolve body (text/html pass-through or application/json → render)
+  const result = await resolveHtmlBody(c);
+  if ("error" in result) return result.error;
+  const body = result.html;
 
   // 5. Generate artifact ID
   const artifactId = generateArtifactId();
@@ -480,26 +548,10 @@ app.put("/v1/artifacts/:id", async (c: AppContext) => {
   const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
   if (rateLimited) return rateLimited;
 
-  // 2. Validate Content-Type
-  const contentType = c.req.header("Content-Type");
-  if (!contentType || !contentType.toLowerCase().startsWith("text/html")) {
-    return jsonError(c, 415, "Content-Type must be text/html");
-  }
-
-  // 3. Read body
-  const body = await c.req.arrayBuffer();
-  if (!body || body.byteLength === 0) {
-    return jsonError(c, 400, "Request body must not be empty");
-  }
-
-  // 4. Enforce size limit
-  if (body.byteLength > MAX_PAYLOAD_SIZE) {
-    return jsonError(
-      c,
-      413,
-      `Payload too large. Maximum size is ${MAX_PAYLOAD_SIZE} bytes`,
-    );
-  }
+  // 2–4. Resolve body (text/html pass-through or application/json → render)
+  const result = await resolveHtmlBody(c);
+  if ("error" in result) return result.error;
+  const body = result.html;
 
   const artifactId = c.req.param("id") as string;
 
