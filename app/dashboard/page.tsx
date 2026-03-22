@@ -514,7 +514,7 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
               }}
               className="mt-3 w-full text-sm px-3 py-2 bg-site-blue text-white rounded-md hover:bg-site-blue-bright transition-colors font-medium"
             >
-              {copiedCmd ? "Copied!" : "Copy command"}
+              {copiedCmd ? "Copied!" : "Copy prompt"}
             </button>
           </div>
         </div>
