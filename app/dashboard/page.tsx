@@ -488,7 +488,31 @@ export default function DashboardPage() {
             </div>
             <button
               onClick={() => {
-                const cmd = `curl -X POST ${SITE_URL}/v1/artifacts -H "Authorization: Bearer ${newApiKey ?? "your_artifact_api_key"}" -H "Content-Type: text/html" -d '<h1>Hello!</h1>'`;
+                const apiKey = newApiKey ?? "your_artifact_api_key";
+                const cmd = `# my-site.io — Publish HTML to a live public URL
+# Docs: https://my-site.io/docs
+#
+# CREATE: POST /v1/artifacts  → returns { "id": "...", "url": "https://..." }
+# UPDATE: PUT /v1/artifacts/:id  → same response shape, URL stays the same
+# LIST:   GET /v1/artifacts  → returns array of your artifacts
+# DELETE: DELETE /v1/artifacts/:id
+#
+# Tips:
+# - Write HTML to a temp file first, then use -d @file.html to avoid shell escaping issues.
+# - Generate a complete HTML page (with <html>, <head>, <body>), not just a fragment.
+# - The response JSON contains the public "url" — show it to the user.
+# - You can also send Content-Type: application/json with a json-render spec (see docs for catalog components).
+
+curl -X POST ${SITE_URL}/v1/artifacts \\
+  -H "Authorization: Bearer ${apiKey}" \\
+  -H "Content-Type: text/html" \\
+  -d @- <<'HTMLEOF'
+<html>
+<body>
+  <h1>Hello World</h1>
+</body>
+</html>
+HTMLEOF`;
                 void navigator.clipboard.writeText(cmd).then(() => {
                   setCopiedCmd(true);
                   setTimeout(() => setCopiedCmd(false), 2000);
