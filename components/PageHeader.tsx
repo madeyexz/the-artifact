@@ -7,9 +7,13 @@ import { usePathname } from "next/navigation";
 export function PageHeader({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
 
+  const isAuthenticated = pathname === "/dashboard";
+
   const navLinks = [
+    { href: "/", label: "home" },
     { href: "/docs", label: "docs" },
     { href: "/dashboard", label: "dashboard" },
+    ...(!isAuthenticated ? [{ href: "/auth", label: "sign in" }] : []),
   ];
 
   return (
