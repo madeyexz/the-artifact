@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageHeader } from "@/components/PageHeader";
 
 export const metadata: Metadata = {
   title: "API Documentation — my-site.io",
@@ -12,7 +13,7 @@ const API_BASE =
 
 function CodeBlock({ children }: { children: string }) {
   return (
-    <pre className="bg-gray-900 text-gray-100 rounded-lg p-4 overflow-x-auto text-sm leading-relaxed">
+    <pre className="bg-site-bg-elevated border border-site-border rounded-lg p-4 overflow-x-auto text-sm leading-relaxed text-site-text">
       <code>{children}</code>
     </pre>
   );
@@ -38,37 +39,37 @@ function EndpointSection({
   notes?: string;
 }) {
   const methodColors: Record<string, string> = {
-    POST: "bg-green-100 text-green-800",
-    PUT: "bg-blue-100 text-blue-800",
-    GET: "bg-purple-100 text-purple-800",
-    DELETE: "bg-red-100 text-red-800",
+    POST: "bg-green-900/40 text-site-green border border-green-800/50",
+    PUT: "bg-blue-900/40 text-site-blue-bright border border-blue-800/50",
+    GET: "bg-purple-900/40 text-purple-400 border border-purple-800/50",
+    DELETE: "bg-red-900/40 text-red-400 border border-red-800/50",
   };
 
   return (
     <section id={id} className="scroll-mt-8">
       <div className="flex items-center gap-3 mb-3">
         <span
-          className={`text-xs font-bold px-2 py-1 rounded ${methodColors[method] ?? "bg-gray-100 text-gray-800"}`}
+          className={`text-xs font-bold px-2 py-1 rounded ${methodColors[method] ?? "bg-site-bg-elevated text-site-text-muted"}`}
         >
           {method}
         </span>
-        <code className="text-base font-mono text-gray-900">{path}</code>
+        <code className="text-base font-mono text-site-text">{path}</code>
       </div>
-      <h3 className="text-lg font-semibold text-gray-900 mb-2">{title}</h3>
-      <p className="text-gray-600 mb-4">{description}</p>
+      <h3 className="text-lg font-semibold text-site-text mb-2">{title}</h3>
+      <p className="text-site-text-muted mb-4">{description}</p>
 
-      <h4 className="text-sm font-semibold text-gray-700 mb-2">
+      <h4 className="text-sm font-semibold text-site-text-dim mb-2">
         Example Request
       </h4>
       <CodeBlock>{curlExample}</CodeBlock>
 
-      <h4 className="text-sm font-semibold text-gray-700 mt-4 mb-2">
+      <h4 className="text-sm font-semibold text-site-text-dim mt-4 mb-2">
         Example Response
       </h4>
       <CodeBlock>{responseExample}</CodeBlock>
 
       {notes && (
-        <p className="text-sm text-gray-500 mt-3">{notes}</p>
+        <p className="text-sm text-site-text-dim mt-3">{notes}</p>
       )}
     </section>
   );
@@ -77,54 +78,27 @@ function EndpointSection({
 export default function DocsPage() {
   return (
     <>
-      {/* Navigation Header */}
-      <header className="border-b border-gray-200 bg-white">
-        <nav className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="text-lg font-bold text-gray-900">
-            my-site.io
-          </Link>
-          <div className="flex items-center gap-6">
-            <Link
-              href="/docs"
-              className="text-sm text-gray-900 font-medium transition-colors"
-            >
-              Docs
-            </Link>
-            <Link
-              href="/dashboard"
-              className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/auth"
-              className="text-sm bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors"
-            >
-              Sign Up
-            </Link>
-          </div>
-        </nav>
-      </header>
+      <PageHeader />
 
       <main className="max-w-4xl mx-auto px-6 py-12">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
+        <h1 className="text-3xl font-bold text-site-text mb-2">
           API Documentation
         </h1>
-        <p className="text-gray-600 mb-10">
+        <p className="text-site-text-muted mb-10">
           Everything you need to create, update, list, and delete hosted HTML
           artifacts via the my-site.io REST API.
         </p>
 
         {/* Table of Contents */}
-        <nav className="mb-12 p-4 bg-gray-50 rounded-lg border border-gray-200">
-          <h2 className="text-sm font-semibold text-gray-700 mb-3">
+        <nav className="mb-12 p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+          <h2 className="text-sm font-semibold text-site-text-dim mb-3">
             On This Page
           </h2>
           <ul className="space-y-1 text-sm">
             <li>
               <a
                 href="#authentication"
-                className="text-blue-600 hover:underline"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
               >
                 Authentication
               </a>
@@ -132,7 +106,7 @@ export default function DocsPage() {
             <li>
               <a
                 href="#create-artifact"
-                className="text-blue-600 hover:underline"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
               >
                 POST /v1/artifacts — Create Artifact
               </a>
@@ -140,7 +114,7 @@ export default function DocsPage() {
             <li>
               <a
                 href="#update-artifact"
-                className="text-blue-600 hover:underline"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
               >
                 PUT /v1/artifacts/:id — Update Artifact
               </a>
@@ -148,7 +122,7 @@ export default function DocsPage() {
             <li>
               <a
                 href="#list-artifacts"
-                className="text-blue-600 hover:underline"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
               >
                 GET /v1/artifacts — List Artifacts
               </a>
@@ -156,7 +130,7 @@ export default function DocsPage() {
             <li>
               <a
                 href="#delete-artifact"
-                className="text-blue-600 hover:underline"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
               >
                 DELETE /v1/artifacts/:id — Delete Artifact
               </a>
@@ -164,7 +138,7 @@ export default function DocsPage() {
             <li>
               <a
                 href="#error-responses"
-                className="text-blue-600 hover:underline"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
               >
                 Error Responses
               </a>
@@ -174,19 +148,19 @@ export default function DocsPage() {
 
         {/* Authentication Section */}
         <section id="authentication" className="mb-12 scroll-mt-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">
+          <h2 className="text-2xl font-bold text-site-text mb-4">
             Authentication
           </h2>
-          <p className="text-gray-600 mb-4">
+          <p className="text-site-text-muted mb-4">
             All API requests require a Bearer token in the{" "}
-            <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm font-mono">
+            <code className="bg-site-bg-elevated px-1.5 py-0.5 rounded text-sm font-mono border border-site-border">
               Authorization
             </code>{" "}
             header. Here&apos;s how to get your API key:
           </p>
-          <ol className="list-decimal pl-6 text-gray-700 space-y-2 mb-6">
+          <ol className="list-decimal pl-6 text-site-text-muted space-y-2 mb-6">
             <li>
-              <Link href="/auth" className="text-blue-600 hover:underline">
+              <Link href="/auth" className="text-site-blue hover:underline">
                 Sign in with GitHub
               </Link>{" "}
               to create or access your dashboard account.
@@ -195,7 +169,7 @@ export default function DocsPage() {
               Open the{" "}
               <Link
                 href="/dashboard"
-                className="text-blue-600 hover:underline"
+                className="text-site-blue hover:underline"
               >
                 dashboard
               </Link>{" "}
@@ -203,38 +177,38 @@ export default function DocsPage() {
             </li>
             <li>
               Generate your API key from the dashboard. It is displayed{" "}
-              <strong>once</strong>, so copy it and store it securely.
+              <strong className="text-site-text">once</strong>, so copy it and store it securely.
             </li>
             <li>
               If you lose your key, regenerate it from the{" "}
               <Link
                 href="/dashboard"
-                className="text-blue-600 hover:underline"
+                className="text-site-blue hover:underline"
               >
                 dashboard
               </Link>
               . Regenerating invalidates the old key.
             </li>
           </ol>
-          <p className="text-gray-600 mb-3">
+          <p className="text-site-text-muted mb-3">
             Include your key in every request:
           </p>
           <CodeBlock>
             {`Authorization: Bearer msa_your_api_key`}
           </CodeBlock>
-          <p className="text-sm text-gray-500 mt-3">
+          <p className="text-sm text-site-text-dim mt-3">
             API keys are prefixed with{" "}
-            <code className="bg-gray-100 px-1 py-0.5 rounded text-xs font-mono">
+            <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
               msa_
             </code>{" "}
             and should be kept secret. Never commit them to source control.
           </p>
         </section>
 
-        <hr className="border-gray-200 mb-12" />
+        <hr className="border-site-border mb-12" />
 
         {/* Endpoints */}
-        <h2 className="text-2xl font-bold text-gray-900 mb-8">Endpoints</h2>
+        <h2 className="text-2xl font-bold text-site-text mb-8">Endpoints</h2>
 
         <div className="space-y-12">
           {/* POST /v1/artifacts */}
@@ -310,47 +284,47 @@ export default function DocsPage() {
           />
         </div>
 
-        <hr className="border-gray-200 my-12" />
+        <hr className="border-site-border my-12" />
 
         {/* Error Responses */}
         <section id="error-responses" className="mb-12 scroll-mt-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">
+          <h2 className="text-2xl font-bold text-site-text mb-4">
             Error Responses
           </h2>
-          <p className="text-gray-600 mb-6">
+          <p className="text-site-text-muted mb-6">
             All errors return JSON with an{" "}
-            <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm font-mono">
+            <code className="bg-site-bg-elevated px-1.5 py-0.5 rounded text-sm font-mono border border-site-border">
               error
             </code>{" "}
             field describing what went wrong.
           </p>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm border border-gray-200 rounded-lg">
+            <table className="w-full text-sm border border-site-border rounded-lg">
               <thead>
-                <tr className="bg-gray-50">
-                  <th className="text-left px-4 py-3 font-semibold text-gray-700 border-b border-gray-200">
+                <tr className="bg-site-bg-elevated">
+                  <th className="text-left px-4 py-3 font-semibold text-site-text-dim border-b border-site-border">
                     Status Code
                   </th>
-                  <th className="text-left px-4 py-3 font-semibold text-gray-700 border-b border-gray-200">
+                  <th className="text-left px-4 py-3 font-semibold text-site-text-dim border-b border-site-border">
                     Meaning
                   </th>
-                  <th className="text-left px-4 py-3 font-semibold text-gray-700 border-b border-gray-200">
+                  <th className="text-left px-4 py-3 font-semibold text-site-text-dim border-b border-site-border">
                     When It Happens
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="divide-y divide-site-border">
                 <tr>
                   <td className="px-4 py-3">
-                    <code className="bg-red-50 text-red-700 px-1.5 py-0.5 rounded font-mono text-xs">
+                    <code className="bg-red-900/30 text-red-400 px-1.5 py-0.5 rounded font-mono text-xs">
                       401
                     </code>
                   </td>
-                  <td className="px-4 py-3 text-gray-700">Unauthorized</td>
-                  <td className="px-4 py-3 text-gray-600">
+                  <td className="px-4 py-3 text-site-text-muted">Unauthorized</td>
+                  <td className="px-4 py-3 text-site-text-dim">
                     Missing, invalid, or malformed{" "}
-                    <code className="bg-gray-100 px-1 py-0.5 rounded text-xs font-mono">
+                    <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
                       Authorization
                     </code>{" "}
                     header.
@@ -358,46 +332,46 @@ export default function DocsPage() {
                 </tr>
                 <tr>
                   <td className="px-4 py-3">
-                    <code className="bg-yellow-50 text-yellow-700 px-1.5 py-0.5 rounded font-mono text-xs">
+                    <code className="bg-yellow-900/30 text-yellow-400 px-1.5 py-0.5 rounded font-mono text-xs">
                       402
                     </code>
                   </td>
-                  <td className="px-4 py-3 text-gray-700">
+                  <td className="px-4 py-3 text-site-text-muted">
                     Payment Required
                   </td>
-                  <td className="px-4 py-3 text-gray-600">
+                  <td className="px-4 py-3 text-site-text-dim">
                     Free tier artifact limit reached. Upgrade to Pro for more
                     artifacts.
                   </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3">
-                    <code className="bg-orange-50 text-orange-700 px-1.5 py-0.5 rounded font-mono text-xs">
+                    <code className="bg-orange-900/30 text-orange-400 px-1.5 py-0.5 rounded font-mono text-xs">
                       413
                     </code>
                   </td>
-                  <td className="px-4 py-3 text-gray-700">
+                  <td className="px-4 py-3 text-site-text-muted">
                     Payload Too Large
                   </td>
-                  <td className="px-4 py-3 text-gray-600">
+                  <td className="px-4 py-3 text-site-text-dim">
                     HTML body exceeds the maximum size limit (5 MB).
                   </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3">
-                    <code className="bg-orange-50 text-orange-700 px-1.5 py-0.5 rounded font-mono text-xs">
+                    <code className="bg-orange-900/30 text-orange-400 px-1.5 py-0.5 rounded font-mono text-xs">
                       415
                     </code>
                   </td>
-                  <td className="px-4 py-3 text-gray-700">
+                  <td className="px-4 py-3 text-site-text-muted">
                     Unsupported Media Type
                   </td>
-                  <td className="px-4 py-3 text-gray-600">
-                    <code className="bg-gray-100 px-1 py-0.5 rounded text-xs font-mono">
+                  <td className="px-4 py-3 text-site-text-dim">
+                    <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
                       Content-Type
                     </code>{" "}
                     is not{" "}
-                    <code className="bg-gray-100 px-1 py-0.5 rounded text-xs font-mono">
+                    <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
                       text/html
                     </code>
                     .
@@ -405,16 +379,16 @@ export default function DocsPage() {
                 </tr>
                 <tr>
                   <td className="px-4 py-3">
-                    <code className="bg-red-50 text-red-700 px-1.5 py-0.5 rounded font-mono text-xs">
+                    <code className="bg-red-900/30 text-red-400 px-1.5 py-0.5 rounded font-mono text-xs">
                       429
                     </code>
                   </td>
-                  <td className="px-4 py-3 text-gray-700">
+                  <td className="px-4 py-3 text-site-text-muted">
                     Too Many Requests
                   </td>
-                  <td className="px-4 py-3 text-gray-600">
+                  <td className="px-4 py-3 text-site-text-dim">
                     Per-API-key rate limit exceeded. Check the{" "}
-                    <code className="bg-gray-100 px-1 py-0.5 rounded text-xs font-mono">
+                    <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
                       Retry-After
                     </code>{" "}
                     header for when to retry.
@@ -424,7 +398,7 @@ export default function DocsPage() {
             </table>
           </div>
 
-          <h3 className="text-base font-semibold text-gray-700 mt-6 mb-2">
+          <h3 className="text-base font-semibold text-site-text-dim mt-6 mb-2">
             Example Error Response
           </h3>
           <CodeBlock>
@@ -435,12 +409,12 @@ export default function DocsPage() {
         </section>
 
         {/* Acceptable Use Policy Link */}
-        <section className="mb-12 p-4 bg-gray-50 rounded-lg border border-gray-200">
-          <p className="text-sm text-gray-600">
+        <section className="mb-12 p-4 bg-site-bg-elevated rounded-lg border border-site-border">
+          <p className="text-sm text-site-text-muted">
             By using the my-site.io API, you agree to our{" "}
             <Link
               href="/policy"
-              className="text-blue-600 hover:underline font-medium"
+              className="text-site-blue hover:underline font-medium"
             >
               Acceptable Use Policy
             </Link>
