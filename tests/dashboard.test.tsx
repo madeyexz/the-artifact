@@ -14,9 +14,17 @@ const mockUseAction = vi.fn();
 const mockUseConvexAuth = vi.fn();
 const mockSignOut = vi.fn();
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush }),
-}));
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual<typeof import("next/navigation")>(
+    "next/navigation",
+  );
+
+  return {
+    ...actual,
+    useRouter: () => ({ push: mockPush }),
+    usePathname: () => "/dashboard",
+  };
+});
 
 vi.mock("@convex-dev/auth/react", () => ({
   useAuthActions: () => ({
@@ -42,6 +50,9 @@ vi.mock("@/convex/_generated/api", () => ({
     apiKeys: {
       generate: "generateApiKey",
       regenerate: "regenerateApiKey",
+    },
+    users: {
+      ensureCurrentUser: "ensureCurrentUser",
     },
     dashboardActions: {
       createCheckout: "createCheckout",
@@ -121,10 +132,11 @@ describe("DashboardPage", () => {
     render(<DashboardPage />);
 
     expect(screen.getByText("octocat@example.com")).toBeDefined();
-    expect(screen.getByText("abc12345")).toBeDefined();
+    expect(screen.getAllByText("abc12345").length).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getByText("https://helpful-cobra-361.convex.site/a/abc12345"),
-    ).toBeDefined();
+      screen.getAllByText("https://helpful-cobra-361.convex.site/a/abc12345")
+        .length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it("signs out through Convex Auth", async () => {

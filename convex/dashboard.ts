@@ -36,6 +36,7 @@ export const getUserProfile = query({
     const user = await getCurrentUserRecord(ctx);
 
     return {
+      analyticsUserId: user?._id ?? null,
       email: user?.email ?? getIdentityEmail(identity),
       isVerified: true,
       hasApiKey: !!user?.apiKeyHash,

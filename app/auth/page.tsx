@@ -4,6 +4,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { captureAnalyticsEvent } from "@/lib/analytics/client";
 
 export default function AuthPage() {
   const router = useRouter();
@@ -21,10 +22,18 @@ export default function AuthPage() {
   async function handleGitHubSignIn() {
     setError(null);
     setIsSubmitting(true);
+    captureAnalyticsEvent("signup_started", {
+      source_surface: "auth",
+      provider: "github",
+    });
 
     try {
       await signIn("github", { redirectTo: "/dashboard" });
     } catch {
+      captureAnalyticsEvent("signup_failed", {
+        source_surface: "auth",
+        provider: "github",
+      });
       setError("We couldn't start GitHub sign-in. Please try again.");
       setIsSubmitting(false);
     }

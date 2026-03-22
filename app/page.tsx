@@ -27,6 +27,7 @@ function Typewriter({ text, speed = 80 }: { text: string; speed?: number }) {
   }, [text, speed]);
   return (
     <span className="relative inline-block text-left">
+      <span className="sr-only">{text}</span>
       <span className="invisible whitespace-pre-wrap">{text}</span>
       <span className="absolute top-0 left-0 right-0 whitespace-pre-wrap">
         {displayed}

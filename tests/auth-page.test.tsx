@@ -6,9 +6,17 @@ const mockSignIn = vi.fn();
 const mockPush = vi.fn();
 const mockUseConvexAuth = vi.fn();
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush }),
-}));
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual<typeof import("next/navigation")>(
+    "next/navigation",
+  );
+
+  return {
+    ...actual,
+    useRouter: () => ({ push: mockPush }),
+    usePathname: () => "/auth",
+  };
+});
 
 vi.mock("@convex-dev/auth/react", () => ({
   useAuthActions: () => ({

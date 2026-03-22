@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ConvexAuthNextjsServerProvider } from "@convex-dev/auth/nextjs/server";
 import { Inter } from "next/font/google";
+import { AnalyticsProvider } from "@/components/AnalyticsProvider";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import "./globals.css";
@@ -32,8 +33,10 @@ export default async function RootLayout({
       <body className="min-h-screen flex flex-col font-sans bg-site-bg text-site-text">
         <ConvexAuthNextjsServerProvider>
           <ConvexClientProvider>
-            <div className="flex-1">{children}</div>
-            <SiteFooter />
+            <AnalyticsProvider>
+              <div className="flex-1">{children}</div>
+              <SiteFooter />
+            </AnalyticsProvider>
           </ConvexClientProvider>
         </ConvexAuthNextjsServerProvider>
       </body>
