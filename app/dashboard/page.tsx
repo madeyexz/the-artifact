@@ -188,23 +188,15 @@ export default function DashboardPage() {
             >
               Docs
             </a>
-            <span
-              className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-                profile.plan === "pro"
-                  ? "bg-purple-100 text-purple-800"
-                  : "bg-gray-100 text-gray-800"
-              }`}
-            >
-              {profile.plan === "pro" ? "Pro" : "Free"}
-            </span>
             {profile.plan === "free" ? (
               <button
                 onClick={() => {
                   void handleUpgrade();
                 }}
                 disabled={isUpgrading}
-                className="text-sm bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                className="inline-flex items-center gap-1.5 text-sm bg-blue-600 text-white px-4 py-2 rounded-full hover:bg-blue-700 disabled:opacity-50 transition-colors font-medium"
               >
+                <span className="bg-white/20 text-white text-xs px-1.5 py-0.5 rounded-full">Free</span>
                 {isUpgrading ? "Redirecting..." : "Upgrade to Pro"}
               </button>
             ) : (
@@ -213,8 +205,9 @@ export default function DashboardPage() {
                   void handleManageBilling();
                 }}
                 disabled={isManagingBilling}
-                className="text-sm bg-gray-100 text-gray-800 px-4 py-2 rounded-md hover:bg-gray-200 disabled:opacity-50 transition-colors"
+                className="inline-flex items-center gap-1.5 text-sm bg-purple-100 text-purple-800 px-4 py-2 rounded-full hover:bg-purple-200 disabled:opacity-50 transition-colors font-medium"
               >
+                <span className="bg-purple-800 text-white text-xs px-1.5 py-0.5 rounded-full">Pro</span>
                 {isManagingBilling ? "Opening..." : "Manage Billing"}
               </button>
             )}
@@ -276,7 +269,7 @@ export default function DashboardPage() {
           ) : (
             <p className="text-sm text-gray-600 mb-4">
               {hasPersistedApiKey
-                ? "Your API key is stored securely. If you need a new one, regenerate it below."
+                ? "Your API key is stored securely. Regenerating will revoke the current key immediately, but your existing artifacts will remain live."
                 : "Generate an API key to authenticate requests to the artifact API."}
             </p>
           )}
