@@ -103,16 +103,17 @@ describe("GET /a/:id — Artifact Serving", () => {
     vi.useRealTimers();
   });
 
-  // --- VAL-SERVE-003: Missing artifact returns 404 ---
-  it("returns 404 for nonexistent artifact ID", async () => {
+  // --- VAL-SERVE-003: Missing artifact redirects to not-found page ---
+  it("redirects to not-found page for nonexistent artifact ID", async () => {
     const t = convexTest(schema, modules);
 
     const response = await t.fetch("/a/nonexistent", { method: "GET" });
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("/artifact-not-found");
   });
 
-  // --- VAL-SERVE-004: Expired artifact returns 404 ---
-  it("returns 404 for expired artifact", async () => {
+  // --- VAL-SERVE-004: Expired artifact redirects to expired page ---
+  it("redirects to expired page for expired artifact", async () => {
     const t = convexTest(schema, modules);
     const { userId } = await seedUser(t);
     // Create artifact that expired 1 hour ago
@@ -121,11 +122,12 @@ describe("GET /a/:id — Artifact Serving", () => {
     });
 
     const response = await t.fetch(`/a/${artifactId}`, { method: "GET" });
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("/expired");
   });
 
-  // --- VAL-SERVE-005: Deleted artifact returns 404 ---
-  it("returns 404 for soft-deleted artifact", async () => {
+  // --- VAL-SERVE-005: Deleted artifact redirects to not-found page ---
+  it("redirects to not-found page for soft-deleted artifact", async () => {
     const t = convexTest(schema, modules);
     const { userId } = await seedUser(t);
     const { artifactId } = await seedArtifact(t, userId, {
@@ -133,7 +135,8 @@ describe("GET /a/:id — Artifact Serving", () => {
     });
 
     const response = await t.fetch(`/a/${artifactId}`, { method: "GET" });
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("/artifact-not-found");
   });
 
   // --- VAL-SERVE-006 & VAL-AUTH-021: No Set-Cookie headers ---
@@ -339,8 +342,8 @@ describe("GET /a/:id — Artifact Serving", () => {
     vi.useRealTimers();
   });
 
-  // --- VAL-SERVE-017: All 404 responses are indistinguishable ---
-  it("returns identical 404 responses for missing, expired, and deleted artifacts", async () => {
+  // --- VAL-SERVE-017: Redirects to correct pages for expired vs missing/deleted ---
+  it("redirects expired to /expired and deleted/missing to /artifact-not-found", async () => {
     const t = convexTest(schema, modules);
     const { userId } = await seedUser(t);
 
@@ -363,29 +366,24 @@ describe("GET /a/:id — Artifact Serving", () => {
       t.fetch(`/a/${missingId}`, { method: "GET" }),
     ]);
 
-    expect(expiredRes.status).toBe(404);
-    expect(deletedRes.status).toBe(404);
-    expect(missingRes.status).toBe(404);
+    // All return 302 redirects
+    expect(expiredRes.status).toBe(302);
+    expect(deletedRes.status).toBe(302);
+    expect(missingRes.status).toBe(302);
 
-    const expiredBody = await expiredRes.text();
-    const deletedBody = await deletedRes.text();
-    const missingBody = await missingRes.text();
+    // Expired redirects to /expired; deleted & missing to /artifact-not-found
+    expect(expiredRes.headers.get("Location")).toContain("/expired");
+    expect(deletedRes.headers.get("Location")).toContain("/artifact-not-found");
+    expect(missingRes.headers.get("Location")).toContain("/artifact-not-found");
 
-    // All 404 bodies must be identical
-    expect(expiredBody).toBe(deletedBody);
-    expect(deletedBody).toBe(missingBody);
-
-    // Compare headers too — Content-Type should be the same
-    expect(expiredRes.headers.get("Content-Type")).toBe(
-      deletedRes.headers.get("Content-Type"),
-    );
-    expect(deletedRes.headers.get("Content-Type")).toBe(
-      missingRes.headers.get("Content-Type"),
+    // Deleted and missing go to the same place
+    expect(deletedRes.headers.get("Location")).toBe(
+      missingRes.headers.get("Location"),
     );
   });
 
-  // --- VAL-SERVE-018: Admin-taken-down artifact returns 404 ---
-  it("returns 404 for admin-taken-down artifact (deletedAt set)", async () => {
+  // --- VAL-SERVE-018: Admin-taken-down artifact redirects to not-found ---
+  it("redirects to not-found for admin-taken-down artifact (deletedAt set)", async () => {
     const t = convexTest(schema, modules);
     const { userId } = await seedUser(t);
     // Admin takedown = setting deletedAt
@@ -394,7 +392,8 @@ describe("GET /a/:id — Artifact Serving", () => {
     });
 
     const response = await t.fetch(`/a/${artifactId}`, { method: "GET" });
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("/artifact-not-found");
   });
 
   // --- VAL-SERVE-021: Cache-Control headers present with no-store ---

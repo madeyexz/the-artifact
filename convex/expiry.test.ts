@@ -270,7 +270,7 @@ describe("Artifact Expiry — expired artifacts excluded from active count", () 
     expect(response2.status).toBe(402);
   });
 
-  it("expired artifact returns 404 on public serving (VAL-SERVE-004)", async () => {
+  it("expired artifact redirects to /expired on public serving (VAL-SERVE-004)", async () => {
     const t = convexTest(schema, modules);
     const { userId } = await seedUser(t);
 
@@ -280,7 +280,8 @@ describe("Artifact Expiry — expired artifacts excluded from active count", () 
     });
 
     const response = await t.fetch(`/a/${artifactId}`, { method: "GET" });
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("/expired");
   });
 
   it("expired artifact excluded from list (GET /v1/artifacts)", async () => {
@@ -342,9 +343,10 @@ describe("Artifact Expiry — full lifecycle with fake timers", () => {
     // Advance time past 24h
     vi.advanceTimersByTime(FREE_TIER_TTL_MS + 1000);
 
-    // Artifact should now return 404 (serving endpoint checks expiresAt)
+    // Artifact should now redirect to /expired (serving endpoint checks expiresAt)
     const expiredResponse = await t.fetch(`/a/${id}`, { method: "GET" });
-    expect(expiredResponse.status).toBe(404);
+    expect(expiredResponse.status).toBe(302);
+    expect(expiredResponse.headers.get("Location")).toContain("/expired");
 
     // Run cron cleanup
     await t.mutation(internal.crons.cleanupExpiredArtifacts, {});

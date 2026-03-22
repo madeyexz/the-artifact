@@ -237,9 +237,16 @@ function isQuotaExceededError(error: unknown): boolean {
   return false;
 }
 
-// --- Constant: standard 404 response for artifact serving ---
-const ARTIFACT_NOT_FOUND_BODY = "Not Found";
-const ARTIFACT_NOT_FOUND_CONTENT_TYPE = "text/plain; charset=utf-8";
+// --- Helpers: redirect to branded Next.js 404 pages ---
+const FRONTEND_URL = "https://www.my-site.io";
+
+function notFoundRedirect(variant: "expired" | "not_found") {
+  const path = variant === "expired" ? "/expired" : "/artifact-not-found";
+  return new Response(null, {
+    status: 302,
+    headers: { Location: `${FRONTEND_URL}${path}` },
+  });
+}
 
 // --- GET /a/:id — Public artifact serving ---
 app.get("/a/:id", async (c: AppContext) => {
@@ -285,39 +292,27 @@ app.get("/a/:id", async (c: AppContext) => {
     artifactId,
   });
 
-  // Return identical 404 for missing, expired, or deleted artifacts (no info leakage)
+  // Artifact never existed
   if (!artifact) {
-    return new Response(ARTIFACT_NOT_FOUND_BODY, {
-      status: 404,
-      headers: { "Content-Type": ARTIFACT_NOT_FOUND_CONTENT_TYPE },
-    });
+    return notFoundRedirect("not_found");
   }
 
   const now = Date.now();
 
-  // Check if deleted (including admin takedown)
+  // Deleted (including admin takedown)
   if (artifact.deletedAt) {
-    return new Response(ARTIFACT_NOT_FOUND_BODY, {
-      status: 404,
-      headers: { "Content-Type": ARTIFACT_NOT_FOUND_CONTENT_TYPE },
-    });
+    return notFoundRedirect("not_found");
   }
 
-  // Check if expired
+  // Expired — show upsell page
   if (artifact.expiresAt && artifact.expiresAt <= now) {
-    return new Response(ARTIFACT_NOT_FOUND_BODY, {
-      status: 404,
-      headers: { "Content-Type": ARTIFACT_NOT_FOUND_CONTENT_TYPE },
-    });
+    return notFoundRedirect("expired");
   }
 
   // Retrieve HTML blob from storage
   const blob = await c.env.storage.get(artifact.storageId);
   if (!blob) {
-    return new Response(ARTIFACT_NOT_FOUND_BODY, {
-      status: 404,
-      headers: { "Content-Type": ARTIFACT_NOT_FOUND_CONTENT_TYPE },
-    });
+    return notFoundRedirect("not_found");
   }
 
   const htmlBytes = await blob.arrayBuffer();

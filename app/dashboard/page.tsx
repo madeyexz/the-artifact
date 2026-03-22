@@ -7,6 +7,9 @@ import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { PageHeader } from "@/components/PageHeader";
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://your-site.convex.site";
+
 const FREE_TIER_LIMIT = 3;
 const BILLING_ERROR_MESSAGE =
   "We couldn't start the billing flow right now. Please try again in a moment.";
@@ -238,81 +241,93 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="mb-8 bg-site-bg-card rounded-lg border border-site-border p-6">
-          <h2 className="text-lg font-semibold text-site-text mb-4">API Key</h2>
+        <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-site-bg-card rounded-lg border border-site-border p-6">
+            <h2 className="text-lg font-semibold text-site-text mb-4">API Key</h2>
 
-          {hasVisibleApiKey ? (
-            <div className="mb-4">
-              <div className="bg-yellow-900/30 border border-yellow-800/50 rounded-md p-4 mb-4">
-                <p className="text-sm text-yellow-400">
-                  <strong>Copy this key now!</strong> It will not be shown
-                  again.
-                </p>
+            {hasVisibleApiKey ? (
+              <div className="mb-4">
+                <div className="bg-yellow-900/30 border border-yellow-800/50 rounded-md p-4 mb-4">
+                  <p className="text-sm text-yellow-400">
+                    <strong>Copy this key now!</strong> It will not be shown
+                    again.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 bg-site-bg-elevated border border-site-border rounded-md px-3 py-2 text-sm font-mono text-site-text break-all">
+                    {newApiKey}
+                  </code>
+                  <button
+                    onClick={() => {
+                      void handleCopyKey();
+                    }}
+                    className="px-3 py-2 bg-site-bg-elevated border border-site-border rounded-md hover:bg-site-border transition-colors text-sm text-site-text-muted"
+                  >
+                    {copiedKey ? "Copied!" : "Copy"}
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 bg-site-bg-elevated border border-site-border rounded-md px-3 py-2 text-sm font-mono text-site-text break-all">
-                  {newApiKey}
-                </code>
-                <button
-                  onClick={() => {
-                    void handleCopyKey();
-                  }}
-                  className="px-3 py-2 bg-site-bg-elevated border border-site-border rounded-md hover:bg-site-border transition-colors text-sm text-site-text-muted"
-                >
-                  {copiedKey ? "Copied!" : "Copy"}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-site-text-muted mb-4">
-              {hasPersistedApiKey
-                ? "Your API key is stored securely. Regenerating will revoke the current key immediately, but your existing artifacts will remain live."
-                : "Generate an API key to authenticate requests to the artifact API."}
-            </p>
-          )}
-
-          {!hasStoredApiKey ? (
-            <button
-              onClick={() => {
-                void handleGenerateKey();
-              }}
-              disabled={isGeneratingKey}
-              className="text-sm bg-site-blue text-white px-4 py-2 rounded-md hover:bg-site-blue-bright disabled:opacity-50 transition-colors"
-            >
-              {isGeneratingKey ? "Generating..." : "Generate API Key"}
-            </button>
-          ) : !showRegenConfirm ? (
-            <button
-              onClick={() => setShowRegenConfirm(true)}
-              disabled={isGeneratingKey}
-              className="text-sm text-red-400 hover:text-red-300 disabled:opacity-50"
-            >
-              Regenerate API Key
-            </button>
-          ) : (
-            <div className="mt-2 p-4 bg-red-900/30 border border-red-800/50 rounded-md">
-              <p className="text-sm text-red-400 mb-3">
-                This will invalidate your current API key.
+            ) : (
+              <p className="text-sm text-site-text-muted mb-4">
+                {hasPersistedApiKey
+                  ? "Your API key is stored securely. Regenerating will revoke the current key immediately, but your existing artifacts will remain live."
+                  : "Generate an API key to authenticate requests to the artifact API."}
               </p>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    void handleGenerateKey();
-                  }}
-                  disabled={isGeneratingKey}
-                  className="text-sm bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 disabled:opacity-50 transition-colors"
-                >
-                  {isGeneratingKey ? "Regenerating..." : "Confirm Regeneration"}
-                </button>
-                <button
-                  onClick={() => setShowRegenConfirm(false)}
-                  className="text-sm text-site-text-muted hover:text-site-text px-4 py-2"
-                >
-                  Cancel
-                </button>
+            )}
+
+            {!hasStoredApiKey ? (
+              <button
+                onClick={() => {
+                  void handleGenerateKey();
+                }}
+                disabled={isGeneratingKey}
+                className="text-sm bg-site-blue text-white px-4 py-2 rounded-md hover:bg-site-blue-bright disabled:opacity-50 transition-colors"
+              >
+                {isGeneratingKey ? "Generating..." : "Generate API Key"}
+              </button>
+            ) : !showRegenConfirm ? (
+              <button
+                onClick={() => setShowRegenConfirm(true)}
+                disabled={isGeneratingKey}
+                className="text-sm text-red-400 hover:text-red-300 disabled:opacity-50"
+              >
+                Regenerate API Key
+              </button>
+            ) : (
+              <div className="mt-2 p-4 bg-red-900/30 border border-red-800/50 rounded-md">
+                <p className="text-sm text-red-400 mb-3">
+                  This will invalidate your current API key.
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      void handleGenerateKey();
+                    }}
+                    disabled={isGeneratingKey}
+                    className="text-sm bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 disabled:opacity-50 transition-colors"
+                  >
+                    {isGeneratingKey ? "Regenerating..." : "Confirm Regeneration"}
+                  </button>
+                  <button
+                    onClick={() => setShowRegenConfirm(false)}
+                    className="text-sm text-site-text-muted hover:text-site-text px-4 py-2"
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
+            )}
+          </div>
+
+          <div className="bg-site-bg-card rounded-lg border border-site-border p-6 flex flex-col">
+            <h2 className="text-lg font-semibold text-site-text mb-2">Quick start</h2>
+            <p className="text-sm text-site-text-muted mb-4">Just give your API key to your model and let it handle the rest.</p>
+            <div className="bg-site-bg-elevated rounded-md border border-site-border px-3 py-2 overflow-x-auto mt-auto">
+              <code className="text-xs font-mono text-site-text-muted whitespace-nowrap">
+                curl -X POST {SITE_URL}/v1/artifacts -H &quot;Authorization: Bearer msa_your_api_key&quot; -H &quot;Content-Type: text/html&quot; -d &apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;
+              </code>
             </div>
-          )}
+          </div>
         </div>
 
         <div>
@@ -341,8 +356,10 @@ export default function DashboardPage() {
               </a>
             </div>
           ) : (
-            <div className="bg-site-bg-card rounded-lg border border-site-border overflow-x-auto">
-              <table className="w-full min-w-[640px]">
+            <>
+            {/* Table view for larger screens */}
+            <div className="hidden md:block bg-site-bg-card rounded-lg border border-site-border overflow-x-auto">
+              <table className="w-full">
                 <thead>
                   <tr className="border-b border-site-border text-left text-xs text-site-text-dim uppercase tracking-wider">
                     <th className="px-4 py-3 font-medium">ID</th>
@@ -350,7 +367,6 @@ export default function DashboardPage() {
                     <th className="px-4 py-3 font-medium">URL</th>
                     <th className="px-4 py-3 font-medium">Views</th>
                     <th className="px-4 py-3 font-medium">Created</th>
-                    <th className="px-4 py-3 font-medium">Updated</th>
                     <th className="px-4 py-3 font-medium">Actions</th>
                   </tr>
                 </thead>
@@ -399,9 +415,6 @@ export default function DashboardPage() {
                         <td className="px-4 py-3 text-xs text-site-text-dim">
                           {formatDate(artifact.createdAt)}
                         </td>
-                        <td className="px-4 py-3 text-xs text-site-text-dim">
-                          {formatDate(artifact.updatedAt)}
-                        </td>
                         <td className="px-4 py-3">
                           {deleteConfirmId === artifact.artifactId ? (
                             <div className="flex items-center gap-2">
@@ -437,6 +450,86 @@ export default function DashboardPage() {
                 </tbody>
               </table>
             </div>
+
+            {/* Card view for small screens */}
+            <div className="md:hidden space-y-3">
+              {allArtifacts.map((artifact) => {
+                const expired = isExpired(artifact.expiresAt);
+                return (
+                  <div
+                    key={artifact.artifactId}
+                    className={`bg-site-bg-card rounded-lg border border-site-border p-4 space-y-3 ${expired ? "opacity-60" : ""}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-mono font-medium text-site-text">
+                        {artifact.artifactId}
+                      </span>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+                          expired
+                            ? "bg-orange-900/30 text-orange-400"
+                            : "bg-green-900/30 text-site-green"
+                        }`}
+                      >
+                        {expired ? "Expired" : "Active"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <a
+                        href={artifact.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-site-blue truncate hover:underline"
+                      >
+                        {artifact.url}
+                      </a>
+                      <button
+                        onClick={() => {
+                          void handleCopyUrl(artifact.url, artifact.artifactId);
+                        }}
+                        className="flex-shrink-0 text-xs px-2 py-1 bg-site-bg-elevated border border-site-border rounded hover:bg-site-border transition-colors whitespace-nowrap text-site-text-muted"
+                      >
+                        {copiedId === artifact.artifactId ? "Copied!" : "Copy"}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-site-text-dim">
+                      <div className="flex items-center gap-4">
+                        <span>{artifact.viewCount ?? 0} views</span>
+                        <span>{formatDate(artifact.createdAt)}</span>
+                      </div>
+                      {deleteConfirmId === artifact.artifactId ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-red-400">Sure?</span>
+                          <button
+                            onClick={() => {
+                              void handleDelete(artifact.artifactId);
+                            }}
+                            disabled={isDeleting}
+                            className="text-xs text-white bg-red-600 px-2 py-1 rounded hover:bg-red-700 disabled:opacity-50"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            onClick={() => setDeleteConfirmId(null)}
+                            className="text-site-text-muted hover:text-site-text"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setDeleteConfirmId(artifact.artifactId)}
+                          className="text-red-400 hover:text-red-300"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            </>
           )}
         </div>
       </main>

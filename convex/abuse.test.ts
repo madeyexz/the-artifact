@@ -84,9 +84,10 @@ describe("Admin Takedown", () => {
       reason: "Spam content",
     });
 
-    // Attempt to fetch — should 404
+    // Attempt to fetch — should redirect to not-found
     const response = await t.fetch("/a/takedown2", { method: "GET" });
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("/artifact-not-found");
   });
 
   it("taken-down artifact excluded from owner's artifact list", async () => {
@@ -301,9 +302,10 @@ describe("Abuse Report → Admin Takedown → 404", () => {
       reason: "Confirmed abuse report",
     });
 
-    // 3. Artifact returns 404
+    // 3. Artifact redirects to not-found
     const response = await t.fetch("/a/lifecycle1", { method: "GET" });
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("/artifact-not-found");
 
     // 4. Artifact excluded from owner's list
     const artifacts = await t.query(internal.artifacts.listUserArtifacts, {
