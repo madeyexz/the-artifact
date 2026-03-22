@@ -244,15 +244,23 @@ export default function DocsPage() {
             not affect authentication or response shape.
           </p>
           <TrackedCodeBlock
-            copyText={`X-Client-Name: codex-cli
+            copyText={`X-Artifact-Title: My Dashboard
+X-Client-Name: codex-cli
 X-Client-Version: 1.2.3
 X-Run-Id: run_abc123`}
             eventProperties={{ endpoint: "client_headers", method: "HEADER" }}
           >
-            {`X-Client-Name: codex-cli
+            {`X-Artifact-Title: My Dashboard
+X-Client-Name: codex-cli
 X-Client-Version: 1.2.3
 X-Run-Id: run_abc123`}
           </TrackedCodeBlock>
+          <p className="text-sm text-site-text-dim mt-3">
+            <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
+              X-Artifact-Title
+            </code>{" "}
+            sets a display name for the artifact shown in your dashboard. Supported on POST and PUT.
+          </p>
         </section>
 
         <hr className="border-site-border mb-12" />
@@ -271,12 +279,13 @@ X-Run-Id: run_abc123`}
             curlExample={`curl -X POST ${API_BASE}/v1/artifacts \\
   -H "Authorization: Bearer your_artifact_api_key" \\
   -H "Content-Type: text/html" \\
+  -H "X-Artifact-Title: My Page" \\
   -d '<html><body><h1>Hello World</h1></body></html>'`}
             responseExample={`{
   "id": "abc123",
   "url": "${API_BASE}/a/abc123"
 }`}
-            notes="Free tier: max 3 active artifacts with 24-hour expiry. Pro tier: higher limits, no expiry."
+            notes="Free tier: max 3 active artifacts with 24-hour expiry. Pro tier: higher limits, no expiry. The X-Artifact-Title header is optional and sets a display name visible in the dashboard."
           />
 
           {/* PUT /v1/artifacts/:id */}
@@ -289,6 +298,7 @@ X-Run-Id: run_abc123`}
             curlExample={`curl -X PUT ${API_BASE}/v1/artifacts/abc123 \\
   -H "Authorization: Bearer your_artifact_api_key" \\
   -H "Content-Type: text/html" \\
+  -H "X-Artifact-Title: Updated Title" \\
   -d '<html><body><h1>Updated content</h1></body></html>'`}
             responseExample={`{
   "id": "abc123",
@@ -309,6 +319,7 @@ X-Run-Id: run_abc123`}
             responseExample={`[
   {
     "id": "abc123",
+    "title": "My Page",
     "url": "${API_BASE}/a/abc123",
     "createdAt": 1710900000000,
     "updatedAt": 1710900000000

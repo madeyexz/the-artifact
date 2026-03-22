@@ -62,6 +62,7 @@ export default defineSchema({
     artifactId: v.string(),
     ownerId: v.id("users"),
     storageId: v.id("_storage"),
+    title: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
     expiresAt: v.optional(v.number()),

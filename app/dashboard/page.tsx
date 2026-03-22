@@ -501,6 +501,7 @@ export default function DashboardPage() {
 # - For large HTML or to avoid shell escaping, write to a temp file and use -d @file.html.
 # - Generate a complete HTML page (with <html>, <head>, <body>), not just a fragment.
 # - The response JSON contains the public "url" — show it to the user.
+# - Set X-Artifact-Title header to give the artifact a display name.
 # - You can also send Content-Type: application/json with a json-render spec (see docs for catalog components).
 
 curl -X POST ${SITE_URL}/v1/artifacts \\
@@ -547,7 +548,7 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-site-border text-left text-xs text-site-text-dim uppercase tracking-wider">
-                    <th className="px-4 py-3 font-medium">ID</th>
+                    <th className="px-4 py-3 font-medium">Name</th>
                     <th className="px-4 py-3 font-medium">Status</th>
                     <th className="px-4 py-3 font-medium">URL</th>
                     <th className="px-4 py-3 font-medium">Views</th>
@@ -560,8 +561,12 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
                     const expired = isExpired(artifact.expiresAt);
                     return (
                       <tr key={artifact.artifactId} className={expired ? "opacity-60" : ""}>
-                        <td className="px-4 py-3 text-sm font-mono font-medium text-site-text">
-                          {artifact.artifactId}
+                        <td className="px-4 py-3 text-sm text-site-text">
+                          {artifact.title ? (
+                            <span className="font-medium">{artifact.title}</span>
+                          ) : (
+                            <span className="font-mono text-site-text-muted">{artifact.artifactId}</span>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <span
@@ -646,8 +651,12 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
                     className={`bg-site-bg-card rounded-lg border border-site-border p-4 space-y-3 ${expired ? "opacity-60" : ""}`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-mono font-medium text-site-text">
-                        {artifact.artifactId}
+                      <span className="text-sm text-site-text">
+                        {artifact.title ? (
+                          <span className="font-medium">{artifact.title}</span>
+                        ) : (
+                          <span className="font-mono text-site-text-muted">{artifact.artifactId}</span>
+                        )}
                       </span>
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${

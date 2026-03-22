@@ -66,6 +66,7 @@ export const createArtifact = internalMutation({
     artifactId: v.string(),
     ownerId: v.id("users"),
     storageId: v.id("_storage"),
+    title: v.optional(v.string()),
     expiresAt: v.optional(v.number()),
     plan: v.string(),
   },
@@ -102,6 +103,7 @@ export const createArtifact = internalMutation({
       artifactId: args.artifactId,
       ownerId: args.ownerId,
       storageId: args.storageId,
+      title: args.title,
       createdAt: now,
       updatedAt: now,
       expiresAt: args.expiresAt,
@@ -139,6 +141,7 @@ export const updateArtifact = internalMutation({
     artifactId: v.string(),
     ownerId: v.id("users"),
     newStorageId: v.id("_storage"),
+    title: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const artifact = await ctx.db
@@ -158,10 +161,14 @@ export const updateArtifact = internalMutation({
     await ctx.storage.delete(artifact.storageId);
 
     const now = Date.now();
-    await ctx.db.patch(artifact._id, {
+    const patch: Record<string, unknown> = {
       storageId: args.newStorageId,
       updatedAt: now,
-    });
+    };
+    if (args.title !== undefined) {
+      patch.title = args.title;
+    }
+    await ctx.db.patch(artifact._id, patch);
 
     return { artifactId: artifact.artifactId };
   },
@@ -187,6 +194,7 @@ export const listUserArtifacts = internalQuery({
       .filter((a) => !a.deletedAt && (!a.expiresAt || a.expiresAt > now))
       .map((a) => ({
         artifactId: a.artifactId,
+        title: a.title,
         createdAt: a.createdAt,
         updatedAt: a.updatedAt,
       }));

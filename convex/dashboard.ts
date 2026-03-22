@@ -75,6 +75,7 @@ export const getDashboardData = query({
       },
       artifacts: artifacts.map((artifact) => ({
         artifactId: artifact.artifactId,
+        title: artifact.title,
         url: `${siteUrl}/a/${artifact.artifactId}`,
         createdAt: artifact.createdAt,
         updatedAt: artifact.updatedAt,
@@ -133,6 +134,7 @@ export const listMyArtifacts = query({
 
     return artifacts.map((artifact) => ({
       artifactId: artifact.artifactId,
+      title: artifact.title,
       url: `${siteUrl}/a/${artifact.artifactId}`,
       createdAt: artifact.createdAt,
       updatedAt: artifact.updatedAt,

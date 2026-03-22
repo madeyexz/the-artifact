@@ -617,6 +617,9 @@ app.post("/v1/artifacts", async (c: AppContext) => {
   const expiresAt =
     auth.plan === "free" ? Date.now() + FREE_TIER_TTL_MS : undefined;
 
+  // 7b. Read optional title from header
+  const title = c.req.header("X-Artifact-Title") || undefined;
+
   // 8. Create artifact record with transactional quota check.
   //    If the mutation fails (quota exceeded or other error), clean up the stored blob.
   let createError: unknown = null;
@@ -630,6 +633,7 @@ app.post("/v1/artifacts", async (c: AppContext) => {
       artifactId,
       ownerId: auth.userId,
       storageId,
+      title,
       expiresAt,
       plan: auth.plan,
     });
@@ -933,6 +937,9 @@ app.put("/v1/artifacts/:id", async (c: AppContext) => {
   const blob = new Blob([body], { type: "text/html" });
   const newStorageId = await c.env.storage.store(blob);
 
+  // 5b. Read optional title from header
+  const title = c.req.header("X-Artifact-Title") || undefined;
+
   // 6. Update artifact record (validates ownership and not-deleted in mutation)
   let updateError: unknown = null;
   try {
@@ -940,6 +947,7 @@ app.put("/v1/artifacts/:id", async (c: AppContext) => {
       artifactId,
       ownerId: auth.userId,
       newStorageId,
+      title,
     });
   } catch (error: unknown) {
     updateError = error;
@@ -1101,6 +1109,7 @@ app.get("/v1/artifacts", async (c: AppContext) => {
   const siteUrl = process.env.CONVEX_SITE_URL || "";
   const result = artifacts.map((a: (typeof artifacts)[number]) => ({
     id: a.artifactId,
+    title: a.title ?? null,
     url: `${siteUrl}/a/${a.artifactId}`,
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
