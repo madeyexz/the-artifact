@@ -1,14 +1,16 @@
+import Image from "next/image";
 import Link from "next/link";
 
 export function SiteFooter() {
   return (
     <footer className="border-t border-site-border py-8 px-6">
       <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-        <p className="text-xs text-site-text-dim">
+        <div className="flex items-center gap-2 text-xs text-site-text-dim">
+          <Image src="/favicon-4-deploy.svg" alt="my-site.io" width={18} height={18} />
           <span className="text-site-blue">my-site.io</span>
-          <span className="mx-2">/</span>
+          <span className="mx-1">/</span>
           {new Date().getFullYear()}
-        </p>
+        </div>
 
         <div className="flex items-center gap-5 text-xs text-site-text-dim">
           <Link href="/docs" className="hover:text-site-text transition-colors">
