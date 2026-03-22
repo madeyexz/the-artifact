@@ -506,13 +506,7 @@ export default function DashboardPage() {
 curl -X POST ${SITE_URL}/v1/artifacts \\
   -H "Authorization: Bearer ${apiKey}" \\
   -H "Content-Type: text/html" \\
-  -d @- <<'HTMLEOF'
-<html>
-<body>
-  <h1>Hello World</h1>
-</body>
-</html>
-HTMLEOF`;
+  -d '<html><body><h1>Hello World</h1></body></html>'`;
                 void navigator.clipboard.writeText(cmd).then(() => {
                   setCopiedCmd(true);
                   setTimeout(() => setCopiedCmd(false), 2000);
