@@ -498,7 +498,7 @@ export default function DashboardPage() {
 # DELETE: DELETE /v1/artifacts/:id
 #
 # Tips:
-# - Write HTML to a temp file first, then use -d @file.html to avoid shell escaping issues.
+# - For large HTML or to avoid shell escaping, write to a temp file and use -d @file.html.
 # - Generate a complete HTML page (with <html>, <head>, <body>), not just a fragment.
 # - The response JSON contains the public "url" — show it to the user.
 # - You can also send Content-Type: application/json with a json-render spec (see docs for catalog components).
