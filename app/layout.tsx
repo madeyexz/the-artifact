@@ -40,16 +40,6 @@ export default async function RootLayout({
                   <span className="mx-2">/</span>
                   {new Date().getFullYear()}
                 </p>
-                <div className="flex items-center gap-4 text-xs font-mono text-site-text-dim">
-                  <Link
-                    href="/policy"
-                    className="hover:text-site-text transition-colors"
-                  >
-                    acceptable use
-                  </Link>
-                  <span className="text-site-border">|</span>
-                  <span>built with next.js + convex</span>
-                </div>
               </div>
             </footer>
           </ConvexClientProvider>
