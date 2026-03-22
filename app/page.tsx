@@ -532,7 +532,7 @@ export default function LandingPage() {
           </h1>
 
           <p className="text-lg md:text-xl text-site-text-muted max-w-2xl mx-auto leading-relaxed mb-10">
-            <Typewriter text="One-request static hosting for agents. No git push. No build step. No deploy pipeline. Just HTML in, public URL out." speed={30} />
+            <Typewriter text="One command to put the doc your agent created online. No git push. No build step. No deploy pipeline. Just HTML in, public URL out." speed={30} />
           </p>
 
           <div className="flex justify-center gap-4 mb-14">
@@ -577,10 +577,9 @@ export default function LandingPage() {
               </div>
               <div className="p-4 font-mono text-xs leading-relaxed">
                 <div className="text-site-text-muted mb-2">
-                  <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>POST</span> <span className={S.url}>/v1/artifacts</span> <span className={S.flag}>-d</span> <span className={S.str}>&apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;</span>
-                </div>
-                <div className="text-site-green">
-                  <span className={S.brace}>{"{"}</span> <span className={S.key}>&quot;url&quot;</span>: <span className={S.val}>&quot;https://artifact.example/a/art_7kx9m2&quot;</span> <span className={S.brace}>{"}"}</span>
+                  <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>POST</span> <span className={S.url}>{SITE_URL}/v1/artifacts</span> \{"\n"}
+                  {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_api_key&quot;</span> \{"\n"}
+                  {"  "}<span className={S.flag}>-d</span> <span className={S.str}>&apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;</span>
                 </div>
               </div>
             </div>
