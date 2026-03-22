@@ -13,7 +13,7 @@ const inter = Inter({
 
 
 export const metadata: Metadata = {
-  title: "my-site.io",
+  title: "my-site.io — Instant Artifact Hosting",
   description: "One-request static hosting for agents",
   icons: {
     icon: "/favicon-4-deploy.svg",
