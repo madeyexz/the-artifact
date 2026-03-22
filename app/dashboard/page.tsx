@@ -37,6 +37,75 @@ function isExpired(expiresAt: number | undefined) {
   return expiresAt <= Date.now();
 }
 
+function SkeletonPulse({ className }: { className?: string }) {
+  return (
+    <div
+      className={`animate-pulse rounded bg-site-border/40 ${className ?? ""}`}
+    />
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <main className="max-w-4xl mx-auto px-6 py-8">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <SkeletonPulse className="h-7 w-40 mb-2" />
+          <SkeletonPulse className="h-4 w-56" />
+        </div>
+      </div>
+
+      {/* Usage bar */}
+      <div className="mb-6">
+        <SkeletonPulse className="h-12 w-full rounded-lg" />
+      </div>
+
+      {/* Cards grid */}
+      <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* API Key card skeleton */}
+        <div className="bg-site-bg-card rounded-lg border border-site-border p-6">
+          <div className="flex items-center justify-between mb-4">
+            <SkeletonPulse className="h-5 w-20" />
+            <SkeletonPulse className="h-4 w-14" />
+          </div>
+          <SkeletonPulse className="h-4 w-full mb-2" />
+          <SkeletonPulse className="h-4 w-3/4 mb-4" />
+          <div className="pt-4 border-t border-site-border-subtle">
+            <SkeletonPulse className="h-10 w-full rounded-lg" />
+          </div>
+        </div>
+
+        {/* Quick start card skeleton */}
+        <div className="bg-site-bg-card rounded-lg border border-site-border p-6 flex flex-col">
+          <SkeletonPulse className="h-5 w-28 mb-2" />
+          <SkeletonPulse className="h-4 w-full mb-4" />
+          <SkeletonPulse className="h-16 w-full rounded-md mb-3 mt-auto" />
+          <SkeletonPulse className="h-10 w-full rounded-md" />
+        </div>
+      </div>
+
+      {/* Artifacts section */}
+      <div>
+        <SkeletonPulse className="h-5 w-32 mb-4" />
+        <div className="bg-site-bg-card rounded-lg border border-site-border overflow-hidden">
+          <div className="px-4 py-3 border-b border-site-border">
+            <SkeletonPulse className="h-3 w-full" />
+          </div>
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="px-4 py-3 border-b border-site-border-subtle last:border-0"
+            >
+              <SkeletonPulse className="h-4 w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const { signOut } = useAuthActions();
@@ -61,14 +130,14 @@ export default function DashboardPage() {
     }
   }, [isAuthenticated, isLoading, router]);
 
-  const profile = useQuery(
-    api.dashboard.getUserProfile,
+  const dashboardData = useQuery(
+    api.dashboard.getDashboardData,
     isAuthenticated ? {} : "skip",
   );
-  const artifacts = useQuery(
-    api.dashboard.listMyArtifacts,
-    isAuthenticated ? {} : "skip",
-  );
+
+  const profile = dashboardData?.profile ?? undefined;
+  const artifacts = dashboardData?.artifacts ?? undefined;
+
   const generateApiKeyMutation = useMutation(api.apiKeys.generate);
   const regenerateApiKeyMutation = useMutation(api.apiKeys.regenerate);
   const deleteArtifactMutation = useMutation(api.dashboard.deleteMyArtifact);
@@ -78,14 +147,15 @@ export default function DashboardPage() {
     api.dashboardActions.createBillingPortalSession,
   );
 
+  // Only sync user record when profile indicates it's needed
   useEffect(() => {
-    if (!isAuthenticated || hasEnsuredUser) {
+    if (!isAuthenticated || hasEnsuredUser || !profile?.needsSync) {
       return;
     }
 
     setHasEnsuredUser(true);
     void ensureCurrentUserMutation({});
-  }, [ensureCurrentUserMutation, hasEnsuredUser, isAuthenticated]);
+  }, [ensureCurrentUserMutation, hasEnsuredUser, isAuthenticated, profile?.needsSync]);
 
   useEffect(() => {
     if (!profile?.analyticsUserId) {
@@ -114,16 +184,11 @@ export default function DashboardPage() {
     profile?.plan,
   ]);
 
-  if (isLoading || (isAuthenticated && profile === undefined)) {
+  if (isLoading || (isAuthenticated && dashboardData === undefined)) {
     return (
       <main className="min-h-screen">
         <PageHeader />
-        <div className="max-w-4xl mx-auto px-6 py-8">
-          <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-4 border-site-blue border-t-transparent rounded-full animate-spin" />
-            <span className="ml-3 text-site-text-muted">Loading...</span>
-          </div>
-        </div>
+        <DashboardSkeleton />
       </main>
     );
   }
@@ -441,11 +506,7 @@ export default function DashboardPage() {
             Your Artifacts
           </h2>
 
-          {artifacts === undefined ? (
-            <div className="text-center py-8">
-              <div className="w-6 h-6 border-2 border-site-blue border-t-transparent rounded-full animate-spin mx-auto" />
-            </div>
-          ) : allArtifacts.length === 0 ? (
+          {allArtifacts.length === 0 ? (
             <div className="bg-site-bg-card rounded-lg border border-site-border p-8 text-center">
               <h3 className="text-lg font-medium text-site-text mb-2">
                 No artifacts yet

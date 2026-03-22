@@ -43,6 +43,7 @@ vi.mock("convex/react", () => ({
 vi.mock("@/convex/_generated/api", () => ({
   api: {
     dashboard: {
+      getDashboardData: "getDashboardData",
       getUserProfile: "getUserProfile",
       listMyArtifacts: "listMyArtifacts",
       deleteMyArtifact: "deleteMyArtifact",
@@ -72,12 +73,7 @@ describe("DashboardPage", () => {
     });
     mockUseMutation.mockReturnValue(vi.fn());
     mockUseAction.mockReturnValue(vi.fn());
-    mockUseQuery.mockImplementation((queryRef: string) => {
-      if (queryRef === "getUserProfile") {
-        return null;
-      }
-      return [];
-    });
+    mockUseQuery.mockReturnValue(undefined);
   });
 
   afterEach(() => {
@@ -90,15 +86,17 @@ describe("DashboardPage", () => {
     expect(mockPush).toHaveBeenCalledWith("/auth");
   });
 
-  it("shows a loading state while auth is loading", () => {
+  it("shows a skeleton loading state while auth is loading", () => {
     mockUseConvexAuth.mockReturnValue({
       isAuthenticated: false,
       isLoading: true,
     });
 
-    render(<DashboardPage />);
+    const { container } = render(<DashboardPage />);
 
-    expect(screen.getByText(/loading/i)).toBeDefined();
+    // Skeleton uses animate-pulse divs instead of "Loading..." text
+    const pulseElements = container.querySelectorAll(".animate-pulse");
+    expect(pulseElements.length).toBeGreaterThan(0);
   });
 
   it("renders dashboard data for authenticated users without reading localStorage", () => {
@@ -107,26 +105,28 @@ describe("DashboardPage", () => {
       isLoading: false,
     });
     mockUseQuery.mockImplementation((queryRef: string) => {
-      if (queryRef === "getUserProfile") {
+      if (queryRef === "getDashboardData") {
         return {
-          email: "octocat@example.com",
-          isVerified: true,
-          hasApiKey: false,
-          plan: "free",
+          profile: {
+            analyticsUserId: null,
+            email: "octocat@example.com",
+            isVerified: true,
+            hasApiKey: false,
+            plan: "free",
+            needsSync: false,
+          },
+          artifacts: [
+            {
+              artifactId: "abc12345",
+              url: "https://helpful-cobra-361.convex.site/a/abc12345",
+              createdAt: 1710900000000,
+              updatedAt: 1710900000000,
+              viewCount: 2,
+            },
+          ],
         };
       }
-      if (queryRef === "listMyArtifacts") {
-        return [
-          {
-            artifactId: "abc12345",
-            url: "https://helpful-cobra-361.convex.site/a/abc12345",
-            createdAt: 1710900000000,
-            updatedAt: 1710900000000,
-            viewCount: 2,
-          },
-        ];
-      }
-      return [];
+      return undefined;
     });
 
     render(<DashboardPage />);
@@ -146,15 +146,20 @@ describe("DashboardPage", () => {
       isLoading: false,
     });
     mockUseQuery.mockImplementation((queryRef: string) => {
-      if (queryRef === "getUserProfile") {
+      if (queryRef === "getDashboardData") {
         return {
-          email: "octocat@example.com",
-          isVerified: true,
-          hasApiKey: false,
-          plan: "free",
+          profile: {
+            analyticsUserId: null,
+            email: "octocat@example.com",
+            isVerified: true,
+            hasApiKey: false,
+            plan: "free",
+            needsSync: false,
+          },
+          artifacts: [],
         };
       }
-      return [];
+      return undefined;
     });
 
     render(<DashboardPage />);

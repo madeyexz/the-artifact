@@ -70,7 +70,8 @@ export default defineSchema({
     lastViewedAt: v.optional(v.number()),
   })
     .index("by_artifactId", ["artifactId"])
-    .index("by_ownerId", ["ownerId"]),
+    .index("by_ownerId", ["ownerId"])
+    .index("by_ownerId_and_deletedAt", ["ownerId", "deletedAt"]),
 
   events: defineTable({
     type: eventTypeValidator,

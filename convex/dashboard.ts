@@ -3,6 +3,8 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getCurrentIdentity, requireCurrentIdentity } from "./users";
 
+const MAX_DASHBOARD_ARTIFACTS = 100;
+
 async function getCurrentUserRecord(ctx: QueryCtx | MutationCtx) {
   const userId = await getAuthUserId(ctx);
   if (!userId) {
@@ -25,6 +27,66 @@ function getIdentityEmail(identity: {
   );
 }
 
+/**
+ * Single query that returns both profile and artifacts for the dashboard,
+ * resolving auth only once.
+ */
+export const getDashboardData = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await getCurrentIdentity(ctx);
+    if (!identity) {
+      return null;
+    }
+
+    const user = await getCurrentUserRecord(ctx);
+    if (!user) {
+      return {
+        profile: {
+          analyticsUserId: null,
+          email: getIdentityEmail(identity),
+          isVerified: true,
+          hasApiKey: false,
+          plan: "free" as const,
+          needsSync: true,
+        },
+        artifacts: [],
+      };
+    }
+
+    const siteUrl = process.env.CONVEX_SITE_URL || "";
+
+    const artifacts = await ctx.db
+      .query("artifacts")
+      .withIndex("by_ownerId_and_deletedAt", (q) =>
+        q.eq("ownerId", user._id).eq("deletedAt", undefined),
+      )
+      .order("desc")
+      .take(MAX_DASHBOARD_ARTIFACTS);
+
+    return {
+      profile: {
+        analyticsUserId: user._id,
+        email: user.email ?? getIdentityEmail(identity),
+        isVerified: true,
+        hasApiKey: !!user.apiKeyHash,
+        plan: user.plan ?? ("free" as const),
+        needsSync: !user.createdAt || !user.email,
+      },
+      artifacts: artifacts.map((artifact) => ({
+        artifactId: artifact.artifactId,
+        url: `${siteUrl}/a/${artifact.artifactId}`,
+        createdAt: artifact.createdAt,
+        updatedAt: artifact.updatedAt,
+        expiresAt: artifact.expiresAt,
+        viewCount: artifact.viewCount,
+        lastViewedAt: artifact.lastViewedAt,
+      })),
+    };
+  },
+});
+
+// Keep legacy queries for existing tests
 export const getUserProfile = query({
   args: {},
   handler: async (ctx) => {
@@ -61,23 +123,23 @@ export const listMyArtifacts = query({
 
     const artifacts = await ctx.db
       .query("artifacts")
-      .withIndex("by_ownerId", (q) => q.eq("ownerId", user._id))
-      .collect();
+      .withIndex("by_ownerId_and_deletedAt", (q) =>
+        q.eq("ownerId", user._id).eq("deletedAt", undefined),
+      )
+      .order("desc")
+      .take(MAX_DASHBOARD_ARTIFACTS);
 
     const siteUrl = process.env.CONVEX_SITE_URL || "";
 
-    return artifacts
-      .filter((artifact) => !artifact.deletedAt)
-      .map((artifact) => ({
-        artifactId: artifact.artifactId,
-        url: `${siteUrl}/a/${artifact.artifactId}`,
-        createdAt: artifact.createdAt,
-        updatedAt: artifact.updatedAt,
-        expiresAt: artifact.expiresAt,
-        viewCount: artifact.viewCount,
-        lastViewedAt: artifact.lastViewedAt,
-      }))
-      .sort((a, b) => b.createdAt - a.createdAt);
+    return artifacts.map((artifact) => ({
+      artifactId: artifact.artifactId,
+      url: `${siteUrl}/a/${artifact.artifactId}`,
+      createdAt: artifact.createdAt,
+      updatedAt: artifact.updatedAt,
+      expiresAt: artifact.expiresAt,
+      viewCount: artifact.viewCount,
+      lastViewedAt: artifact.lastViewedAt,
+    }));
   },
 });
 
