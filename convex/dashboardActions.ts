@@ -1,5 +1,6 @@
 "use node";
 
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 
@@ -21,20 +22,18 @@ export const createCheckout = action({
   args: {},
   handler: async (ctx): Promise<string> => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
+    const userId = await getAuthUserId(ctx);
+    if (!identity || !userId) {
       throw new Error("Unauthorized");
     }
 
-    const user =
-      (await ctx.runQuery(internal.users.getUserByTokenIdentifier, {
-        tokenIdentifier: identity.tokenIdentifier,
-      })) ??
-      (await ctx.runMutation(internal.users.ensureUserByIdentity, {
-        tokenIdentifier: identity.tokenIdentifier,
-        email: getIdentityEmail(identity),
-        name: identity.name ?? undefined,
-        image: identity.pictureUrl ?? undefined,
-      }));
+    const user = await ctx.runMutation(internal.users.ensureUserById, {
+      userId,
+      tokenIdentifier: identity.tokenIdentifier,
+      email: identity.email ?? undefined,
+      name: identity.name ?? undefined,
+      image: identity.pictureUrl ?? undefined,
+    });
 
     if (!user) {
       throw new Error("Unable to create account");
@@ -59,12 +58,17 @@ export const createBillingPortalSession = action({
   args: {},
   handler: async (ctx): Promise<string> => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
+    const userId = await getAuthUserId(ctx);
+    if (!identity || !userId) {
       throw new Error("Unauthorized");
     }
 
-    const user = await ctx.runQuery(internal.users.getUserByTokenIdentifier, {
+    const user = await ctx.runMutation(internal.users.ensureUserById, {
+      userId,
       tokenIdentifier: identity.tokenIdentifier,
+      email: identity.email ?? undefined,
+      name: identity.name ?? undefined,
+      image: identity.pictureUrl ?? undefined,
     });
 
     if (!user) {

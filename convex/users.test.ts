@@ -5,32 +5,46 @@ import schema from "./schema";
 import { modules } from "./test.setup";
 
 describe("ensureCurrentUser", () => {
-  it("creates a new app user for the authenticated identity", async () => {
+  it("hydrates the authenticated Convex Auth user with app defaults", async () => {
     const t = convexTest(schema, modules);
+    const userId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        email: "octocat@example.com",
+        name: "The Octocat",
+      });
+    });
     const asUser = t.withIdentity({
       tokenIdentifier: "https://github.com/login/oauth|octocat",
       email: "octocat@example.com",
       name: "The Octocat",
-      subject: "octocat",
+      subject: `${userId}|session_123`,
       issuer: "https://github.com/login/oauth",
     });
 
     const user = await asUser.mutation(api.users.ensureCurrentUser, {});
 
     expect(user).toMatchObject({
+      _id: userId,
       tokenIdentifier: "https://github.com/login/oauth|octocat",
       email: "octocat@example.com",
       plan: "free",
     });
+    expect(user?.createdAt).toBeTypeOf("number");
+    expect(user?.updatedAt).toBeTypeOf("number");
   });
 
-  it("reuses the existing user for the same tokenIdentifier", async () => {
+  it("reuses the same auth user row across repeated calls", async () => {
     const t = convexTest(schema, modules);
+    const userId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        email: "octocat@example.com",
+      });
+    });
     const asUser = t.withIdentity({
       tokenIdentifier: "https://github.com/login/oauth|octocat",
       email: "octocat@example.com",
       name: "The Octocat",
-      subject: "octocat",
+      subject: `${userId}|session_123`,
       issuer: "https://github.com/login/oauth",
     });
 
@@ -48,20 +62,25 @@ describe("ensureCurrentUser", () => {
 });
 
 describe("internal user queries", () => {
-  it("returns the user when found by tokenIdentifier", async () => {
+  it("returns the user by id after auth hydration", async () => {
     const t = convexTest(schema, modules);
+    const userId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        email: "octocat@example.com",
+      });
+    });
     const asUser = t.withIdentity({
       tokenIdentifier: "https://github.com/login/oauth|octocat",
       email: "octocat@example.com",
       name: "The Octocat",
-      subject: "octocat",
+      subject: `${userId}|session_123`,
       issuer: "https://github.com/login/oauth",
     });
 
     await asUser.mutation(api.users.ensureCurrentUser, {});
 
-    const user = await t.query(internal.users.getUserByTokenIdentifier, {
-      tokenIdentifier: "https://github.com/login/oauth|octocat",
+    const user = await t.query(internal.users.getUserById, {
+      userId,
     });
 
     expect(user).toMatchObject({

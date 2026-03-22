@@ -23,21 +23,26 @@ export default defineSchema({
   ...authTables,
   ...rateLimitTables,
   users: defineTable({
-    tokenIdentifier: v.optional(v.string()),
-    email: v.string(),
     name: v.optional(v.string()),
     image: v.optional(v.string()),
-    emailVerifiedAt: v.optional(v.number()),
+    email: v.optional(v.string()),
+    emailVerificationTime: v.optional(v.number()),
+    phone: v.optional(v.string()),
+    phoneVerificationTime: v.optional(v.number()),
+    isAnonymous: v.optional(v.boolean()),
+    tokenIdentifier: v.optional(v.string()),
     apiKeyHash: v.optional(v.string()),
+    plan: v.optional(v.union(v.literal("free"), v.literal("pro"))),
+    createdAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+    emailVerifiedAt: v.optional(v.number()),
     magicLinkTokenHash: v.optional(v.string()),
     magicLinkExpiresAt: v.optional(v.number()),
     sessionToken: v.optional(v.string()),
-    plan: v.union(v.literal("free"), v.literal("pro")),
-    createdAt: v.number(),
-    updatedAt: v.number(),
   })
+    .index("email", ["email"])
+    .index("phone", ["phone"])
     .index("by_tokenIdentifier", ["tokenIdentifier"])
-    .index("by_email", ["email"])
     .index("by_apiKeyHash", ["apiKeyHash"]),
 
   artifacts: defineTable({

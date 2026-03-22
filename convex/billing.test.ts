@@ -309,10 +309,10 @@ describe("Stripe checkout and billing portal actions", () => {
 
   it("creates a fresh on-demand billing portal session for Pro users", async () => {
     const t = createBillingTest();
-    const { tokenIdentifier, email } = await seedUser(t, { plan: "pro" });
+    const { userId, tokenIdentifier, email } = await seedUser(t, { plan: "pro" });
     const asUser = t.withIdentity({
       issuer: "https://github.com/login/oauth",
-      subject: email,
+      subject: `${userId}|session_123`,
       tokenIdentifier,
       email,
       name: email,
@@ -348,7 +348,7 @@ describe("Stripe checkout and billing portal actions", () => {
     });
     const asUser = t.withIdentity({
       issuer: "https://github.com/login/oauth",
-      subject: email,
+      subject: `${userId}|session_123`,
       tokenIdentifier,
       email,
       name: email,

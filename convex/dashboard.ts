@@ -1,15 +1,14 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getCurrentIdentity, requireCurrentIdentity } from "./users";
 
-async function getCurrentUserRecord(
-  ctx: QueryCtx | MutationCtx,
-  tokenIdentifier: string,
-) {
-  return await ctx.db
-    .query("users")
-    .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", tokenIdentifier))
-    .unique();
+async function getCurrentUserRecord(ctx: QueryCtx | MutationCtx) {
+  const userId = await getAuthUserId(ctx);
+  if (!userId) {
+    return null;
+  }
+  return await ctx.db.get(userId);
 }
 
 function getIdentityEmail(identity: {
@@ -34,7 +33,7 @@ export const getUserProfile = query({
       return null;
     }
 
-    const user = await getCurrentUserRecord(ctx, identity.tokenIdentifier);
+    const user = await getCurrentUserRecord(ctx);
 
     return {
       email: user?.email ?? getIdentityEmail(identity),
@@ -54,7 +53,7 @@ export const listMyArtifacts = query({
       return [];
     }
 
-    const user = await getCurrentUserRecord(ctx, identity.tokenIdentifier);
+    const user = await getCurrentUserRecord(ctx);
     if (!user) {
       return [];
     }
@@ -87,7 +86,7 @@ export const deleteMyArtifact = mutation({
   },
   handler: async (ctx, args) => {
     const identity = await requireCurrentIdentity(ctx);
-    const user = await getCurrentUserRecord(ctx, identity.tokenIdentifier);
+    const user = await getCurrentUserRecord(ctx);
 
     if (!user) {
       throw new ConvexError({ code: "UNAUTHORIZED", message: "Unauthorized" });

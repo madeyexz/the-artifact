@@ -18,9 +18,15 @@ describe("dashboard auth with Convex identity", () => {
 
   it("returns the authenticated GitHub user's profile without a session token arg", async () => {
     const t = convexTest(schema, modules);
+    const userId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        email: "octocat@example.com",
+        name: "The Octocat",
+      });
+    });
     const asGitHubUser = t.withIdentity({
       issuer: "https://github.com/login/oauth",
-      subject: "github-oauth-user-123",
+      subject: `${userId}|session_123`,
       tokenIdentifier:
         "https://github.com/login/oauth|github-oauth-user-123",
       email: "octocat@example.com",

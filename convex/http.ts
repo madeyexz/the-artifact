@@ -108,7 +108,7 @@ async function authenticateBearer(
     return null;
   }
 
-  return { userId: user._id, plan: user.plan, apiKeyHash };
+  return { userId: user._id, plan: user.plan ?? "free", apiKeyHash };
 }
 
 // --- Helper: Check per-API-key rate limit (returns 429 Response or null) ---

@@ -18,9 +18,24 @@ function getProPriceId() {
   return process.env.STRIPE_PRO_PRICE_ID || DEFAULT_STRIPE_PRO_PRICE_ID;
 }
 
+function getBillingEmail(user: {
+  email?: string;
+}) {
+  return user.email;
+}
+
+function getBillingName(user: {
+  _id: string;
+  email?: string;
+  name?: string;
+  tokenIdentifier?: string;
+}) {
+  return user.name ?? user.email ?? user.tokenIdentifier ?? String(user._id);
+}
+
 async function resolveBillingPortalCustomerId(
   ctx: ActionCtx,
-  user: { _id: string; email: string },
+  user: { _id: string; email?: string; name?: string; tokenIdentifier?: string },
 ) {
   const subscriptions: Array<{
     stripeCustomerId: string;
@@ -37,8 +52,8 @@ async function resolveBillingPortalCustomerId(
   if (activeSubscription) {
     await ctx.runMutation(stripeComponent.public.createOrUpdateCustomer, {
       stripeCustomerId: activeSubscription.stripeCustomerId,
-      email: user.email,
-      name: user.email,
+      email: getBillingEmail(user),
+      name: getBillingName(user),
       metadata: { userId: String(user._id) },
     });
 
@@ -47,8 +62,8 @@ async function resolveBillingPortalCustomerId(
 
   const { customerId } = await stripe.getOrCreateCustomer(ctx, {
     userId: String(user._id),
-    email: user.email,
-    name: user.email,
+    email: getBillingEmail(user),
+    name: getBillingName(user),
   });
 
   return customerId;
@@ -73,8 +88,8 @@ export const createCheckoutUrl = internalAction({
 
     const { customerId } = await stripe.getOrCreateCustomer(ctx, {
       userId: String(user._id),
-      email: user.email,
-      name: user.email,
+      email: getBillingEmail(user),
+      name: getBillingName(user),
     });
 
     const session = await stripe.createCheckoutSession(ctx, {
@@ -85,11 +100,11 @@ export const createCheckoutUrl = internalAction({
       cancelUrl: `${getAppUrl()}/dashboard?billingCanceled=true`,
       metadata: {
         userId: String(user._id),
-        userEmail: user.email,
+        ...(user.email ? { userEmail: user.email } : {}),
       },
       subscriptionMetadata: {
         userId: String(user._id),
-        userEmail: user.email,
+        ...(user.email ? { userEmail: user.email } : {}),
       },
     });
 

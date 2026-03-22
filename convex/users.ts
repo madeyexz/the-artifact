@@ -1,4 +1,6 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
@@ -9,13 +11,16 @@ import {
 } from "./_generated/server";
 
 type IdentityContext = QueryCtx | MutationCtx | ActionCtx;
-
-function getIdentityEmail(identity: {
+type UserWriteContext = Pick<MutationCtx, "db">;
+type AuthIdentity = {
   email?: string | null;
   name?: string | null;
+  pictureUrl?: string | null;
   subject: string;
   tokenIdentifier: string;
-}) {
+};
+
+function getIdentityEmail(identity: AuthIdentity) {
   return (
     identity.email ??
     identity.name ??
@@ -24,54 +29,24 @@ function getIdentityEmail(identity: {
   );
 }
 
-async function findUserByTokenIdentifier(
-  ctx: Pick<QueryCtx | MutationCtx, "db">,
-  tokenIdentifier: string,
+async function syncUserRecord(
+  ctx: UserWriteContext,
+  userId: Id<"users">,
+  identity: AuthIdentity,
 ) {
-  return await ctx.db
-    .query("users")
-    .withIndex("by_tokenIdentifier", (q) =>
-      q.eq("tokenIdentifier", tokenIdentifier),
-    )
-    .unique();
-}
-
-async function upsertUserFromIdentity(
-  ctx: MutationCtx,
-  identity: {
-    tokenIdentifier: string;
-    email: string;
-    name?: string;
-    image?: string;
-  },
-) {
-  const existing = await findUserByTokenIdentifier(ctx, identity.tokenIdentifier);
-  const now = Date.now();
-
-  if (existing) {
-    await ctx.db.patch(existing._id, {
-      email: identity.email,
-      name: identity.name,
-      image: identity.image,
-      updatedAt: now,
-    });
-
-    return {
-      ...existing,
-      email: identity.email,
-      name: identity.name,
-      image: identity.image,
-      updatedAt: now,
-    };
+  const existing = await ctx.db.get(userId);
+  if (!existing) {
+    throw new ConvexError({ code: "UNAUTHORIZED", message: "Unauthorized" });
   }
 
-  const userId = await ctx.db.insert("users", {
+  const now = Date.now();
+  await ctx.db.patch(userId, {
     tokenIdentifier: identity.tokenIdentifier,
-    email: identity.email,
-    name: identity.name,
-    image: identity.image,
-    plan: "free",
-    createdAt: now,
+    email: existing.email ?? identity.email ?? getIdentityEmail(identity),
+    name: identity.name ?? existing.name,
+    image: identity.pictureUrl ?? existing.image,
+    plan: existing.plan ?? "free",
+    createdAt: existing.createdAt ?? now,
     updatedAt: now,
   });
 
@@ -90,37 +65,39 @@ export async function requireCurrentIdentity(ctx: IdentityContext) {
   return identity;
 }
 
+export async function requireCurrentUserId(ctx: IdentityContext) {
+  const userId = await getAuthUserId(ctx);
+  if (!userId) {
+    throw new ConvexError({ code: "UNAUTHORIZED", message: "Unauthorized" });
+  }
+  return userId;
+}
+
 export const ensureCurrentUser = mutation({
   args: {},
   handler: async (ctx) => {
     const identity = await requireCurrentIdentity(ctx);
-    return await upsertUserFromIdentity(ctx, {
-      tokenIdentifier: identity.tokenIdentifier,
-      email: getIdentityEmail(identity),
-      name: identity.name ?? undefined,
-      image: identity.pictureUrl ?? undefined,
-    });
+    const userId = await requireCurrentUserId(ctx);
+    return await syncUserRecord(ctx, userId, identity);
   },
 });
 
-export const ensureUserByIdentity = internalMutation({
+export const ensureUserById = internalMutation({
   args: {
+    userId: v.id("users"),
     tokenIdentifier: v.string(),
-    email: v.string(),
+    email: v.optional(v.string()),
     name: v.optional(v.string()),
     image: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    return await upsertUserFromIdentity(ctx, args);
-  },
-});
-
-export const getUserByTokenIdentifier = internalQuery({
-  args: {
-    tokenIdentifier: v.string(),
-  },
-  handler: async (ctx, args) => {
-    return await findUserByTokenIdentifier(ctx, args.tokenIdentifier);
+    return await syncUserRecord(ctx, args.userId, {
+      tokenIdentifier: args.tokenIdentifier,
+      email: args.email,
+      name: args.name,
+      pictureUrl: args.image,
+      subject: args.tokenIdentifier,
+    });
   },
 });
 

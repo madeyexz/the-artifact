@@ -1,3 +1,4 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import { mutation, type MutationCtx } from "./_generated/server";
 import { generateApiKey, hashApiKey } from "./apiKeyUtils";
@@ -20,27 +21,27 @@ async function getOrCreateCurrentUser(
   ctx: MutationCtx,
 ) {
   const identity = await ctx.auth.getUserIdentity();
-  if (!identity) {
+  const userId = await getAuthUserId(ctx);
+  if (!identity || !userId) {
     throw new ConvexError({ code: "UNAUTHORIZED", message: "Unauthorized" });
   }
 
-  const existing = await ctx.db
-    .query("users")
-    .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
-    .unique();
-
-  if (existing) {
-    return { identity, user: existing };
+  const existing = await ctx.db.get(userId);
+  if (!existing) {
+    throw new ConvexError({
+      code: "INTERNAL_ERROR",
+      message: "Authenticated user record not found",
+    });
   }
 
   const now = Date.now();
-  const userId = await ctx.db.insert("users", {
+  await ctx.db.patch(userId, {
     tokenIdentifier: identity.tokenIdentifier,
-    email: getIdentityEmail(identity),
-    name: identity.name ?? undefined,
-    image: identity.pictureUrl ?? undefined,
-    plan: "free",
-    createdAt: now,
+    email: existing.email ?? identity.email ?? getIdentityEmail(identity),
+    name: identity.name ?? existing.name,
+    image: identity.pictureUrl ?? existing.image,
+    plan: existing.plan ?? "free",
+    createdAt: existing.createdAt ?? now,
     updatedAt: now,
   });
 
