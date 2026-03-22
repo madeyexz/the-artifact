@@ -14,7 +14,7 @@ async function seedUser(
 ) {
   const plan = opts?.plan ?? "free";
   const email = opts?.email ?? "test@example.com";
-  const apiKey = `msa_${"a".repeat(64)}`;
+  const apiKey = `artifact_${"a".repeat(64)}`;
   const apiKeyHash = await hashApiKey(apiKey);
 
   const userId = await t.run(async (ctx) => {
@@ -38,7 +38,7 @@ async function seedUser2(
   opts?: { plan?: "free" | "pro" },
 ) {
   const plan = opts?.plan ?? "free";
-  const apiKey = `msa_${"b".repeat(64)}`;
+  const apiKey = `artifact_${"b".repeat(64)}`;
   const apiKeyHash = await hashApiKey(apiKey);
 
   const userId = await t.run(async (ctx) => {

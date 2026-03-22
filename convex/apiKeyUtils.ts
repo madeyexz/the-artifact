@@ -1,15 +1,15 @@
 /**
  * API key utilities: generation, SHA-256 hashing, and constant-time comparison.
  *
- * Keys use the format: msa_ + 32 random bytes hex-encoded (64 hex chars).
+ * Keys use the format: artifact_ + 32 random bytes hex-encoded (64 hex chars).
  * Keys are never stored in plaintext — only SHA-256 hashes are persisted.
  */
 
-const API_KEY_PREFIX = "msa_";
+const API_KEY_PREFIX = "artifact_";
 const RANDOM_BYTES_LENGTH = 32;
 
 /**
- * Generate a new API key with the msa_ prefix followed by 64 hex characters.
+ * Generate a new API key with the artifact_ prefix followed by 64 hex characters.
  * Uses crypto.getRandomValues for cryptographically secure randomness.
  */
 export function generateApiKey(): string {

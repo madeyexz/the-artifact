@@ -61,7 +61,7 @@ async function seedUser(
   const plan = opts?.plan ?? "free";
   const email = opts?.email ?? "test@example.com";
   const apiKeyChar = opts?.apiKeyChar ?? "a";
-  const apiKey = `msa_${apiKeyChar.repeat(64)}`;
+  const apiKey = `artifact_${apiKeyChar.repeat(64)}`;
   const apiKeyHash = await hashApiKey(apiKey);
   const tokenIdentifier = `https://github.com/login/oauth|${email}`;
 

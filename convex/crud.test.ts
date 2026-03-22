@@ -16,7 +16,7 @@ async function seedUser(
   const email = opts?.email ?? "test@example.com";
   // Use different keys for different users to avoid collision
   const keyPart = email.replace(/[^a-z0-9]/g, "");
-  const apiKey = `msa_${keyPart.padEnd(64, "a").slice(0, 64)}`;
+  const apiKey = `artifact_${keyPart.padEnd(64, "a").slice(0, 64)}`;
   const apiKeyHash = await hashApiKey(apiKey);
 
   const userId = await t.run(async (ctx) => {
@@ -96,7 +96,7 @@ describe("PUT /v1/artifacts/:id", () => {
       method: "PUT",
       headers: {
         "Content-Type": "text/html",
-        Authorization: "Bearer msa_invalidkey",
+        Authorization: "Bearer artifact_invalidkey",
       },
       body: "<h1>Updated</h1>",
     });
@@ -533,9 +533,10 @@ describe("DELETE /v1/artifacts/:id", () => {
       headers: { Authorization: `Bearer ${apiKey}` },
     });
 
-    // Verify 404 after delete
+    // Deleted artifacts redirect to the branded not-found page.
     const afterResponse = await t.fetch(`/a/${artifactId}`, { method: "GET" });
-    expect(afterResponse.status).toBe(404);
+    expect(afterResponse.status).toBe(302);
+    expect(afterResponse.headers.get("Location")).toContain("/artifact-not-found");
     vi.useRealTimers();
   });
 
@@ -606,7 +607,7 @@ describe("Revoked/regenerated key returns 401", () => {
     const { artifactId } = await seedArtifact(t, userId);
 
     // Regenerate key — simulate by changing the hash in the DB
-    const newApiKey = `msa_${"b".repeat(64)}`;
+    const newApiKey = `artifact_${"b".repeat(64)}`;
     const newHash = await hashApiKey(newApiKey);
     await t.run(async (ctx) => {
       await ctx.db.patch(userId, { apiKeyHash: newHash });
@@ -628,7 +629,7 @@ describe("Revoked/regenerated key returns 401", () => {
     const t = convexTest(schema, modules);
     const { userId, apiKey: oldKey } = await seedUser(t);
 
-    const newApiKey = `msa_${"c".repeat(64)}`;
+    const newApiKey = `artifact_${"c".repeat(64)}`;
     const newHash = await hashApiKey(newApiKey);
     await t.run(async (ctx) => {
       await ctx.db.patch(userId, { apiKeyHash: newHash });
@@ -646,7 +647,7 @@ describe("Revoked/regenerated key returns 401", () => {
     const { userId, apiKey: oldKey } = await seedUser(t);
     const { artifactId } = await seedArtifact(t, userId);
 
-    const newApiKey = `msa_${"d".repeat(64)}`;
+    const newApiKey = `artifact_${"d".repeat(64)}`;
     const newHash = await hashApiKey(newApiKey);
     await t.run(async (ctx) => {
       await ctx.db.patch(userId, { apiKeyHash: newHash });

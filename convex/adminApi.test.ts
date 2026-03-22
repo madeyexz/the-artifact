@@ -13,7 +13,7 @@ async function seedUser(
 ) {
   const plan = opts?.plan ?? "free";
   const email = opts?.email ?? "test@example.com";
-  const apiKey = `msa_${"a".repeat(64)}`;
+  const apiKey = `artifact_${"a".repeat(64)}`;
   const apiKeyHash = await hashApiKey(apiKey);
 
   const userId = await t.run(async (ctx) => {
@@ -110,11 +110,12 @@ describe("POST /admin/takedown/:id", () => {
       const body = await response.json();
       expect(body.success).toBe(true);
 
-      // Verify artifact is now 404 on public serving
+      // Verify artifact now redirects to the branded not-found page.
       const serveResponse = await t.fetch("/a/takedownHttp3", {
         method: "GET",
       });
-      expect(serveResponse.status).toBe(404);
+      expect(serveResponse.status).toBe(302);
+      expect(serveResponse.headers.get("Location")).toContain("/artifact-not-found");
     } finally {
       delete process.env.ADMIN_SECRET;
     }

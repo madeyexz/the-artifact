@@ -69,7 +69,7 @@ describe("DocsPage", () => {
     // POST create
     expect(allCode).toContain("curl -X POST");
     expect(allCode).toContain("/v1/artifacts");
-    expect(allCode).toContain('Authorization: Bearer msa_your_api_key');
+    expect(allCode).toContain('Authorization: Bearer your_artifact_api_key');
     expect(allCode).toContain("Content-Type: text/html");
 
     // PUT update
@@ -130,7 +130,7 @@ describe("DocsPage", () => {
       .map((el) => el.textContent ?? "")
       .join("\n");
 
-    expect(allCode).toContain("Authorization: Bearer msa_your_api_key");
+    expect(allCode).toContain("Authorization: Bearer your_artifact_api_key");
   });
 
   it("links to acceptable use policy (VAL-MKT-012)", () => {
@@ -185,7 +185,7 @@ describe("DocsPage", () => {
 
     // GET list should have Authorization
     const getBlock = codeTexts.find(
-      (t) => t.includes("/v1/artifacts") && !t.includes("-X") && !t.includes("Bearer msa_your_api_key\n"),
+      (t) => t.includes("/v1/artifacts") && !t.includes("-X") && !t.includes("Bearer your_artifact_api_key\n"),
     );
     // GET request has Authorization header
     const allCode = codeTexts.join("\n");

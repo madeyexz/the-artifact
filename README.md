@@ -159,7 +159,7 @@ For local Stripe testing, you can use the Stripe CLI and forward events to your 
 
 ```bash
 curl -X POST https://<your-deployment>.convex.site/v1/artifacts \
-  -H "Authorization: Bearer msa_your_api_key" \
+  -H "Authorization: Bearer your_artifact_api_key" \
   -H "Content-Type: text/html" \
   -d '<html><body><h1>Hello from my agent!</h1></body></html>'
 ```

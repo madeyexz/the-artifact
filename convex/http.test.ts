@@ -15,7 +15,7 @@ async function seedUser(
 ) {
   const plan = opts?.plan ?? "free";
   const email = opts?.email ?? "test@example.com";
-  const apiKey = `msa_${"a".repeat(64)}`;
+  const apiKey = `artifact_${"a".repeat(64)}`;
   const apiKeyHash = await hashApiKey(apiKey);
 
   const userId = await t.run(async (ctx) => {
@@ -82,7 +82,7 @@ describe("POST /v1/artifacts", () => {
       method: "POST",
       headers: {
         "Content-Type": "text/html",
-        Authorization: "Bearer msa_invalidkey",
+        Authorization: "Bearer artifact_invalidkey",
       },
       body: "<h1>Hello</h1>",
     });
@@ -617,7 +617,7 @@ describe("POST /v1/artifacts", () => {
     // Check response body
     const responseText = await response.clone().text();
     expect(responseText).not.toContain(apiKey);
-    expect(responseText).not.toContain("msa_");
+    expect(responseText).not.toContain("artifact_");
 
     // Check response headers
     response.headers.forEach((value) => {

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
+import { TrackEventOnMount } from "@/components/TrackEventOnMount";
+import { TrackedCodeBlock } from "@/components/TrackedCodeBlock";
 
 export const metadata: Metadata = {
   title: "API Documentation — my-site.io",
@@ -10,14 +12,6 @@ export const metadata: Metadata = {
 
 const API_BASE =
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://YOUR_DEPLOYMENT.convex.site";
-
-function CodeBlock({ children }: { children: string }) {
-  return (
-    <pre className="bg-site-bg-elevated border border-site-border rounded-lg p-4 overflow-x-auto text-sm leading-relaxed text-site-text">
-      <code>{children}</code>
-    </pre>
-  );
-}
 
 function EndpointSection({
   method,
@@ -61,12 +55,22 @@ function EndpointSection({
       <h4 className="text-sm font-semibold text-site-text-dim mb-2">
         Example Request
       </h4>
-      <CodeBlock>{curlExample}</CodeBlock>
+      <TrackedCodeBlock
+        copyText={curlExample}
+        eventProperties={{ endpoint: path, method }}
+      >
+        {curlExample}
+      </TrackedCodeBlock>
 
       <h4 className="text-sm font-semibold text-site-text-dim mt-4 mb-2">
         Example Response
       </h4>
-      <CodeBlock>{responseExample}</CodeBlock>
+      <TrackedCodeBlock
+        copyText={responseExample}
+        eventProperties={{ endpoint: path, method, kind: "response" }}
+      >
+        {responseExample}
+      </TrackedCodeBlock>
 
       {notes && (
         <p className="text-sm text-site-text-dim mt-3">{notes}</p>
@@ -79,6 +83,10 @@ export default function DocsPage() {
   return (
     <>
       <PageHeader />
+      <TrackEventOnMount
+        event="docs_quickstart_started"
+        properties={{ source_surface: "docs" }}
+      />
 
       <main className="max-w-4xl mx-auto px-6 py-12">
         <h1 className="text-3xl font-bold text-site-text mb-2">
@@ -193,16 +201,42 @@ export default function DocsPage() {
           <p className="text-site-text-muted mb-3">
             Include your key in every request:
           </p>
-          <CodeBlock>
-            {`Authorization: Bearer msa_your_api_key`}
-          </CodeBlock>
+          <TrackedCodeBlock
+            copyText={`Authorization: Bearer your_artifact_api_key`}
+            eventProperties={{ endpoint: "authentication", method: "AUTH" }}
+          >
+            {`Authorization: Bearer your_artifact_api_key`}
+          </TrackedCodeBlock>
           <p className="text-sm text-site-text-dim mt-3">
             API keys are prefixed with{" "}
             <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
-              msa_
+              artifact_
             </code>{" "}
             and should be kept secret. Never commit them to source control.
           </p>
+        </section>
+
+        <hr className="border-site-border mb-12" />
+
+        <section className="mb-12 scroll-mt-8">
+          <h2 className="text-2xl font-bold text-site-text mb-4">
+            Optional Client Headers
+          </h2>
+          <p className="text-site-text-muted mb-4">
+            Agent and SDK callers can send lightweight client metadata for
+            better analytics and debugging. These headers are optional and do
+            not affect authentication or response shape.
+          </p>
+          <TrackedCodeBlock
+            copyText={`X-Client-Name: codex-cli
+X-Client-Version: 1.2.3
+X-Run-Id: run_abc123`}
+            eventProperties={{ endpoint: "client_headers", method: "HEADER" }}
+          >
+            {`X-Client-Name: codex-cli
+X-Client-Version: 1.2.3
+X-Run-Id: run_abc123`}
+          </TrackedCodeBlock>
         </section>
 
         <hr className="border-site-border mb-12" />
@@ -219,7 +253,7 @@ export default function DocsPage() {
             title="Create Artifact"
             description="Upload raw HTML and receive a live public URL. The HTML is stored and immediately accessible."
             curlExample={`curl -X POST ${API_BASE}/v1/artifacts \\
-  -H "Authorization: Bearer msa_your_api_key" \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
   -H "Content-Type: text/html" \\
   -d '<html><body><h1>Hello World</h1></body></html>'`}
             responseExample={`{
@@ -237,7 +271,7 @@ export default function DocsPage() {
             title="Update Artifact"
             description="Replace the HTML content of an existing artifact you own. The public URL stays the same."
             curlExample={`curl -X PUT ${API_BASE}/v1/artifacts/abc123 \\
-  -H "Authorization: Bearer msa_your_api_key" \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
   -H "Content-Type: text/html" \\
   -d '<html><body><h1>Updated content</h1></body></html>'`}
             responseExample={`{
@@ -255,7 +289,7 @@ export default function DocsPage() {
             title="List Artifacts"
             description="Retrieve a list of all your active artifacts with their metadata."
             curlExample={`curl ${API_BASE}/v1/artifacts \\
-  -H "Authorization: Bearer msa_your_api_key"`}
+  -H "Authorization: Bearer your_artifact_api_key"`}
             responseExample={`[
   {
     "id": "abc123",
@@ -275,7 +309,7 @@ export default function DocsPage() {
             title="Delete Artifact"
             description="Soft-delete an artifact you own. The public URL will return 404 after deletion."
             curlExample={`curl -X DELETE ${API_BASE}/v1/artifacts/abc123 \\
-  -H "Authorization: Bearer msa_your_api_key"`}
+  -H "Authorization: Bearer your_artifact_api_key"`}
             responseExample={`{
   "id": "abc123",
   "deleted": true
@@ -401,11 +435,16 @@ export default function DocsPage() {
           <h3 className="text-base font-semibold text-site-text-dim mt-6 mb-2">
             Example Error Response
           </h3>
-          <CodeBlock>
+          <TrackedCodeBlock
+            copyText={`{
+  "error": "Unauthorized"
+}`}
+            eventProperties={{ endpoint: "error_responses", method: "JSON" }}
+          >
             {`{
   "error": "Unauthorized"
 }`}
-          </CodeBlock>
+          </TrackedCodeBlock>
         </section>
 
         {/* Acceptable Use Policy Link */}

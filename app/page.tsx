@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { captureAnalyticsEvent } from "@/lib/analytics/client";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ??
@@ -53,10 +54,17 @@ function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
-      onClick={() => {
-        navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          captureAnalyticsEvent("landing_example_copied", {
+            source_surface: "landing",
+          });
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch {
+          // Ignore clipboard failures.
+        }
       }}
       className="flex items-center gap-1.5 px-3 py-1.5 bg-site-bg-card hover:bg-site-border text-site-text-muted hover:text-site-text text-xs font-mono rounded border border-site-border transition-all duration-200"
     >
@@ -221,7 +229,7 @@ const IconGlobe = ({ className = "" }: { className?: string }) => (
 
 /* ─── Raw text for copy buttons ─── */
 const deployCmdRaw = `curl -X POST ${SITE_URL}/v1/artifacts \\
-  -H "Authorization: Bearer msa_your_api_key" \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
   -H "Content-Type: text/html" \\
   -d '<html>
     <body>
@@ -231,7 +239,7 @@ const deployCmdRaw = `curl -X POST ${SITE_URL}/v1/artifacts \\
   </html>'`;
 
 const updateCmdRaw = `curl -X PUT ${SITE_URL}/v1/artifacts/art_7kx9m2 \\
-  -H "Authorization: Bearer msa_your_api_key" \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
   -H "Content-Type: text/html" \\
   -d '<html>
     <body>
@@ -242,13 +250,13 @@ const updateCmdRaw = `curl -X PUT ${SITE_URL}/v1/artifacts/art_7kx9m2 \\
 
 const manageCmdRaw = `# List all artifacts
 curl ${SITE_URL}/v1/artifacts \\
-  -H "Authorization: Bearer msa_your_api_key"
+  -H "Authorization: Bearer your_artifact_api_key"
 
 # Delete an artifact
 curl -X DELETE ${SITE_URL}/v1/artifacts/art_7kx9m2 \\
-  -H "Authorization: Bearer msa_your_api_key"`;
+  -H "Authorization: Bearer your_artifact_api_key"`;
 
-const quickCurlRaw = `curl -X POST ${SITE_URL}/v1/artifacts -H "Authorization: Bearer msa_your_api_key" -H "Content-Type: text/html" -d '<html><body><h1>Hello!</h1></body></html>'`;
+const quickCurlRaw = `curl -X POST ${SITE_URL}/v1/artifacts -H "Authorization: Bearer your_artifact_api_key" -H "Content-Type: text/html" -d '<html><body><h1>Hello!</h1></body></html>'`;
 
 /* ─── Showcase Tabs ─── */
 function ShowcaseTabs() {
@@ -300,7 +308,7 @@ function ShowcaseTabs() {
 
               <Terminal title="terminal" copyText={deployCmdRaw}>
                 <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>POST</span> <span className={S.url}>{SITE_URL}/v1/artifacts</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer msa_your_api_key&quot;</span> \{"\n"}
+                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span> \{"\n"}
                 {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Content-Type: text/html&quot;</span> \{"\n"}
                 {"  "}<span className={S.flag}>-d</span> <span className={S.str}>&apos;</span><span className={S.tag}>&lt;html&gt;</span>{"\n"}
                 {"    "}<span className={S.tag}>&lt;body&gt;</span>{"\n"}
@@ -356,7 +364,7 @@ function ShowcaseTabs() {
 
               <Terminal title="terminal" copyText={updateCmdRaw}>
                 <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>PUT</span> <span className={S.url}>{SITE_URL}/v1/artifacts/art_7kx9m2</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer msa_your_api_key&quot;</span> \{"\n"}
+                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span> \{"\n"}
                 {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Content-Type: text/html&quot;</span> \{"\n"}
                 {"  "}<span className={S.flag}>-d</span> <span className={S.str}>&apos;</span><span className={S.tag}>&lt;html&gt;</span>{"\n"}
                 {"    "}<span className={S.tag}>&lt;body&gt;</span>{"\n"}
@@ -415,11 +423,11 @@ function ShowcaseTabs() {
               <Terminal title="terminal" copyText={manageCmdRaw}>
                 <span className={S.comment}># List all artifacts</span>{"\n"}
                 <span className={S.cmd}>curl</span> <span className={S.url}>{SITE_URL}/v1/artifacts</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer msa_your_api_key&quot;</span>{"\n"}
+                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span>{"\n"}
                 {"\n"}
                 <span className={S.comment}># Delete an artifact</span>{"\n"}
                 <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>DELETE</span> <span className={S.url}>{SITE_URL}/v1/artifacts/art_7kx9m2</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer msa_your_api_key&quot;</span>
+                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span>
               </Terminal>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -470,6 +478,13 @@ function Nav() {
         </div>
         <Link
           href="/auth"
+          onClick={() =>
+            captureAnalyticsEvent("landing_cta_clicked", {
+              source_surface: "landing",
+              cta_location: "nav",
+              destination: "auth",
+            })
+          }
           className="flex items-center gap-1.5 rounded-md bg-site-blue text-white px-4 py-1.5 text-xs font-sans font-medium hover:bg-site-blue-bright hover:shadow-[0_0_20px_rgba(59,130,246,0.3)] transition-all duration-200"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -516,18 +531,32 @@ export default function LandingPage() {
           </h1>
 
           <p className="text-lg md:text-xl text-site-text-muted max-w-2xl mx-auto leading-relaxed mb-10">
-            <Typewriter text="No git push. No build step. No deploy pipeline. Just HTML in, public URL out." speed={30} />
+            <Typewriter text="One-request static hosting for agents. No git push. No build step. No deploy pipeline. Just HTML in, public URL out." speed={30} />
           </p>
 
           <div className="flex justify-center gap-4 mb-14">
             <Link
               href="/auth"
+              onClick={() =>
+                captureAnalyticsEvent("landing_cta_clicked", {
+                  source_surface: "landing",
+                  cta_location: "hero_primary",
+                  destination: "auth",
+                })
+              }
               className="group rounded-lg bg-site-blue text-white px-8 py-3.5 text-sm font-sans font-medium transition-all duration-200 hover:bg-site-blue-bright hover:shadow-[0_0_40px_rgba(59,130,246,0.35)]"
             >
               Deploy Your First Page
             </Link>
             <Link
               href="/docs"
+              onClick={() =>
+                captureAnalyticsEvent("landing_cta_clicked", {
+                  source_surface: "landing",
+                  cta_location: "hero_secondary",
+                  destination: "docs",
+                })
+              }
               className="rounded-lg bg-site-bg-card/80 backdrop-blur-sm text-site-text border border-site-border px-8 py-3.5 text-sm font-sans font-medium transition-all duration-200 hover:border-site-text-dim hover:text-white"
             >
               Read the Docs &rarr;
@@ -550,7 +579,7 @@ export default function LandingPage() {
                   <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>POST</span> <span className={S.url}>/v1/artifacts</span> <span className={S.flag}>-d</span> <span className={S.str}>&apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;</span>
                 </div>
                 <div className="text-site-green">
-                  <span className={S.brace}>{"{"}</span> <span className={S.key}>&quot;url&quot;</span>: <span className={S.val}>&quot;https://my-site.io/a/art_7kx9m2&quot;</span> <span className={S.brace}>{"}"}</span>
+                  <span className={S.brace}>{"{"}</span> <span className={S.key}>&quot;url&quot;</span>: <span className={S.val}>&quot;https://artifact.example/a/art_7kx9m2&quot;</span> <span className={S.brace}>{"}"}</span>
                 </div>
               </div>
             </div>
@@ -633,7 +662,7 @@ export default function LandingPage() {
               </div>
               <pre className="p-5 font-mono text-sm leading-relaxed">
                 <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>POST</span> <span className={S.url}>{SITE_URL}/v1/artifacts</span> \{"\n"}
-                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer msa_your_api_key&quot;</span> \{"\n"}
+                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span> \{"\n"}
                 {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Content-Type: text/html&quot;</span> \{"\n"}
                 {"  "}<span className={S.flag}>-d</span> <span className={S.str}>&apos;</span><span className={S.tag}>&lt;html&gt;&lt;body&gt;&lt;h1&gt;</span><span className={S.html}>Hello!</span><span className={S.tag}>&lt;/h1&gt;&lt;/body&gt;&lt;/html&gt;</span><span className={S.str}>&apos;</span>
               </pre>
@@ -701,7 +730,17 @@ export default function LandingPage() {
                   </div>
                 ))}
               </div>
-              <Link href="/auth" className="block w-full text-center border border-site-border text-site-text-muted px-6 py-3 rounded-lg text-sm font-medium hover:bg-site-bg-elevated hover:text-site-text transition-all duration-200">
+              <Link
+                href="/auth"
+                onClick={() =>
+                  captureAnalyticsEvent("landing_cta_clicked", {
+                    source_surface: "landing",
+                    cta_location: "pricing_free",
+                    destination: "auth",
+                  })
+                }
+                className="block w-full text-center border border-site-border text-site-text-muted px-6 py-3 rounded-lg text-sm font-medium hover:bg-site-bg-elevated hover:text-site-text transition-all duration-200"
+              >
                 Get Started
               </Link>
             </div>
@@ -726,7 +765,17 @@ export default function LandingPage() {
                   </div>
                 ))}
               </div>
-              <Link href="/auth" className="block w-full text-center bg-site-blue text-white px-6 py-3 rounded-lg text-sm font-medium hover:bg-site-blue-bright hover:shadow-[0_0_20px_rgba(59,130,246,0.3)] transition-all duration-200">
+              <Link
+                href="/auth"
+                onClick={() =>
+                  captureAnalyticsEvent("landing_cta_clicked", {
+                    source_surface: "landing",
+                    cta_location: "pricing_pro",
+                    destination: "auth",
+                  })
+                }
+                className="block w-full text-center bg-site-blue text-white px-6 py-3 rounded-lg text-sm font-medium hover:bg-site-blue-bright hover:shadow-[0_0_20px_rgba(59,130,246,0.3)] transition-all duration-200"
+              >
                 Upgrade to Pro
               </Link>
             </div>
@@ -742,6 +791,13 @@ export default function LandingPage() {
           <p className="text-site-text-muted mb-8">Sign up for free and start hosting in seconds. No credit card required.</p>
           <Link
             href="/auth"
+            onClick={() =>
+              captureAnalyticsEvent("landing_cta_clicked", {
+                source_surface: "landing",
+                cta_location: "bottom_cta",
+                destination: "auth",
+              })
+            }
             className="inline-block rounded-lg bg-site-blue text-white px-8 py-3.5 text-sm font-sans font-medium transition-all duration-200 hover:bg-site-blue-bright hover:shadow-[0_0_40px_rgba(59,130,246,0.35)]"
           >
             Get Started Free
