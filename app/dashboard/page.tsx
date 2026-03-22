@@ -6,6 +6,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { PageHeader } from "@/components/PageHeader";
+import {
+  captureAnalyticsEvent,
+  identifyAnalyticsUser,
+  resetAnalyticsIdentity,
+} from "@/lib/analytics/client";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://your-site.convex.site";
@@ -38,6 +43,7 @@ export default function DashboardPage() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
   const [showRegenConfirm, setShowRegenConfirm] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -46,6 +52,8 @@ export default function DashboardPage() {
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [isManagingBilling, setIsManagingBilling] = useState(false);
   const [billingError, setBillingError] = useState<string | null>(null);
+  const [hasEnsuredUser, setHasEnsuredUser] = useState(false);
+  const [hasTrackedDashboard, setHasTrackedDashboard] = useState(false);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -64,10 +72,47 @@ export default function DashboardPage() {
   const generateApiKeyMutation = useMutation(api.apiKeys.generate);
   const regenerateApiKeyMutation = useMutation(api.apiKeys.regenerate);
   const deleteArtifactMutation = useMutation(api.dashboard.deleteMyArtifact);
+  const ensureCurrentUserMutation = useMutation(api.users.ensureCurrentUser);
   const createCheckoutAction = useAction(api.dashboardActions.createCheckout);
   const createBillingPortalSessionAction = useAction(
     api.dashboardActions.createBillingPortalSession,
   );
+
+  useEffect(() => {
+    if (!isAuthenticated || hasEnsuredUser) {
+      return;
+    }
+
+    setHasEnsuredUser(true);
+    void ensureCurrentUserMutation({});
+  }, [ensureCurrentUserMutation, hasEnsuredUser, isAuthenticated]);
+
+  useEffect(() => {
+    if (!profile?.analyticsUserId) {
+      return;
+    }
+
+    identifyAnalyticsUser(`user:${profile.analyticsUserId}`, {
+      email: profile.email,
+      plan: profile.plan,
+      source_surface: "dashboard",
+    });
+
+    if (!hasTrackedDashboard) {
+      captureAnalyticsEvent("dashboard_loaded", {
+        source_surface: "dashboard",
+        plan: profile.plan,
+        has_api_key: profile.hasApiKey,
+      });
+      setHasTrackedDashboard(true);
+    }
+  }, [
+    hasTrackedDashboard,
+    profile?.analyticsUserId,
+    profile?.email,
+    profile?.hasApiKey,
+    profile?.plan,
+  ]);
 
   if (isLoading || (isAuthenticated && profile === undefined)) {
     return (
@@ -92,8 +137,10 @@ export default function DashboardPage() {
   const hasVisibleApiKey = newApiKey !== null;
   const hasStoredApiKey = profile.hasApiKey;
   const hasPersistedApiKey = hasStoredApiKey || hasVisibleApiKey;
+  const currentPlan = profile.plan;
 
   async function handleSignOut() {
+    resetAnalyticsIdentity();
     await signOut();
     router.push("/auth");
   }
@@ -102,6 +149,10 @@ export default function DashboardPage() {
     setIsDeleting(true);
     try {
       await deleteArtifactMutation({ artifactId });
+      captureAnalyticsEvent("artifact_deleted_confirmed", {
+        source_surface: "dashboard",
+        artifact_id: artifactId,
+      });
     } finally {
       setIsDeleting(false);
       setDeleteConfirmId(null);
@@ -111,6 +162,10 @@ export default function DashboardPage() {
   async function handleCopyUrl(url: string, artifactId: string) {
     try {
       await navigator.clipboard.writeText(url);
+      captureAnalyticsEvent("artifact_url_copied", {
+        source_surface: "dashboard",
+        artifact_id: artifactId,
+      });
       setCopiedId(artifactId);
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
@@ -125,6 +180,9 @@ export default function DashboardPage() {
 
     try {
       await navigator.clipboard.writeText(newApiKey);
+      captureAnalyticsEvent("api_key_copied", {
+        source_surface: "dashboard",
+      });
       setCopiedKey(true);
       setTimeout(() => setCopiedKey(false), 2000);
     } catch {
@@ -155,6 +213,10 @@ export default function DashboardPage() {
     setBillingError(null);
 
     try {
+      captureAnalyticsEvent("upgrade_cta_clicked", {
+        source_surface: "dashboard",
+        plan: currentPlan,
+      });
       const redirectUrl = await createCheckoutAction({});
       window.location.href = redirectUrl;
     } catch {
@@ -169,6 +231,10 @@ export default function DashboardPage() {
     setBillingError(null);
 
     try {
+      captureAnalyticsEvent("billing_portal_clicked", {
+        source_surface: "dashboard",
+        plan: currentPlan,
+      });
       const redirectUrl = await createBillingPortalSessionAction({});
       window.location.href = redirectUrl;
     } catch {
@@ -181,7 +247,7 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader>
-        {profile.plan === "free" ? (
+        {currentPlan === "free" ? (
           <button
             onClick={() => {
               void handleUpgrade();
@@ -228,7 +294,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {profile.plan === "free" && (
+        {currentPlan === "free" && (
           <div className="mb-6 bg-site-bg-card rounded-lg border border-site-border p-4">
             <div className="flex items-center justify-between">
               <span className="text-sm text-site-text-muted">
@@ -321,12 +387,24 @@ export default function DashboardPage() {
 
           <div className="bg-site-bg-card rounded-lg border border-site-border p-6 flex flex-col">
             <h2 className="text-lg font-semibold text-site-text mb-2">Quick start</h2>
-            <p className="text-sm text-site-text-muted mb-4">Just give your API key to your model and let it handle the rest.</p>
+            <p className="text-sm text-site-text-muted mb-4">Just copy this command to your agent and let it handle the rest.</p>
             <div className="bg-site-bg-elevated rounded-md border border-site-border px-3 py-2 overflow-x-auto mt-auto">
-              <code className="text-xs font-mono text-site-text-muted whitespace-nowrap">
-                curl -X POST {SITE_URL}/v1/artifacts -H &quot;Authorization: Bearer msa_your_api_key&quot; -H &quot;Content-Type: text/html&quot; -d &apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;
+              <code className="text-xs font-mono text-site-text-muted whitespace-pre-wrap break-all">
+                curl -X POST {SITE_URL}/v1/artifacts -H &quot;Authorization: Bearer {newApiKey ?? "your_artifact_api_key"}&quot; -H &quot;Content-Type: text/html&quot; -d &apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;
               </code>
             </div>
+            <button
+              onClick={() => {
+                const cmd = `curl -X POST ${SITE_URL}/v1/artifacts -H "Authorization: Bearer ${newApiKey ?? "your_artifact_api_key"}" -H "Content-Type: text/html" -d '<h1>Hello!</h1>'`;
+                void navigator.clipboard.writeText(cmd).then(() => {
+                  setCopiedCmd(true);
+                  setTimeout(() => setCopiedCmd(false), 2000);
+                });
+              }}
+              className="mt-3 w-full text-sm px-3 py-2 bg-site-blue text-white rounded-md hover:bg-site-blue-bright transition-colors font-medium"
+            >
+              {copiedCmd ? "Copied!" : "Copy command"}
+            </button>
           </div>
         </div>
 
