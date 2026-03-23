@@ -53,3 +53,4 @@ tsconfig.tsbuildinfo
 CLAUDE.md
 skills-lock.json
 skills/
+.gstack/
