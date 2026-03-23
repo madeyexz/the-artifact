@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s | my-site.io",
   },
   description:
-    "One curl command to publish any HTML artifact to a public URL. Built for AI agents, CI pipelines, and developer tools. No git, no build step, no deploy pipeline. HTML in, shareable link out.",
+    "One curl command to publish any HTML artifact to a public URL. Built for AI agents and developer tools. No git, no build step. HTML in, shareable link out.",
   keywords: [
     "html hosting",
     "artifact hosting",
