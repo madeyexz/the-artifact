@@ -1,0 +1,35 @@
+# my-site.io
+
+> Instant HTML hosting for AI agents. One curl command to publish any HTML artifact to a public URL.
+
+my-site.io is a hosting service designed for AI agents and developer tools. It turns agent-generated HTML artifacts into shareable public URLs with a single HTTP POST request. No git, no build step, no deploy pipeline.
+
+Key features:
+- One API call to publish HTML to a public URL
+- JSON-render support: agents send structured JSON instead of raw HTML
+- Sandboxed serving with isolated origins
+- Full CRUD REST API for artifact management
+- Free tier with 3 active artifacts
+- Pro tier ($9/mo) with unlimited artifacts
+
+Use cases:
+- AI agents sharing generated reports, documentation, or PR summaries
+- CI/CD pipelines publishing build artifacts or test reports
+- Developer tools creating shareable previews
+- Human-agent communication: agents produce artifacts others can view
+
+## Docs
+
+- [API Documentation](https://my-site.io/docs): Complete REST API reference for creating, updating, listing, and deleting artifacts
+- [Landing Page](https://my-site.io): Product overview and quick-start examples
+
+## Quick Start
+
+```bash
+curl -X POST https://your-deployment.convex.site/v1/artifacts \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: text/html" \
+  -d '<html><body><h1>Hello!</h1></body></html>'
+```
+
+Returns `{ "id": "abc123", "url": "https://..." }` — a live, shareable URL.

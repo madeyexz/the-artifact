@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Acceptable Use Policy — my-site.io",
-  description: "Acceptable use policy for my-site.io hosting service",
+  title: "Acceptable Use Policy",
+  description: "Acceptable use policy for the my-site.io HTML artifact hosting service.",
+  alternates: { canonical: "https://my-site.io/policy" },
 };
 
 export default function PolicyPage() {

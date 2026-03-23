@@ -5,9 +5,10 @@ import { TrackEventOnMount } from "@/components/TrackEventOnMount";
 import { TrackedCodeBlock } from "@/components/TrackedCodeBlock";
 
 export const metadata: Metadata = {
-  title: "API Documentation — my-site.io",
+  title: "API Documentation",
   description:
-    "API reference for my-site.io: create, update, list, and delete hosted HTML artifacts.",
+    "Complete REST API reference for my-site.io. Create, update, list, and delete hosted HTML artifacts with a single curl command. Includes json-render examples for structured agent output.",
+  alternates: { canonical: "https://my-site.io/docs" },
 };
 
 const API_BASE =

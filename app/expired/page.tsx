@@ -2,7 +2,8 @@ import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 
 export const metadata = {
-  title: "Artifact Expired — my-site.io",
+  title: "Artifact Expired",
+  robots: { index: false, follow: false },
 };
 
 function CheckIcon({ className }: { className?: string }) {

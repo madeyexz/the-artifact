@@ -2,7 +2,8 @@ import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 
 export const metadata = {
-  title: "Artifact Not Found — my-site.io",
+  title: "Artifact Not Found",
+  robots: { index: false, follow: false },
 };
 
 export default function ArtifactNotFoundPage() {
