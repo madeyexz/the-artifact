@@ -8,7 +8,7 @@ import { mapStripeSubscriptionToPlan } from "./billing";
 
 const stripeComponent = (components as Record<string, any>).stripe;
 const stripe = new StripeSubscriptions(stripeComponent, {});
-const DEFAULT_STRIPE_PRO_PRICE_ID = "price_1TDI263A8s7EBRSgWQqlLyLQ";
+const DEFAULT_STRIPE_PRO_PRICE_ID = "price_1TEIov3A8s7EBRSgk65Oqc0Q";
 
 function getAppUrl() {
   return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001";
