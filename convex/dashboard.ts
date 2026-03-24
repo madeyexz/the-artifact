@@ -2,6 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getCurrentIdentity, requireCurrentIdentity } from "./users";
+import { artifactUrl } from "./urlUtils";
 
 const MAX_DASHBOARD_ARTIFACTS = 100;
 
@@ -76,7 +77,7 @@ export const getDashboardData = query({
       artifacts: artifacts.map((artifact) => ({
         artifactId: artifact.artifactId,
         title: artifact.title,
-        url: `${siteUrl}/a/${artifact.artifactId}`,
+        url: artifactUrl(siteUrl, artifact.artifactId, artifact.title),
         createdAt: artifact.createdAt,
         updatedAt: artifact.updatedAt,
         expiresAt: artifact.expiresAt,
@@ -135,7 +136,7 @@ export const listMyArtifacts = query({
     return artifacts.map((artifact) => ({
       artifactId: artifact.artifactId,
       title: artifact.title,
-      url: `${siteUrl}/a/${artifact.artifactId}`,
+      url: artifactUrl(siteUrl, artifact.artifactId, artifact.title),
       createdAt: artifact.createdAt,
       updatedAt: artifact.updatedAt,
       expiresAt: artifact.expiresAt,

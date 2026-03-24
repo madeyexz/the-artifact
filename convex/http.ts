@@ -23,6 +23,7 @@ import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
+import { artifactUrl } from "./urlUtils";
 
 /** Helper: build a 429 JSON response with Retry-After header */
 function rateLimitResponse(retryAfterMs: number): Response {
@@ -369,8 +370,9 @@ function notFoundRedirect(variant: "expired" | "not_found") {
   });
 }
 
-// --- GET /a/:id — Public artifact serving ---
-app.get("/a/:id", async (c: AppContext) => {
+// --- GET /a/:id[/:slug] — Public artifact serving ---
+// Both routes share the same handler; the slug segment is cosmetic (ignored during lookup).
+const serveArtifact = async (c: AppContext) => {
   const startedAt = Date.now();
   const requestId = getRequestId(c);
   const route = "/a/:id";
@@ -532,7 +534,9 @@ app.get("/a/:id", async (c: AppContext) => {
       "Cache-Control": "private, no-store",
     },
   });
-});
+};
+app.get("/a/:id", serveArtifact);
+app.get("/a/:id/:slug", serveArtifact);
 
 // --- POST /v1/artifacts ---
 app.post("/v1/artifacts", async (c: AppContext) => {
@@ -731,7 +735,7 @@ app.post("/v1/artifacts", async (c: AppContext) => {
 
   // 10. Return success response
   const siteUrl = process.env.CONVEX_SITE_URL || "";
-  const url = `${siteUrl}/a/${artifactId}`;
+  const url = artifactUrl(siteUrl, artifactId, title);
   const response = c.json({ id: artifactId, url }, 201);
   await trackApiRequestCompleted(c, {
     route,
@@ -1044,7 +1048,7 @@ app.put("/v1/artifacts/:id", async (c: AppContext) => {
 
   // 8. Return success response
   const siteUrl = process.env.CONVEX_SITE_URL || "";
-  const url = `${siteUrl}/a/${artifactId}`;
+  const url = artifactUrl(siteUrl, artifactId, title);
   const response = c.json({ id: artifactId, url, updated: true }, 200);
   await trackApiRequestCompleted(c, {
     route,
@@ -1110,7 +1114,7 @@ app.get("/v1/artifacts", async (c: AppContext) => {
   const result = artifacts.map((a: (typeof artifacts)[number]) => ({
     id: a.artifactId,
     title: a.title ?? null,
-    url: `${siteUrl}/a/${a.artifactId}`,
+    url: artifactUrl(siteUrl, a.artifactId, a.title),
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
   }));

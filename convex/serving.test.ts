@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import schema from "./schema";
 import { modules } from "./test.setup";
 import { hashApiKey } from "./apiKeyUtils";
+import { slugifyTitle, artifactUrl } from "./urlUtils";
 
 /**
  * Helper: create a verified user with an API key in the test DB.
@@ -524,5 +525,79 @@ describe("GET /a/:id — Artifact Serving", () => {
     expect(artifact!.viewCount).toBe(3);
     expect(artifact!.lastViewedAt).toBeDefined();
     vi.useRealTimers();
+  });
+
+  // --- VAL-SERVE-022: Slug route serves same artifact ---
+  it("serves artifact via /a/:id/:slug route (slug is cosmetic)", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    const { userId } = await seedUser(t);
+    const html = "<h1>Slug Test</h1>";
+    const { artifactId } = await seedArtifact(t, userId, { html });
+
+    const response = await t.fetch(`/a/${artifactId}/any-slug-here`, {
+      method: "GET",
+    });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(html);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    vi.useRealTimers();
+  });
+
+  // --- VAL-SERVE-023: Slug route returns 302 for missing artifact ---
+  it("redirects to not-found via /a/:id/:slug for nonexistent artifact", async () => {
+    const t = convexTest(schema, modules);
+
+    const response = await t.fetch("/a/nonexistent/some-slug", {
+      method: "GET",
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("/artifact-not-found");
+  });
+});
+
+describe("slugifyTitle", () => {
+  it("converts title to lowercase kebab-case", () => {
+    expect(slugifyTitle("Auth Refactor JWT Sessions")).toBe(
+      "auth-refactor-jwt-sessions",
+    );
+  });
+
+  it("strips leading and trailing hyphens", () => {
+    expect(slugifyTitle("  Hello World  ")).toBe("hello-world");
+  });
+
+  it("collapses consecutive special characters", () => {
+    expect(slugifyTitle("foo---bar!!!baz")).toBe("foo-bar-baz");
+  });
+
+  it("handles single word", () => {
+    expect(slugifyTitle("dashboard")).toBe("dashboard");
+  });
+
+  it("handles empty string", () => {
+    expect(slugifyTitle("")).toBe("");
+  });
+});
+
+describe("artifactUrl", () => {
+  const site = "https://example.convex.site";
+
+  it("appends slug when title is provided", () => {
+    expect(artifactUrl(site, "abc123", "My Page")).toBe(
+      "https://example.convex.site/a/abc123/my-page",
+    );
+  });
+
+  it("omits slug when title is undefined", () => {
+    expect(artifactUrl(site, "abc123")).toBe(
+      "https://example.convex.site/a/abc123",
+    );
+  });
+
+  it("omits slug when title is empty string", () => {
+    expect(artifactUrl(site, "abc123", "")).toBe(
+      "https://example.convex.site/a/abc123",
+    );
   });
 });

@@ -1,0 +1,19 @@
+/** Convert a title string into a URL-safe slug. */
+export function slugifyTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** Build public artifact URL, appending a slug when title is available. */
+export function artifactUrl(
+  siteUrl: string,
+  artifactId: string,
+  title?: string,
+): string {
+  const slug = title ? slugifyTitle(title) : "";
+  return slug
+    ? `${siteUrl}/a/${artifactId}/${slug}`
+    : `${siteUrl}/a/${artifactId}`;
+}
