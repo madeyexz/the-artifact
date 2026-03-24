@@ -26,6 +26,7 @@ import type * as http from "../http.js";
 import type * as jsonRender from "../jsonRender.js";
 import type * as posthog from "../posthog.js";
 import type * as rateLimit from "../rateLimit.js";
+import type * as urlUtils from "../urlUtils.js";
 import type * as users from "../users.js";
 
 import type {
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   jsonRender: typeof jsonRender;
   posthog: typeof posthog;
   rateLimit: typeof rateLimit;
+  urlUtils: typeof urlUtils;
   users: typeof users;
 }>;
 

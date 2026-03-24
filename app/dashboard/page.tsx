@@ -47,7 +47,7 @@ function SkeletonPulse({ className }: { className?: string }) {
 
 function DashboardSkeleton() {
   return (
-    <main className="max-w-4xl mx-auto px-6 py-8">
+    <main className="max-w-6xl mx-auto px-6 py-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div>
@@ -123,6 +123,9 @@ export default function DashboardPage() {
   const [billingError, setBillingError] = useState<string | null>(null);
   const [hasEnsuredUser, setHasEnsuredUser] = useState(false);
   const [hasTrackedDashboard, setHasTrackedDashboard] = useState(false);
+  const [sortBy, setSortBy] = useState<"name" | "views" | "created">("created");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -199,6 +202,38 @@ export default function DashboardPage() {
 
   const allArtifacts = artifacts ?? [];
   const activeCount = allArtifacts.filter((artifact) => !isExpired(artifact.expiresAt)).length;
+
+  function toggleSort(col: "name" | "views" | "created") {
+    if (sortBy === col) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(col);
+      setSortDir(col === "name" ? "asc" : "desc");
+    }
+  }
+
+  const filteredArtifacts = searchQuery
+    ? allArtifacts.filter((a) => {
+        const q = searchQuery.toLowerCase();
+        return (
+          (a.title ?? "").toLowerCase().includes(q) ||
+          a.artifactId.toLowerCase().includes(q)
+        );
+      })
+    : allArtifacts;
+
+  const sortedArtifacts = [...filteredArtifacts].sort((a, b) => {
+    const dir = sortDir === "asc" ? 1 : -1;
+    if (sortBy === "views") {
+      return ((a.viewCount ?? 0) - (b.viewCount ?? 0)) * dir;
+    }
+    if (sortBy === "created") {
+      return (a.createdAt - b.createdAt) * dir;
+    }
+    const nameA = (a.title ?? a.artifactId).toLowerCase();
+    const nameB = (b.title ?? b.artifactId).toLowerCase();
+    return nameA.localeCompare(nameB) * dir;
+  });
   const hasVisibleApiKey = newApiKey !== null;
   const hasStoredApiKey = profile.hasApiKey;
   const hasPersistedApiKey = hasStoredApiKey || hasVisibleApiKey;
@@ -345,7 +380,7 @@ export default function DashboardPage() {
         </button>
       </PageHeader>
 
-      <main className="max-w-4xl mx-auto px-6 py-8">
+      <main className="max-w-6xl mx-auto px-6 py-8">
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-2xl font-bold text-site-text">Dashboard</h1>
@@ -521,9 +556,20 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
         </div>
 
         <div>
-          <h2 className="text-lg font-semibold text-site-text mb-4">
-            Your Artifacts
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-site-text">
+              Your Artifacts
+            </h2>
+            {allArtifacts.length > 0 && (
+              <input
+                type="text"
+                placeholder="Search artifacts..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="text-sm px-3 py-1.5 bg-site-bg-elevated border border-site-border rounded-md text-site-text placeholder:text-site-text-dim focus:outline-none focus:border-site-blue w-56"
+              />
+            )}
+          </div>
 
           {allArtifacts.length === 0 ? (
             <div className="bg-site-bg-card rounded-lg border border-site-border p-8 text-center">
@@ -545,19 +591,37 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
             <>
             {/* Table view for larger screens */}
             <div className="hidden md:block bg-site-bg-card rounded-lg border border-site-border overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full table-fixed">
+                <colgroup>
+                  <col className="w-[18%]" />
+                  <col className="w-[46%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[12%]" />
+                </colgroup>
                 <thead>
                   <tr className="border-b border-site-border text-left text-xs text-site-text-dim uppercase tracking-wider">
-                    <th className="px-4 py-3 font-medium">Name</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">
+                      <button onClick={() => toggleSort("name")} className="hover:text-site-text transition-colors">
+                        Name {sortBy === "name" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                      </button>
+                    </th>
                     <th className="px-4 py-3 font-medium">URL</th>
-                    <th className="px-4 py-3 font-medium">Views</th>
-                    <th className="px-4 py-3 font-medium">Created</th>
+                    <th className="px-4 py-3 font-medium">
+                      <button onClick={() => toggleSort("views")} className="hover:text-site-text transition-colors">
+                        Views {sortBy === "views" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                      </button>
+                    </th>
+                    <th className="px-4 py-3 font-medium">
+                      <button onClick={() => toggleSort("created")} className="hover:text-site-text transition-colors">
+                        Created {sortBy === "created" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                      </button>
+                    </th>
                     <th className="px-4 py-3 font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-site-border-subtle">
-                  {allArtifacts.map((artifact) => {
+                  {sortedArtifacts.map((artifact) => {
                     const expired = isExpired(artifact.expiresAt);
                     return (
                       <tr key={artifact.artifactId} className={expired ? "opacity-60" : ""}>
@@ -568,27 +632,8 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
                             <span className="font-mono text-site-text-muted">{artifact.artifactId}</span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                              expired
-                                ? "bg-orange-900/30 text-orange-400"
-                                : "bg-green-900/30 text-site-green"
-                            }`}
-                          >
-                            {expired ? "Expired" : "Active"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 overflow-hidden">
                           <div className="flex items-center gap-2 min-w-0">
-                            <a
-                              href={artifact.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm text-site-blue truncate hover:underline"
-                            >
-                              {artifact.url}
-                            </a>
                             <button
                               onClick={() => {
                                 void handleCopyUrl(artifact.url, artifact.artifactId);
@@ -597,6 +642,15 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
                             >
                               {copiedId === artifact.artifactId ? "Copied!" : "Copy"}
                             </button>
+                            <a
+                              href={artifact.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-site-blue truncate hover:underline block min-w-0"
+                              title={artifact.url}
+                            >
+                              {artifact.url}
+                            </a>
                           </div>
                         </td>
                         <td className="px-4 py-3 text-sm text-site-text-muted">
