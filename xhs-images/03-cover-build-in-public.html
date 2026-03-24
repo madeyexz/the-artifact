@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 1080px; height: 1440px;
+    background: #0a0a0f;
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  body::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .glow {
+    position: absolute;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(59,130,246,0.15) 0%, transparent 70%);
+    top: 25%; right: 20%;
+  }
+  .content {
+    position: relative;
+    z-index: 1;
+    padding: 80px 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 44px;
+    height: 100%;
+    justify-content: center;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid rgba(59,130,246,0.3);
+    background: rgba(59,130,246,0.1);
+    border-radius: 999px;
+    padding: 10px 24px;
+    font-size: 20px;
+    color: #c084fc;
+  }
+  h1 {
+    font-size: 88px;
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: center;
+    background: linear-gradient(180deg, #ffffff 30%, #a1a1aa 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(135deg, #3b82f6, #60a5fa, #38bdf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .sub {
+    font-size: 30px;
+    color: rgba(255,255,255,0.45);
+    text-align: center;
+    line-height: 1.6;
+  }
+  .timeline {
+    width: 100%;
+    max-width: 800px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: relative;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 30px;
+    top: 20px;
+    bottom: 20px;
+    width: 2px;
+    background: linear-gradient(180deg, #60a5fa, rgba(59,130,246,0.1));
+  }
+  .event {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    padding: 20px 0;
+  }
+  .event-dot {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #a78bfa;
+    box-shadow: 0 0 12px rgba(59,130,246,0.5);
+    flex-shrink: 0;
+    margin-top: 6px;
+    margin-left: 23px;
+  }
+  .event-content {
+    flex: 1;
+  }
+  .event-time {
+    font-size: 16px;
+    color: #60a5fa;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .event-text {
+    font-size: 22px;
+    color: rgba(255,255,255,0.7);
+    line-height: 1.5;
+  }
+  .stats {
+    display: flex;
+    gap: 32px;
+    width: 100%;
+    max-width: 800px;
+    justify-content: center;
+  }
+  .stat {
+    text-align: center;
+  }
+  .stat-val {
+    font-size: 52px;
+    font-weight: 800;
+    color: #60a5fa;
+  }
+  .stat-label {
+    font-size: 18px;
+    color: rgba(255,255,255,0.4);
+    margin-top: 4px;
+  }
+  .logo {
+    font-size: 24px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 1px;
+    position: absolute;
+    bottom: 60px;
+  }
+  .logo span { color: #3b82f6; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="content">
+    <div class="tag">🛠️ Build in Public</div>
+    <h1>周末爆肝<br>做了个<em>极简<br>部署工具</em></h1>
+    <p class="sub">从想法到上线的全过程</p>
+
+    <div class="timeline">
+      <div class="event">
+        <div class="event-dot"></div>
+        <div class="event-content">
+          <div class="event-time">Day 1 · 发现痛点</div>
+          <div class="event-text">AI生成的网页没有轻量发布方案</div>
+        </div>
+      </div>
+      <div class="event">
+        <div class="event-dot"></div>
+        <div class="event-content">
+          <div class="event-time">Day 1 · 开始搭建</div>
+          <div class="event-text">Convex 后端 + Next.js 前端</div>
+        </div>
+      </div>
+      <div class="event">
+        <div class="event-dot"></div>
+        <div class="event-content">
+          <div class="event-time">Day 2 · 核心功能</div>
+          <div class="event-text">REST API + json-render 引擎</div>
+        </div>
+      </div>
+      <div class="event">
+        <div class="event-dot"></div>
+        <div class="event-content">
+          <div class="event-time">Day 2 · 上线！</div>
+          <div class="event-text">部署速度 <50ms，一条命令发布</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-val">&lt;50</div>
+        <div class="stat-label">ms 部署延迟</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val">1</div>
+        <div class="stat-label">行命令搞定</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val">$0</div>
+        <div class="stat-label">免费起步</div>
+      </div>
+    </div>
+
+    <div class="logo">my-site<span>.io</span></div>
+  </div>
+</body>
+</html>

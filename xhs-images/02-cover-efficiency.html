@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 1080px; height: 1440px;
+    background: #0a0a0f;
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  body::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .glow {
+    position: absolute;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(74,222,128,0.15) 0%, transparent 70%);
+    top: 20%; left: 30%;
+    transform: translate(-50%, -50%);
+  }
+  .content {
+    position: relative;
+    z-index: 1;
+    padding: 80px 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 48px;
+    height: 100%;
+    justify-content: center;
+  }
+  .comparison {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .label {
+    width: 200px;
+    font-size: 22px;
+    color: rgba(255,255,255,0.5);
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .bar-container {
+    flex: 1;
+    height: 52px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar {
+    height: 100%;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    padding-left: 16px;
+    font-size: 18px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.8);
+  }
+  .bar.slow {
+    width: 90%;
+    background: linear-gradient(90deg, rgba(239,68,68,0.3), rgba(239,68,68,0.15));
+    border: 1px solid rgba(239,68,68,0.2);
+  }
+  .bar.medium {
+    width: 60%;
+    background: linear-gradient(90deg, rgba(251,191,36,0.3), rgba(251,191,36,0.15));
+    border: 1px solid rgba(251,191,36,0.2);
+  }
+  .bar.fast {
+    width: 12%;
+    background: linear-gradient(90deg, rgba(74,222,128,0.4), rgba(74,222,128,0.2));
+    border: 1px solid rgba(74,222,128,0.3);
+    box-shadow: 0 0 20px rgba(74,222,128,0.15);
+    min-width: 120px;
+  }
+  h1 {
+    font-size: 88px;
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: center;
+    background: linear-gradient(180deg, #ffffff 30%, #a1a1aa 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(135deg, #4ade80, #22d3ee);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .sub {
+    font-size: 30px;
+    color: rgba(255,255,255,0.45);
+    text-align: center;
+    line-height: 1.6;
+  }
+  .steps {
+    display: flex;
+    gap: 24px;
+    width: 100%;
+    max-width: 900px;
+  }
+  .step {
+    flex: 1;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 28px 24px;
+    text-align: center;
+  }
+  .step-num {
+    font-size: 40px;
+    font-weight: 800;
+    color: #4ade80;
+    margin-bottom: 12px;
+  }
+  .step-text {
+    font-size: 20px;
+    color: rgba(255,255,255,0.6);
+    line-height: 1.5;
+  }
+  .step-text strong {
+    color: rgba(255,255,255,0.85);
+  }
+  .logo {
+    font-size: 24px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 1px;
+    position: absolute;
+    bottom: 60px;
+  }
+  .logo span { color: #4ade80; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="content">
+    <h1>一行命令<br><em>极速部署</em></h1>
+    <p class="sub">告别繁琐配置，专注写代码</p>
+
+    <div class="comparison">
+      <div class="row">
+        <div class="label">GitHub Pages</div>
+        <div class="bar-container"><div class="bar slow">~5 分钟 (git + build)</div></div>
+      </div>
+      <div class="row">
+        <div class="label">Vercel</div>
+        <div class="bar-container"><div class="bar medium">~2 分钟 (配置 + deploy)</div></div>
+      </div>
+      <div class="row">
+        <div class="label" style="color: #4ade80; font-weight: 700;">This Tool ⚡</div>
+        <div class="bar-container"><div class="bar fast">&lt;50ms</div></div>
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-text"><strong>curl 一行</strong><br>发送 HTML</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-text"><strong>秒级响应</strong><br>获得公开 URL</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-text"><strong>直接分享</strong><br>发给任何人</div>
+      </div>
+    </div>
+
+    <div class="logo">my-site<span>.io</span></div>
+  </div>
+</body>
+</html>
