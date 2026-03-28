@@ -6,6 +6,7 @@ import {
 } from "convex-helpers/server/rateLimit";
 
 const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Rate limit configurations.
@@ -22,6 +23,13 @@ export const FREE_RATE_LIMIT: RateLimitConfig = {
   capacity: 60,
 };
 
+export const SANDBOX_RATE_LIMIT: RateLimitConfig = {
+  kind: "token bucket",
+  rate: 30,
+  period: MINUTE,
+  capacity: 30,
+};
+
 export const PRO_RATE_LIMIT: RateLimitConfig = {
   kind: "token bucket",
   rate: 120,
@@ -36,10 +44,18 @@ export const IP_SERVING_RATE_LIMIT: RateLimitConfig = {
   capacity: 120,
 };
 
+export const WORKSPACE_CREATE_IP_RATE_LIMIT: RateLimitConfig = {
+  kind: "fixed window",
+  rate: 20,
+  period: DAY,
+};
+
 export const { rateLimit, checkRateLimit, resetRateLimit } = defineRateLimits({
+  apiKeySandbox: SANDBOX_RATE_LIMIT,
   apiKeyFree: FREE_RATE_LIMIT,
   apiKeyPro: PRO_RATE_LIMIT,
   ipServing: IP_SERVING_RATE_LIMIT,
+  workspaceCreateIp: WORKSPACE_CREATE_IP_RATE_LIMIT,
 });
 
 /**
@@ -55,7 +71,12 @@ export const consumeApiKeyRateLimit = internalMutation({
     plan: v.string(),
   },
   handler: async (ctx, args) => {
-    const name = args.plan === "pro" ? "apiKeyPro" : "apiKeyFree";
+    const name =
+      args.plan === "pro"
+        ? "apiKeyPro"
+        : args.plan === "sandbox"
+          ? "apiKeySandbox"
+          : "apiKeyFree";
     const result = await rateLimit(ctx, {
       name,
       key: args.apiKeyHash,
@@ -86,6 +107,27 @@ export const consumeIpRateLimit = internalMutation({
   handler: async (ctx, args) => {
     const result = await rateLimit(ctx, {
       name: "ipServing",
+      key: args.ip,
+    });
+
+    if (!result.ok) {
+      return {
+        ok: false as const,
+        retryAfter: result.retryAt ?? Date.now() + 1000,
+      };
+    }
+
+    return { ok: true as const, retryAfter: undefined };
+  },
+});
+
+export const consumeWorkspaceCreateIpRateLimit = internalMutation({
+  args: {
+    ip: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const result = await rateLimit(ctx, {
+      name: "workspaceCreateIp",
       key: args.ip,
     });
 

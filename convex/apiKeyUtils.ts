@@ -33,6 +33,10 @@ export async function hashApiKey(key: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+export async function hashString(value: string): Promise<string> {
+  return await hashApiKey(value);
+}
+
 /**
  * Constant-time string comparison to prevent timing attacks.
  * Compares all characters regardless of mismatch position.

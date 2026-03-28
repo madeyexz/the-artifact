@@ -24,12 +24,14 @@ import type * as dashboardActions from "../dashboardActions.js";
 import type * as email from "../email.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
+import type * as idempotency from "../idempotency.js";
 import type * as images from "../images.js";
 import type * as jsonRender from "../jsonRender.js";
 import type * as posthog from "../posthog.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as urlUtils from "../urlUtils.js";
 import type * as users from "../users.js";
+import type * as workspaces from "../workspaces.js";
 
 import type {
   ApiFromModules,
@@ -54,12 +56,14 @@ declare const fullApi: ApiFromModules<{
   email: typeof email;
   events: typeof events;
   http: typeof http;
+  idempotency: typeof idempotency;
   images: typeof images;
   jsonRender: typeof jsonRender;
   posthog: typeof posthog;
   rateLimit: typeof rateLimit;
   urlUtils: typeof urlUtils;
   users: typeof users;
+  workspaces: typeof workspaces;
 }>;
 
 /**

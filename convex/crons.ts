@@ -58,4 +58,11 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "cleanup expired unclaimed workspaces",
+  { hours: 1 },
+  internal.workspaces.cleanupExpiredUnclaimedWorkspaces,
+  {},
+);
+
 export default crons;

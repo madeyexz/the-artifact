@@ -11,6 +11,10 @@ export const eventTypeValidator = v.union(
   v.literal("signup_verified"),
   v.literal("api_key_issued"),
   v.literal("api_key_regenerated"),
+  v.literal("workspace_created"),
+  v.literal("workspace_claimed"),
+  v.literal("workspace_claim_failed"),
+  v.literal("claim_required_blocked"),
   v.literal("artifact_created"),
   v.literal("first_artifact_created"),
   v.literal("artifact_updated"),
@@ -67,17 +71,66 @@ export default defineSchema({
     magicLinkTokenHash: v.optional(v.string()),
     magicLinkExpiresAt: v.optional(v.number()),
     sessionToken: v.optional(v.string()),
+    defaultWorkspaceId: v.optional(v.id("workspaces")),
   })
     .index("email", ["email"])
     .index("phone", ["phone"])
     .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_apiKeyHash", ["apiKeyHash"]),
 
+  workspaces: defineTable({
+    workspaceId: v.string(),
+    name: v.optional(v.string()),
+    status: v.union(v.literal("unclaimed"), v.literal("active")),
+    ownerUserId: v.optional(v.id("users")),
+    plan: v.union(
+      v.literal("sandbox"),
+      v.literal("free"),
+      v.literal("pro"),
+    ),
+    claimTokenHash: v.optional(v.string()),
+    claimExpiresAt: v.optional(v.number()),
+    claimedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_workspaceId", ["workspaceId"])
+    .index("by_ownerUserId", ["ownerUserId"])
+    .index("by_claimTokenHash", ["claimTokenHash"]),
+
+  workspaceKeys: defineTable({
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+    apiKeyHash: v.string(),
+    createdAt: v.number(),
+    revokedAt: v.optional(v.number()),
+  })
+    .index("by_workspaceId", ["workspaceId"])
+    .index("by_apiKeyHash", ["apiKeyHash"]),
+
+  idempotencyRequests: defineTable({
+    scopeKind: v.union(v.literal("ip"), v.literal("workspace")),
+    scopeId: v.string(),
+    method: v.string(),
+    path: v.string(),
+    idempotencyKey: v.string(),
+    requestHash: v.string(),
+    responseStatus: v.number(),
+    responseBody: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+  }).index(
+    "by_scopeKind_and_scopeId_and_method_and_path_and_idempotencyKey",
+    ["scopeKind", "scopeId", "method", "path", "idempotencyKey"],
+  ),
+
   artifacts: defineTable({
     artifactId: v.string(),
-    ownerId: v.id("users"),
+    ownerId: v.optional(v.id("users")),
+    workspaceId: v.optional(v.id("workspaces")),
     storageId: v.id("_storage"),
     title: v.optional(v.string()),
+    byteSize: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
     expiresAt: v.optional(v.number()),
@@ -87,13 +140,16 @@ export default defineSchema({
   })
     .index("by_artifactId", ["artifactId"])
     .index("by_ownerId", ["ownerId"])
+    .index("by_workspaceId", ["workspaceId"])
     .index("by_ownerId_and_deletedAt", ["ownerId", "deletedAt"]),
 
   apps: defineTable({
     appId: v.string(),
-    ownerId: v.id("users"),
+    ownerId: v.optional(v.id("users")),
+    workspaceId: v.optional(v.id("workspaces")),
     spec: v.any(),
     title: v.optional(v.string()),
+    byteSize: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
     expiresAt: v.optional(v.number()),
@@ -103,11 +159,13 @@ export default defineSchema({
   })
     .index("by_appId", ["appId"])
     .index("by_ownerId", ["ownerId"])
+    .index("by_workspaceId", ["workspaceId"])
     .index("by_ownerId_and_deletedAt", ["ownerId", "deletedAt"]),
 
   images: defineTable({
     imageId: v.string(),
-    ownerId: v.id("users"),
+    ownerId: v.optional(v.id("users")),
+    workspaceId: v.optional(v.id("workspaces")),
     storageId: v.id("_storage"),
     contentType: v.string(),
     byteSize: v.number(),
@@ -119,6 +177,7 @@ export default defineSchema({
   })
     .index("by_imageId", ["imageId"])
     .index("by_ownerId", ["ownerId"])
+    .index("by_workspaceId", ["workspaceId"])
     .index("by_ownerId_and_deletedAt", ["ownerId", "deletedAt"]),
 
   events: defineTable({

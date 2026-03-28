@@ -179,12 +179,20 @@ export const syncStripeSubscription = internalMutation({
         plan: "pro",
         updatedAt: now,
       });
+      await ctx.runMutation(internal.workspaces.syncWorkspacesForUserPlan, {
+        userId: user._id,
+        plan: "pro",
+      });
       await clearArtifactExpirations(ctx, user._id);
       await emitPlanUpgrade(ctx, user._id, now);
     } else if (newPlan === "free" && user.plan === "pro") {
       await ctx.db.patch(user._id, {
         plan: "free",
         updatedAt: now,
+      });
+      await ctx.runMutation(internal.workspaces.syncWorkspacesForUserPlan, {
+        userId: user._id,
+        plan: "free",
       });
       await setArtifactExpirations(ctx, user._id, now);
       await ctx.runMutation(internal.events.trackEvent, {
@@ -248,6 +256,10 @@ export const finalizeStripeProUpgrade = internalMutation({
       await ctx.db.patch(user._id, {
         plan: "pro",
         updatedAt: now,
+      });
+      await ctx.runMutation(internal.workspaces.syncWorkspacesForUserPlan, {
+        userId: user._id,
+        plan: "pro",
       });
       await emitPlanUpgrade(ctx, user._id, now);
     } else {
