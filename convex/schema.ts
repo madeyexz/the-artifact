@@ -30,6 +30,15 @@ export const eventTypeValidator = v.union(
   v.literal("api_request_completed"),
   v.literal("rate_limit_hit"),
   v.literal("abuse_report_submitted"),
+  v.literal("app_created"),
+  v.literal("first_app_created"),
+  v.literal("app_updated"),
+  v.literal("app_viewed"),
+  v.literal("app_view_failed"),
+  v.literal("app_deleted"),
+  v.literal("app_create_failed"),
+  v.literal("app_update_failed"),
+  v.literal("app_delete_failed"),
 );
 
 export default defineSchema({
@@ -71,6 +80,22 @@ export default defineSchema({
     lastViewedAt: v.optional(v.number()),
   })
     .index("by_artifactId", ["artifactId"])
+    .index("by_ownerId", ["ownerId"])
+    .index("by_ownerId_and_deletedAt", ["ownerId", "deletedAt"]),
+
+  apps: defineTable({
+    appId: v.string(),
+    ownerId: v.id("users"),
+    spec: v.any(),
+    title: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    expiresAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()),
+    viewCount: v.number(),
+    lastViewedAt: v.optional(v.number()),
+  })
+    .index("by_appId", ["appId"])
     .index("by_ownerId", ["ownerId"])
     .index("by_ownerId_and_deletedAt", ["ownerId", "deletedAt"]),
 

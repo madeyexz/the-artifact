@@ -12,6 +12,7 @@ import type * as abuse from "../abuse.js";
 import type * as analytics from "../analytics.js";
 import type * as apiKeyUtils from "../apiKeyUtils.js";
 import type * as apiKeys from "../apiKeys.js";
+import type * as apps from "../apps.js";
 import type * as artifacts from "../artifacts.js";
 import type * as auth from "../auth.js";
 import type * as billing from "../billing.js";
@@ -40,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   analytics: typeof analytics;
   apiKeyUtils: typeof apiKeyUtils;
   apiKeys: typeof apiKeys;
+  apps: typeof apps;
   artifacts: typeof artifacts;
   auth: typeof auth;
   billing: typeof billing;
