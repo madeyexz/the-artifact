@@ -9,6 +9,7 @@ interface AppPageClientProps {
   basePath: string;
   initialState?: Record<string, unknown>;
   layoutSpec?: Spec | null;
+  routeKey: string;
 }
 
 /**
@@ -31,7 +32,13 @@ function rewriteLinks(spec: Spec, basePath: string): Spec {
   return { ...spec, elements };
 }
 
-export function AppPageClient({ spec, basePath, initialState, layoutSpec }: AppPageClientProps) {
+export function AppPageClient({
+  spec,
+  basePath,
+  initialState,
+  layoutSpec,
+  routeKey,
+}: AppPageClientProps) {
   const rewrittenSpec = useMemo(() => rewriteLinks(spec, basePath), [spec, basePath]);
   const rewrittenLayout = useMemo(
     () => (layoutSpec ? rewriteLinks(layoutSpec, basePath) : undefined),
@@ -39,10 +46,12 @@ export function AppPageClient({ spec, basePath, initialState, layoutSpec }: AppP
   );
 
   return (
-    <PageRenderer
-      spec={rewrittenSpec}
-      initialState={initialState}
-      layoutSpec={rewrittenLayout}
-    />
+    <div className="hosted-app-page" data-route={routeKey}>
+      <PageRenderer
+        spec={rewrittenSpec}
+        initialState={initialState}
+        layoutSpec={rewrittenLayout}
+      />
+    </div>
   );
 }

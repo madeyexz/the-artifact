@@ -35,6 +35,7 @@ export default async function AppPage({ params }: PageProps) {
       basePath={`/app/${appId}`}
       initialState={pageData.initialState}
       layoutSpec={pageData.layoutSpec}
+      routeKey={routeSegments[0] ?? "home"}
     />
   );
 }

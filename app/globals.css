@@ -26,6 +26,168 @@
   --radius: 0.75rem;
 }
 
+.hosted-app-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  padding: 2rem 1rem 4rem;
+  --hero-glow: rgba(96, 165, 250, 0.22);
+  --hero-glow-2: rgba(255, 255, 255, 0.08);
+}
+
+.hosted-app-page::before,
+.hosted-app-page::after {
+  content: "";
+  position: fixed;
+  inset: auto;
+  pointer-events: none;
+  z-index: -2;
+  filter: blur(70px);
+  opacity: 0.9;
+}
+
+.hosted-app-page::before {
+  top: 6rem;
+  left: 50%;
+  width: min(68rem, 92vw);
+  height: 24rem;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(circle at 20% 40%, var(--hero-glow), transparent 38%),
+    radial-gradient(circle at 80% 10%, var(--hero-glow-2), transparent 28%);
+}
+
+.hosted-app-page::after {
+  right: 4rem;
+  bottom: 3rem;
+  width: 18rem;
+  height: 18rem;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.05), transparent 60%);
+}
+
+.hosted-app-page[data-route="phone"] {
+  --primary: 213 100% 66%;
+  --ring: 213 100% 66%;
+  --hero-glow: rgba(56, 189, 248, 0.3);
+  --hero-glow-2: rgba(59, 130, 246, 0.12);
+}
+
+.hosted-app-page[data-route="notebook"] {
+  --primary: 173 58% 50%;
+  --ring: 173 58% 50%;
+  --hero-glow: rgba(45, 212, 191, 0.24);
+  --hero-glow-2: rgba(255, 255, 255, 0.1);
+}
+
+.hosted-app-page[data-route="watch"] {
+  --primary: 32 95% 58%;
+  --ring: 32 95% 58%;
+  --hero-glow: rgba(251, 146, 60, 0.28);
+  --hero-glow-2: rgba(245, 158, 11, 0.12);
+}
+
+.hosted-app-page > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hosted-app-page [data-slot="card"] {
+  width: min(100%, 76rem);
+  border-color: hsl(var(--border) / 0.72);
+  background:
+    linear-gradient(180deg, hsl(var(--card) / 0.96), hsl(var(--card) / 0.84)),
+    radial-gradient(circle at top left, hsl(var(--primary) / 0.14), transparent 28%);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+}
+
+.hosted-app-page [data-slot="card-header"] {
+  gap: 0.7rem;
+  padding-top: 2rem;
+  padding-bottom: 0.25rem;
+}
+
+.hosted-app-page [data-slot="card-content"] {
+  gap: 1.15rem;
+  padding-bottom: 2rem;
+}
+
+.hosted-app-page h1 {
+  max-width: 14ch;
+  font-size: clamp(3rem, 7vw, 5.75rem);
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+}
+
+.hosted-app-page h2 {
+  font-size: clamp(1.5rem, 2.8vw, 2.4rem);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.hosted-app-page h3,
+.hosted-app-page h4 {
+  letter-spacing: -0.03em;
+}
+
+.hosted-app-page p {
+  max-width: 68ch;
+}
+
+.hosted-app-page .text-xl {
+  font-size: clamp(1.15rem, 2vw, 1.55rem);
+  line-height: 1.45;
+}
+
+.hosted-app-page .text-sm {
+  font-size: 0.98rem;
+  line-height: 1.65;
+}
+
+.hosted-app-page a.text-primary {
+  color: hsl(var(--primary));
+  text-decoration: none;
+}
+
+.hosted-app-page a.text-primary:hover {
+  color: hsl(var(--primary-foreground));
+}
+
+.hosted-app-page img,
+.hosted-app-page .bg-muted.border.border-border.rounded.flex.items-center.justify-center.text-xs.text-muted-foreground {
+  width: min(100%, 70rem);
+  border-radius: calc(var(--radius) * 1.5);
+}
+
+.hosted-app-page .bg-muted.border.border-border.rounded.flex.items-center.justify-center.text-xs.text-muted-foreground {
+  min-height: 18rem;
+  border-color: hsl(var(--border) / 0.72);
+  background:
+    linear-gradient(135deg, hsl(var(--card) / 0.92), hsl(var(--background) / 0.95)),
+    radial-gradient(circle at 20% 20%, hsl(var(--primary) / 0.25), transparent 24%),
+    radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.12), transparent 18%),
+    radial-gradient(circle at 50% 80%, rgba(255, 255, 255, 0.06), transparent 24%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 60px rgba(0, 0, 0, 0.26);
+  color: hsl(var(--foreground) / 0.72);
+  font-size: 0.82rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+  .hosted-app-page {
+    padding: 3.5rem 2rem 5.5rem;
+  }
+
+  .hosted-app-page [data-slot="card"] {
+    border-radius: 1.75rem;
+  }
+}
+
 body {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
