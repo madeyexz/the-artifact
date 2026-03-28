@@ -7,6 +7,11 @@ import {
 import { schema } from "@json-render/next/server";
 import { shadcnComponentDefinitions } from "@json-render/shadcn";
 import { z } from "zod";
+import {
+  APP_THEME_PROMPT,
+  getAppThemeJsonSchema,
+  normalizeAppTheme,
+} from "./theme";
 
 export const appCatalog = defineCatalog(schema, {
   components: shadcnComponentDefinitions,
@@ -60,6 +65,7 @@ const appSpecSchema = z
     routes: z.record(z.string(), routeRecordSchema),
     layouts: z.record(z.string(), z.unknown()).optional(),
     state: z.record(z.string(), z.unknown()).optional(),
+    theme: z.unknown().optional(),
   })
   .passthrough();
 
@@ -232,6 +238,8 @@ export function validateAppSpec(input: unknown) {
   const spec = cloneJson(parsed.data);
   const layoutKeys = new Set(Object.keys(spec.layouts ?? {}));
 
+  spec.theme = normalizeAppTheme(spec.theme, "spec.theme");
+
   if (Object.keys(spec.routes).length === 0) {
     throw new Error("spec.routes: must define at least one route");
   }
@@ -288,11 +296,15 @@ export function validateAppSpec(input: unknown) {
 }
 
 export function appCatalogPrompt(options?: Parameters<typeof appCatalog.prompt>[0]) {
-  return appCatalog.prompt(options);
+  return `${appCatalog.prompt(options)}\n\n${APP_THEME_PROMPT}`;
 }
 
 export function appCatalogJsonSchema(options?: { strict?: boolean }) {
-  return appCatalog.jsonSchema(options);
+  const schema = cloneJson(appCatalog.jsonSchema(options)) as Record<string, unknown>;
+  const properties = isRecord(schema.properties) ? schema.properties : {};
+  properties.theme = getAppThemeJsonSchema();
+  schema.properties = properties;
+  return schema;
 }
 
 export function listAppCatalogComponents() {
@@ -306,4 +318,8 @@ export function listAppCatalogComponents() {
       isBuiltIn: true,
     })),
   ];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -2,6 +2,7 @@ import { fetchQuery } from "convex/nextjs";
 import { createNextApp } from "@json-render/next/server";
 import { api } from "@/convex/_generated/api";
 import { resolveAppRouteSegments } from "@/lib/jsonRender/appRoute";
+import { safeNormalizeAppTheme } from "@/lib/jsonRender/theme";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AppPageClient } from "./client";
@@ -21,6 +22,11 @@ export default async function AppPage({ params }: PageProps) {
   if (!app) notFound();
 
   const routeSegments = resolveAppRouteSegments(app.title, slug ?? []);
+  const theme = safeNormalizeAppTheme(
+    typeof app.spec === "object" && app.spec !== null
+      ? (app.spec as { theme?: unknown }).theme
+      : undefined,
+  );
 
   const { getPageData } = createNextApp({ spec: app.spec });
   const pageData = await getPageData({
@@ -36,6 +42,7 @@ export default async function AppPage({ params }: PageProps) {
       initialState={pageData.initialState}
       layoutSpec={pageData.layoutSpec}
       routeKey={routeSegments[0] ?? "home"}
+      theme={theme}
     />
   );
 }

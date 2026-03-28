@@ -74,6 +74,8 @@ describe("GET /v1/apps/catalog/*", () => {
     expect(prompt).toContain("Slot");
     expect(prompt).toContain("navigate");
     expect(prompt).toContain("/routes");
+    expect(prompt).toContain("theme");
+    expect(prompt).toContain("radius");
   });
 
   it("returns an app JSON schema with routes in strict mode", async () => {
@@ -90,6 +92,8 @@ describe("GET /v1/apps/catalog/*", () => {
     expect(body.type).toBe("object");
     expect(body.additionalProperties).toBe(false);
     expect(body.properties.routes).toBeDefined();
+    expect(body.properties.theme).toBeDefined();
+    expect(body.properties.theme.properties.colors).toBeDefined();
   });
 
   it("returns app components including Slot for layouts", async () => {

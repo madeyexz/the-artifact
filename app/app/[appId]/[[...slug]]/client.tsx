@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { PageRenderer } from "@json-render/next";
 import type { Spec } from "@json-render/core";
+import { buildHostedAppThemeStyle, type AppTheme } from "@/lib/jsonRender/theme";
 
 interface AppPageClientProps {
   spec: Spec;
@@ -10,6 +11,7 @@ interface AppPageClientProps {
   initialState?: Record<string, unknown>;
   layoutSpec?: Spec | null;
   routeKey: string;
+  theme?: AppTheme;
 }
 
 /**
@@ -38,15 +40,20 @@ export function AppPageClient({
   initialState,
   layoutSpec,
   routeKey,
+  theme,
 }: AppPageClientProps) {
   const rewrittenSpec = useMemo(() => rewriteLinks(spec, basePath), [spec, basePath]);
   const rewrittenLayout = useMemo(
     () => (layoutSpec ? rewriteLinks(layoutSpec, basePath) : undefined),
     [layoutSpec, basePath],
   );
+  const themeStyle = useMemo(
+    () => buildHostedAppThemeStyle(theme, routeKey),
+    [theme, routeKey],
+  );
 
   return (
-    <div className="hosted-app-page" data-route={routeKey}>
+    <div className="hosted-app-page" data-route={routeKey} style={themeStyle}>
       <PageRenderer
         spec={rewrittenSpec}
         initialState={initialState}

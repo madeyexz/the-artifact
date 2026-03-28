@@ -31,6 +31,11 @@
   isolation: isolate;
   min-height: 100%;
   padding: 2rem 1rem 4rem;
+  font-family:
+    var(--app-font-sans, var(--font-inter)),
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   --hero-glow: rgba(96, 165, 250, 0.22);
   --hero-glow-2: rgba(255, 255, 255, 0.08);
 }
@@ -116,12 +121,22 @@
 
 .hosted-app-page h1 {
   max-width: 14ch;
+  font-family:
+    var(--app-font-display, var(--app-font-sans, var(--font-inter))),
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   font-size: clamp(3rem, 7vw, 5.75rem);
   line-height: 0.95;
   letter-spacing: -0.06em;
 }
 
 .hosted-app-page h2 {
+  font-family:
+    var(--app-font-display, var(--app-font-sans, var(--font-inter))),
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   font-size: clamp(1.5rem, 2.8vw, 2.4rem);
   line-height: 1.02;
   letter-spacing: -0.04em;
@@ -129,7 +144,24 @@
 
 .hosted-app-page h3,
 .hosted-app-page h4 {
+  font-family:
+    var(--app-font-display, var(--app-font-sans, var(--font-inter))),
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   letter-spacing: -0.03em;
+}
+
+.hosted-app-page code,
+.hosted-app-page pre {
+  font-family:
+    var(--app-font-mono, ui-monospace),
+    ui-monospace,
+    SFMono-Regular,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
 }
 
 .hosted-app-page p {

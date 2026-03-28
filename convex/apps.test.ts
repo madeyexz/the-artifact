@@ -109,6 +109,34 @@ const INVALID_LAYOUT_APP_SPEC = {
   },
 };
 
+const THEMED_APP_SPEC = {
+  ...MINIMAL_APP_SPEC,
+  theme: {
+    colors: {
+      background: "#000000",
+      foreground: "#ffffff",
+      primary: "#ff0000",
+    },
+    radius: "1rem",
+    typography: {
+      sans: "\"SF Pro Text\", ui-sans-serif",
+      display: "\"SF Pro Display\", ui-sans-serif",
+    },
+    routeAccents: {
+      phone: "#00ff00",
+    },
+  },
+};
+
+const INVALID_THEME_APP_SPEC = {
+  ...MINIMAL_APP_SPEC,
+  theme: {
+    colors: {
+      background: "banana",
+    },
+  },
+};
+
 // ---------------------------------------------------------------------------
 // POST /v1/apps
 // ---------------------------------------------------------------------------
@@ -173,6 +201,45 @@ describe("POST /v1/apps", () => {
     expect(updateResponse.status).toBe(200);
     const updated = await updateResponse.json();
     expect(updated.url).toBe(`https://dev.my-site.io/app/${created.id}`);
+  });
+
+  it("accepts and normalizes shadcn-style app themes", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const response = await t.fetch("/v1/apps", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(THEMED_APP_SPEC),
+    });
+
+    expect(response.status).toBe(201);
+    const body = await response.json();
+
+    const storedApp = await t.run(async (ctx) => {
+      return await ctx.db
+        .query("apps")
+        .withIndex("by_appId", (q) => q.eq("appId", body.id))
+        .unique();
+    });
+
+    const theme = (storedApp?.spec as { theme?: Record<string, unknown> } | undefined)?.theme as {
+      colors?: Record<string, string>;
+      radius?: string;
+      typography?: Record<string, string>;
+      routeAccents?: Record<string, string>;
+    };
+
+    expect(theme.colors?.background).toBe("0 0% 0%");
+    expect(theme.colors?.foreground).toBe("0 0% 100%");
+    expect(theme.colors?.primary).toBe("0 100% 50%");
+    expect(theme.radius).toBe("1rem");
+    expect(theme.typography?.sans).toBe("\"SF Pro Text\", ui-sans-serif");
+    expect(theme.typography?.display).toBe("\"SF Pro Display\", ui-sans-serif");
+    expect(theme.routeAccents?.phone).toBe("120 100% 50%");
   });
 
   it("returns routes list for multi-route specs", async () => {
@@ -246,6 +313,24 @@ describe("POST /v1/apps", () => {
     expect(response.status).toBe(400);
     const body = await response.json();
     expect(body.error).toMatch(/slot|layout|validation/i);
+  });
+
+  it("returns 400 for themes with unsupported color values", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const response = await t.fetch("/v1/apps", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(INVALID_THEME_APP_SPEC),
+    });
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toMatch(/theme|color/i);
   });
 
   it("returns 400 for empty body", async () => {
