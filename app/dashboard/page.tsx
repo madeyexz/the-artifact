@@ -385,6 +385,12 @@ export default function DashboardPage() {
           <div>
             <h1 className="text-2xl font-bold text-site-text">Dashboard</h1>
             <p className="text-site-text-dim mt-1">{profile.email}</p>
+            {profile.workspaceId && (
+              <p className="text-xs text-site-text-dim mt-1">
+                Workspace <span className="font-mono text-site-text">{profile.workspaceId}</span>
+                {profile.workspaceStatus ? ` · ${profile.workspaceStatus}` : ""}
+              </p>
+            )}
           </div>
         </div>
 
@@ -410,7 +416,7 @@ export default function DashboardPage() {
         <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="bg-site-bg-card rounded-lg border border-site-border p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-site-text">API Key</h2>
+              <h2 className="text-lg font-semibold text-site-text">Workspace Key</h2>
               {hasPersistedApiKey && (
                 <span className="inline-flex items-center gap-1.5 text-xs text-site-green">
                   <span className="w-1.5 h-1.5 rounded-full bg-site-green" />
@@ -456,8 +462,8 @@ export default function DashboardPage() {
             ) : (
               <p className="text-sm text-site-text-muted leading-relaxed">
                 {hasPersistedApiKey
-                  ? "Your API key is stored securely. Regenerating will revoke the current key immediately, but your existing artifacts will remain live."
-                  : "Generate an API key to authenticate requests to the artifact API."}
+                  ? "Your workspace key is stored securely. Regenerating will revoke the current key immediately, but your existing artifacts will remain live."
+                  : "Generate a workspace key to authenticate requests, or let agents bootstrap a sandbox workspace via POST /v1/workspaces."}
               </p>
             )}
 
@@ -510,7 +516,7 @@ export default function DashboardPage() {
 
           <div className="bg-site-bg-card rounded-lg border border-site-border p-6 flex flex-col">
             <h2 className="text-lg font-semibold text-site-text mb-2">Quick start</h2>
-            <p className="text-sm text-site-text-muted mb-4">Just copy this command to your agent and let it handle the rest.</p>
+            <p className="text-sm text-site-text-muted mb-4">Agents can either create a sandbox workspace first or use this claimed workspace key directly.</p>
             <div className="bg-site-bg-elevated rounded-md border border-site-border px-3 py-2 overflow-x-auto mt-auto">
               <code className="text-xs font-mono text-site-text-muted whitespace-pre-wrap break-all">
                 curl -X POST {SITE_URL}/v1/artifacts -H &quot;Authorization: Bearer {newApiKey ? (

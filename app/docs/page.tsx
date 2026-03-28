@@ -215,14 +215,24 @@ export default function DocsPage() {
             <code className="bg-site-bg-elevated px-1.5 py-0.5 rounded text-sm font-mono border border-site-border">
               Authorization
             </code>{" "}
-            header. Here&apos;s how to get your API key:
+            header. You can either bootstrap a sandbox workspace programmatically or sign in and manage a claimed workspace from the dashboard:
           </p>
           <ol className="list-decimal pl-6 text-site-text-muted space-y-2 mb-6">
+            <li>
+              Agent-first path: call{" "}
+              <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
+                POST /v1/workspaces
+              </code>{" "}
+              to get an unclaimed workspace key and claim URL instantly.
+            </li>
+            <li>
+              Human-claim path: visit the claim URL and sign in with GitHub to unlock claimed-workspace capabilities such as apps.
+            </li>
             <li>
               <Link href="/auth" className="text-site-blue hover:underline">
                 Sign in with GitHub
               </Link>{" "}
-              to create or access your dashboard account.
+              to create or access your dashboard account directly.
             </li>
             <li>
               Open the{" "}
@@ -263,7 +273,15 @@ export default function DocsPage() {
             <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
               artifact_
             </code>{" "}
-            and should be kept secret. Never commit them to source control.
+            and should be kept secret. Use{" "}
+            <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
+              GET /v1/whoami
+            </code>{" "}
+            and{" "}
+            <code className="bg-site-bg-elevated px-1 py-0.5 rounded text-xs font-mono border border-site-border">
+              GET /v1/usage
+            </code>{" "}
+            to inspect the workspace tied to the current key.
           </p>
         </section>
 

@@ -2,22 +2,24 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth } from "convex/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { captureAnalyticsEvent } from "@/lib/analytics/client";
 
 export default function AuthPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { signIn } = useAuthActions();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const redirectTo = searchParams?.get("redirectTo") || "/dashboard";
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.push("/dashboard");
+      router.push(redirectTo);
     }
-  }, [isAuthenticated, isLoading, router]);
+  }, [isAuthenticated, isLoading, redirectTo, router]);
 
   async function handleGitHubSignIn() {
     setError(null);
@@ -28,7 +30,7 @@ export default function AuthPage() {
     });
 
     try {
-      await signIn("github", { redirectTo: "/dashboard" });
+      await signIn("github", { redirectTo });
     } catch {
       captureAnalyticsEvent("signup_failed", {
         source_surface: "auth",
@@ -45,7 +47,7 @@ export default function AuthPage() {
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Sign in</h1>
           <p className="text-gray-600 mb-6">
-            Continue with GitHub to access your dashboard and manage API keys.
+            Continue with GitHub to access your dashboard, claim workspaces, and manage API keys.
           </p>
 
           <button

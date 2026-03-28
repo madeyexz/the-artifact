@@ -4,6 +4,7 @@ import { mutation, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { generateApiKey, hashApiKey } from "./apiKeyUtils";
 import { buildUserActorId } from "./analytics";
+import type { Doc } from "./_generated/dataModel";
 
 function getIdentityEmail(identity: {
   email?: string | null;
@@ -73,12 +74,40 @@ async function getOrCreateCurrentUser(
   return { identity, user, isNewUser };
 }
 
+async function getWorkspaceState(ctx: MutationCtx, user: Doc<"users">) {
+  const workspace = await ctx.runMutation(
+    internal.workspaces.ensureDefaultWorkspaceForUser,
+    {
+      userId: user._id,
+    },
+  );
+  if (!workspace) {
+    throw new ConvexError({
+      code: "INTERNAL_ERROR",
+      message: "Default workspace not found",
+    });
+  }
+
+  const activeKey = await ctx.runQuery(
+    internal.workspaces.getActiveWorkspaceKeyForWorkspace,
+    {
+      workspaceDbId: workspace._id,
+    },
+  );
+
+  return {
+    workspace,
+    activeKey,
+  };
+}
+
 export const generate = mutation({
   args: {},
   handler: async (ctx) => {
     const { user } = await getOrCreateCurrentUser(ctx);
+    const { workspace, activeKey } = await getWorkspaceState(ctx, user);
 
-    if (user.apiKeyHash) {
+    if (user.apiKeyHash || activeKey) {
       return {
         success: false,
         error: "API key already exists. Regenerate it to replace the current key.",
@@ -89,10 +118,13 @@ export const generate = mutation({
     const apiKeyHash = await hashApiKey(apiKey);
     const now = Date.now();
 
-    await ctx.db.patch(user._id, {
+    await ctx.runMutation(internal.workspaces.issueWorkspaceKey, {
+      workspaceDbId: workspace._id,
+      name: "default",
       apiKeyHash,
-      updatedAt: now,
+      revokeExisting: false,
     });
+    await ctx.db.patch(user._id, { updatedAt: now });
 
     await ctx.runMutation(internal.events.trackEvent, {
       type: "api_key_issued",
@@ -113,13 +145,20 @@ export const regenerate = mutation({
   args: {},
   handler: async (ctx) => {
     const { user } = await getOrCreateCurrentUser(ctx);
+    const { workspace } = await getWorkspaceState(ctx, user);
 
     const apiKey = generateApiKey();
     const apiKeyHash = await hashApiKey(apiKey);
     const now = Date.now();
 
-    await ctx.db.patch(user._id, {
+    await ctx.runMutation(internal.workspaces.issueWorkspaceKey, {
+      workspaceDbId: workspace._id,
+      name: "default",
       apiKeyHash,
+      revokeExisting: true,
+    });
+    await ctx.db.patch(user._id, {
+      apiKeyHash: undefined,
       updatedAt: now,
     });
 

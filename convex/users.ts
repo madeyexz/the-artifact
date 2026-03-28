@@ -1,6 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
@@ -59,6 +59,31 @@ async function syncUserRecord(
   };
 }
 
+export async function ensureCurrentUserRecord(
+  ctx: MutationCtx,
+): Promise<{
+  identity: AuthIdentity;
+  user: Doc<"users">;
+  isNewUser: boolean;
+}> {
+  const identity = await requireCurrentIdentity(ctx);
+  const userId = await requireCurrentUserId(ctx);
+  const result = await syncUserRecord(ctx, userId, identity);
+
+  if (!result.user) {
+    throw new ConvexError({
+      code: "INTERNAL_ERROR",
+      message: "Failed to load current user",
+    });
+  }
+
+  return {
+    identity,
+    user: result.user,
+    isNewUser: result.isNewUser,
+  };
+}
+
 export async function getCurrentIdentity(ctx: IdentityContext) {
   return await ctx.auth.getUserIdentity();
 }
@@ -82,11 +107,9 @@ export async function requireCurrentUserId(ctx: IdentityContext) {
 export const ensureCurrentUser = mutation({
   args: {},
   handler: async (ctx) => {
-    const identity = await requireCurrentIdentity(ctx);
-    const userId = await requireCurrentUserId(ctx);
-    const result = await syncUserRecord(ctx, userId, identity);
+    const result = await ensureCurrentUserRecord(ctx);
 
-    if (result.user && result.isNewUser) {
+    if (result.isNewUser) {
       await ctx.runMutation(internal.events.trackEvent, {
         type: "signup_verified",
         userId: result.user._id,

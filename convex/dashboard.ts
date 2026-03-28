@@ -1,6 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { getCurrentIdentity, requireCurrentIdentity } from "./users";
 import { artifactUrl } from "./urlUtils";
 
@@ -12,6 +13,29 @@ async function getCurrentUserRecord(ctx: QueryCtx | MutationCtx) {
     return null;
   }
   return await ctx.db.get(userId);
+}
+
+async function getDefaultWorkspaceState(
+  ctx: QueryCtx,
+  user: { defaultWorkspaceId?: Id<"workspaces">; apiKeyHash?: string | undefined },
+) {
+  const workspace = user.defaultWorkspaceId
+    ? await ctx.db.get(user.defaultWorkspaceId)
+    : null;
+
+  const activeKey = workspace
+    ? (
+        await ctx.db
+          .query("workspaceKeys")
+          .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspace._id))
+          .collect()
+      ).find((key) => !key.revokedAt) ?? null
+    : null;
+
+  return {
+    workspace,
+    hasApiKey: !!activeKey || !!user.apiKeyHash,
+  };
 }
 
 function getIdentityEmail(identity: {
@@ -50,12 +74,15 @@ export const getDashboardData = query({
           hasApiKey: false,
           plan: "free" as const,
           needsSync: true,
+          workspaceId: null,
+          workspaceStatus: null,
         },
         artifacts: [],
       };
     }
 
     const siteUrl = process.env.CONVEX_SITE_URL || "";
+    const workspaceState = await getDefaultWorkspaceState(ctx, user);
 
     const artifacts = await ctx.db
       .query("artifacts")
@@ -70,9 +97,11 @@ export const getDashboardData = query({
         analyticsUserId: user._id,
         email: user.email ?? getIdentityEmail(identity),
         isVerified: true,
-        hasApiKey: !!user.apiKeyHash,
+        hasApiKey: workspaceState.hasApiKey,
         plan: user.plan ?? ("free" as const),
         needsSync: !user.createdAt || !user.email,
+        workspaceId: workspaceState.workspace?.workspaceId ?? null,
+        workspaceStatus: workspaceState.workspace?.status ?? null,
       },
       artifacts: artifacts.map((artifact) => ({
         artifactId: artifact.artifactId,
@@ -98,12 +127,13 @@ export const getUserProfile = query({
     }
 
     const user = await getCurrentUserRecord(ctx);
+    const workspaceState = user ? await getDefaultWorkspaceState(ctx, user) : null;
 
     return {
       analyticsUserId: user?._id ?? null,
       email: user?.email ?? getIdentityEmail(identity),
       isVerified: true,
-      hasApiKey: !!user?.apiKeyHash,
+      hasApiKey: workspaceState?.hasApiKey ?? !!user?.apiKeyHash,
       plan: user?.plan ?? "free",
       billingPortalUrl: undefined,
     };
