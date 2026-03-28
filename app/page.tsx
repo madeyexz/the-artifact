@@ -288,7 +288,7 @@ export default function LandingPage() {
         <div className="relative z-10 max-w-5xl mx-auto w-full text-center">
           <div className="inline-flex items-center rounded-full border border-site-blue/30 bg-site-blue/10 backdrop-blur-sm px-4 py-1.5 text-xs font-sans text-site-blue-bright mb-8 gap-2">
             <Dot color="blue" />
-            <span>built for AI agents & dev tools</span>
+            <span>built for AI agents, asset pipelines, and dev tools</span>
           </div>
 
           <h1
@@ -300,11 +300,11 @@ export default function LandingPage() {
               WebkitTextFillColor: "transparent",
             }}
           >
-            From agent output to shareable link in one request
+            Publish pages, images, and Next.js-style apps in one request
           </h1>
 
           <p className="text-lg md:text-xl text-site-text-muted max-w-2xl mx-auto leading-relaxed mb-10">
-            <Typewriter text="One command to put the doc your agent created online. No git push. No build step. No deploy pipeline. Just HTML in, public URL out." speed={30} />
+            <Typewriter text="Upload images first, then publish raw HTML or a routed Next app around those hosted assets. No git push. No build step. No deploy pipeline." speed={30} />
           </p>
 
           <div className="flex justify-center gap-4 mb-14">
@@ -371,16 +371,16 @@ export default function LandingPage() {
                 One POST.<br />One Live URL.
               </h2>
               <p className="text-site-text-muted leading-relaxed mb-6">
-                Built for AI agents, CI workflows, and developer tools. No build
-                step, no deploy pipeline. Just send HTML and get a public URL
-                back in milliseconds.
+                Built for AI agents, CI workflows, and developer tools. Upload
+                an image, publish raw HTML, or ship a routed app spec without a
+                git-based asset pipeline or traditional deploy flow.
               </p>
               <div className="space-y-3">
                 {[
                   { icon: <IconBolt className="w-4 h-4 text-site-blue" />, text: "Instant deploy — no build step" },
                   { icon: <IconShield className="w-4 h-4 text-site-blue" />, text: "API key auth, sandboxed serving" },
-                  { icon: <IconCode className="w-4 h-4 text-site-blue" />, text: "Full CRUD via REST API" },
-                  { icon: <IconGlobe className="w-4 h-4 text-site-blue" />, text: "Public URLs, isolated origins" },
+                  { icon: <IconCode className="w-4 h-4 text-site-blue" />, text: "Artifacts, images, and apps on one REST surface" },
+                  { icon: <IconGlobe className="w-4 h-4 text-site-blue" />, text: "Stable public URLs for pages and hosted assets" },
                 ].map((item, i) => (
                   <div key={i} className="flex items-center gap-3 text-sm text-site-text-muted font-sans">
                     {item.icon}
@@ -460,6 +460,63 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ── HOSTED ASSETS ── */}
+      <section className="px-6 py-20 w-full border-t border-site-border">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+            <div>
+              <p className="text-[10px] font-sans uppercase tracking-widest text-site-blue mb-3">
+                uploaded assets
+              </p>
+              <h2 className="text-2xl md:text-3xl font-bold font-sans text-site-text mb-4">
+                Upload images once. Reuse them everywhere.
+              </h2>
+              <p className="text-site-text-muted leading-relaxed mb-6">
+                Host PNG, JPEG, WebP, GIF, or AVIF files first, get back a stable{" "}
+                <code className="font-mono bg-site-bg-card px-1 py-0.5 rounded text-xs border border-site-border">
+                  /i/:id
+                </code>{" "}
+                URL, and drop that URL into artifact HTML or app{" "}
+                <code className="font-mono bg-site-bg-card px-1 py-0.5 rounded text-xs border border-site-border">
+                  Image
+                </code>{" "}
+                components.
+              </p>
+              <div className="space-y-3">
+                {[
+                  { icon: <IconBolt className="w-4 h-4 text-site-blue" />, text: "Binary image upload via POST /v1/images" },
+                  { icon: <IconCode className="w-4 h-4 text-site-blue" />, text: "Returned URLs work in apps, artifacts, and markdown" },
+                  { icon: <IconShield className="w-4 h-4 text-site-blue" />, text: "Immutable hosted assets with stable public links" },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-center gap-3 text-sm text-site-text-muted font-sans">
+                    {item.icon}
+                    <span>{item.text}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div>
+              <Terminal
+                title="upload-image.sh"
+                copyText={`curl -X POST ${SITE_URL}/v1/images -H "Authorization: Bearer your_artifact_api_key" -H "Content-Type: image/png" --data-binary @./hero.png`}
+              >
+                <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>POST</span> <span className={S.url}>{SITE_URL}/v1/images</span> {"\n"}
+                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer your_artifact_api_key&quot;</span> {"\n"}
+                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Content-Type: image/png&quot;</span> {"\n"}
+                {"  "}<span className={S.flag}>--data-binary</span> <span className={S.str}>@./hero.png</span> {"\n\n"}
+                <span className={S.comment}># response</span> {"\n"}
+                <span className={S.brace}>{"{"}</span>{"\n"}
+                {"  "}<span className={S.key}>&quot;id&quot;</span>: <span className={S.val}>&quot;img12345&quot;</span>,{"\n"}
+                {"  "}<span className={S.key}>&quot;url&quot;</span>: <span className={S.val}>&quot;{`${SITE_URL}/i/img12345`}&quot;</span>,{"\n"}
+                {"  "}<span className={S.key}>&quot;contentType&quot;</span>: <span className={S.val}>&quot;image/png&quot;</span>,{"\n"}
+                {"  "}<span className={S.key}>&quot;size&quot;</span>: <span className={S.num}>182734</span>{"\n"}
+                <span className={S.brace}>{"}"}</span>
+              </Terminal>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── QUICK DEPLOY ── */}
       <section className="px-6 py-20 w-full border-t border-site-border bg-site-bg-elevated/30">
         <div className="max-w-6xl mx-auto">
@@ -526,8 +583,9 @@ export default function LandingPage() {
               Multi-Page Apps
             </h2>
             <p className="text-site-text-muted max-w-2xl mx-auto">
-              Go beyond single pages. Define routes, layouts, and metadata in one JSON spec.
-              Server-rendered with 36 shadcn/ui components.
+              Go beyond single pages. Define routes, layouts, metadata, and hosted
+              image references in one JSON spec. Server-rendered with 36 shadcn/ui
+              components.
             </p>
           </div>
 
@@ -561,9 +619,9 @@ export default function LandingPage() {
               </div>
               <p className="text-sm text-site-text-muted">
                 Fetch the system prompt at{" "}
-                <code className="font-mono bg-site-bg-elevated px-1 py-0.5 rounded text-xs border border-site-border">/v1/catalog/prompt</code>{" "}
+                <code className="font-mono bg-site-bg-elevated px-1 py-0.5 rounded text-xs border border-site-border">/v1/apps/catalog/prompt</code>{" "}
                 and JSON Schema at{" "}
-                <code className="font-mono bg-site-bg-elevated px-1 py-0.5 rounded text-xs border border-site-border">/v1/catalog/schema</code>.
+                <code className="font-mono bg-site-bg-elevated px-1 py-0.5 rounded text-xs border border-site-border">/v1/apps/catalog/schema</code>.
                 Feed them to any LLM.
               </p>
             </div>

@@ -38,18 +38,17 @@ describe("LandingPage", () => {
 
   it("renders the value proposition about one-request hosting for agents (VAL-MKT-001)", () => {
     render(<LandingPage />);
-    // Should display value proposition text somewhere on the page
     const body = document.body.textContent ?? "";
     expect(body).toContain("hosting");
-    expect(body).toContain("for agents");
+    expect(body).toContain("agents");
+    expect(body).toContain("images");
   });
 
   it("renders a curl example code block with correct POST endpoint, headers, and payload (VAL-MKT-002)", () => {
     render(<LandingPage />);
-    // Should show a <pre> element containing the curl command
-    const pre = document.querySelector("pre");
-    expect(pre).not.toBeNull();
-    const preContent = pre?.textContent ?? "";
+    const preContent = Array.from(document.querySelectorAll("pre"))
+      .map((el) => el.textContent ?? "")
+      .find((text) => text.includes("/v1/artifacts")) ?? "";
     // Verify the curl example contains the required components
     expect(preContent).toContain("curl");
     expect(preContent).toContain("POST");
@@ -115,11 +114,20 @@ describe("LandingPage", () => {
 
   it("shows a deployment URL or placeholder in curl example (VAL-MKT-002)", () => {
     render(<LandingPage />);
-    const pre = document.querySelector("pre");
-    expect(pre).not.toBeNull();
-    const preContent = pre?.textContent ?? "";
+    const preContent = Array.from(document.querySelectorAll("pre"))
+      .map((el) => el.textContent ?? "")
+      .find((text) => text.includes("/v1/artifacts")) ?? "";
     // Should contain a site URL (either actual deployment or a placeholder)
     expect(preContent).toContain("/v1/artifacts");
     expect(preContent).toContain("convex.site");
+  });
+
+  it("mentions the hosted image upload flow and app catalog endpoints", () => {
+    render(<LandingPage />);
+    const body = document.body.textContent ?? "";
+
+    expect(body).toContain("/v1/images");
+    expect(body).toContain("/v1/apps/catalog/prompt");
+    expect(body).toContain("/v1/apps/catalog/schema");
   });
 });
