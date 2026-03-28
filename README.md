@@ -1,18 +1,20 @@
 # mysite-artifact
 
-One-request static hosting for agents.
+One-request hosting for agents, apps, and images.
 
-`mysite-artifact` is an API-first HTML hosting service for agents, automations, and CI workflows. Send raw HTML in one request, get back a live public URL, and manage artifacts from a small authenticated dashboard.
+`mysite-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, or publish a routed app spec in one request, get back a live public URL, and manage everything from a small authenticated dashboard.
 
 ## Features
 
 - **Artifact hosting**: `POST /v1/artifacts` with raw HTML or JSON spec, get a public URL back instantly
+- **Image hosting**: `POST /v1/images` with a PNG, JPEG, WebP, GIF, or AVIF file, get a stable public image URL back instantly
 - **Multi-page app hosting** (new): `POST /v1/apps` with a NextAppSpec (routes, layouts, metadata), served via SSR with 36 shadcn/ui components
+- **Asset-first app composition**: upload images once, then reuse those returned `/i/:id` URLs inside artifacts and hosted apps
 - **AI integration**: `GET /v1/catalog/*` covers single-page artifact specs, and `GET /v1/apps/catalog/*` covers multi-page `NextAppSpec` generation for LLMs
 - GitHub OAuth, API key auth, REST CRUD for both artifacts and apps
 - safety controls: payload limits, per-key and per-IP rate limiting, sandboxed headers, soft delete, abuse reporting
 - Stripe billing (free/pro), PostHog analytics
-- 314 tests with Vitest + TypeScript + Next lint
+- 300+ tests with Vitest + TypeScript + Next build checks
 
 ## Stack
 
@@ -41,6 +43,14 @@ One-request static hosting for agents.
 - `DELETE /v1/artifacts/:id` soft-deletes an artifact.
 - `GET /a/:id` serves the uploaded HTML with sandbox/security headers.
 
+### Images (uploaded assets)
+
+- `POST /v1/images` uploads a binary image and returns a stable public image URL.
+- `GET /v1/images` lists the caller's uploaded images and metadata.
+- `DELETE /v1/images/:id` deletes an uploaded image you own.
+- `GET /i/:id` serves the stored image bytes with the original content type.
+- Uploaded image URLs can be reused inside artifact HTML and app `Image` components.
+
 ### Apps (multi-page, SSR)
 
 - `POST /v1/apps` creates a multi-page app from a NextAppSpec (routes, layouts, metadata). Rendered server-side on Vercel with 36 shadcn/ui components.
@@ -48,6 +58,7 @@ One-request static hosting for agents.
 - `GET /v1/apps` lists the caller's active apps with route info.
 - `DELETE /v1/apps/:id` soft-deletes an app.
 - Apps served at `/app/:id` with per-route SSR and metadata.
+- Apps can define per-app shadcn-style `theme` tokens and reference uploaded image URLs directly.
 
 ### AI catalog endpoints
 
@@ -185,6 +196,97 @@ Successful responses return JSON like:
 {
   "id": "abc12345",
   "url": "https://<your-deployment>.convex.site/a/abc12345"
+}
+```
+
+Upload an image first, then use it inside an app:
+
+```bash
+curl -X POST https://<your-deployment>.convex.site/v1/images \
+  -H "Authorization: Bearer your_artifact_api_key" \
+  -H "Content-Type: image/png" \
+  --data-binary @./hero.png
+```
+
+Successful image uploads return JSON like:
+
+```json
+{
+  "id": "img12345",
+  "url": "https://<your-deployment>.convex.site/i/img12345",
+  "contentType": "image/png",
+  "size": 182734
+}
+```
+
+Publish a routed app that references those hosted image URLs:
+
+```bash
+curl -X POST https://<your-deployment>.convex.site/v1/apps \
+  -H "Authorization: Bearer your_artifact_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "theme": {
+      "colors": {
+        "background": "#05070b",
+        "foreground": "#f5f7fb",
+        "card": "#0d1420",
+        "cardForeground": "#f5f7fb",
+        "primary": "#66d9ff",
+        "primaryForeground": "#041017",
+        "muted": "#101826",
+        "mutedForeground": "#9bb0c8",
+        "border": "#22304a",
+        "ring": "#66d9ff"
+      }
+    },
+    "routes": {
+      "/": {
+        "page": {
+          "root": "hero",
+          "elements": {
+            "hero": {
+              "type": "Card",
+              "props": { "maxWidth": "full" },
+              "children": ["title", "body", "image"]
+            },
+            "title": {
+              "type": "Heading",
+              "props": { "level": "h1", "text": "Next app with hosted images" },
+              "children": []
+            },
+            "body": {
+              "type": "Text",
+              "props": {
+                "text": "Upload assets to /v1/images first, then reuse the returned URLs inside routed app pages.",
+                "variant": "lead"
+              },
+              "children": []
+            },
+            "image": {
+              "type": "Image",
+              "props": {
+                "src": "https://<your-deployment>.convex.site/i/img12345",
+                "alt": "Hero image",
+                "width": 1600,
+                "height": 1000
+              },
+              "children": []
+            }
+          }
+        }
+      }
+    }
+  }'
+```
+
+Successful app publishes return JSON like:
+
+```json
+{
+  "id": "aBcDeFgH",
+  "url": "https://<your-app-origin>/app/aBcDeFgH",
+  "routes": ["/"]
 }
 ```
 

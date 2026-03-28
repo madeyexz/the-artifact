@@ -41,6 +41,15 @@ describe("DocsPage", () => {
     expect(screen.getByText("API Documentation")).toBeDefined();
   });
 
+  it("frames the API as covering images, artifacts, and apps", () => {
+    render(<DocsPage />);
+    const body = document.body.textContent ?? "";
+
+    expect(body).toContain("upload images");
+    expect(body).toContain("HTML artifacts");
+    expect(body).toContain("routed apps");
+  });
+
   it("lists all 4 CRUD endpoints (VAL-MKT-006)", () => {
     render(<DocsPage />);
     // All four endpoints should be visible (may appear in ToC and body)
@@ -54,6 +63,23 @@ describe("DocsPage", () => {
     expect(screen.getAllByText("PUT").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GET").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("DELETE").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("documents the image upload resource", () => {
+    render(<DocsPage />);
+
+    expect(screen.getAllByText("/v1/images").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("/v1/images/:id").length).toBeGreaterThanOrEqual(1);
+
+    const allCode = Array.from(document.querySelectorAll("pre"))
+      .map((el) => el.textContent ?? "")
+      .join("\n");
+
+    expect(allCode).toContain("curl -X POST");
+    expect(allCode).toContain("/v1/images");
+    expect(allCode).toContain("Content-Type: image/png");
+    expect(allCode).toContain("--data-binary @./screenshot.png");
+    expect(allCode).toContain("/i/img12345");
   });
 
   it("shows curl examples with correct methods, paths, headers for all endpoints (VAL-MKT-005)", () => {

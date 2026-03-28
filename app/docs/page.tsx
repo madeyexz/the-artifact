@@ -7,12 +7,14 @@ import { TrackedCodeBlock } from "@/components/TrackedCodeBlock";
 export const metadata: Metadata = {
   title: "API Documentation",
   description:
-    "Complete REST API reference for my-site.io. Create, update, list, and delete hosted HTML artifacts with a single curl command. Includes json-render examples for structured agent output.",
+    "Complete REST API reference for my-site.io. Upload images, publish HTML artifacts, and create routed NextAppSpec apps with stable public URLs.",
   alternates: { canonical: "https://my-site.io/docs" },
 };
 
 const API_BASE =
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://YOUR_DEPLOYMENT.convex.site";
+const APP_BASE =
+  process.env.NEXT_PUBLIC_APP_URL ?? "https://www.my-site.io";
 
 function EndpointSection({
   method,
@@ -94,8 +96,8 @@ export default function DocsPage() {
           API Documentation
         </h1>
         <p className="text-site-text-muted mb-10">
-          Everything you need to create, update, list, and delete hosted HTML
-          artifacts via the my-site.io REST API.
+          Everything you need to upload images, publish HTML artifacts, and
+          create routed apps via the my-site.io REST API.
         </p>
 
         {/* Table of Contents */}
@@ -142,6 +144,30 @@ export default function DocsPage() {
                 className="text-site-blue hover:text-site-blue-bright hover:underline"
               >
                 DELETE /v1/artifacts/:id — Delete Artifact
+              </a>
+            </li>
+            <li>
+              <a
+                href="#create-image"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                POST /v1/images — Upload Image
+              </a>
+            </li>
+            <li>
+              <a
+                href="#list-images"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                GET /v1/images — List Images
+              </a>
+            </li>
+            <li>
+              <a
+                href="#delete-image"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                DELETE /v1/images/:id — Delete Image
               </a>
             </li>
             <li>
@@ -352,6 +378,59 @@ X-Run-Id: run_abc123`}
 }`}
             notes="Deleting an artifact frees up your quota slot on the free tier."
           />
+
+          <EndpointSection
+            method="POST"
+            path="/v1/images"
+            id="create-image"
+            title="Upload Image"
+            description="Upload a PNG, JPEG, WebP, GIF, or AVIF image and receive a stable public URL you can use in HTML, apps, or markdown."
+            curlExample={`curl -X POST ${API_BASE}/v1/images \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
+  -H "Content-Type: image/png" \\
+  --data-binary @./screenshot.png`}
+            responseExample={`{
+  "id": "img12345",
+  "url": "${API_BASE}/i/img12345",
+  "contentType": "image/png",
+  "size": 182734
+}`}
+            notes="Images are immutable once uploaded. Supported content types: image/png, image/jpeg, image/webp, image/gif, image/avif. Max size matches artifact uploads."
+          />
+
+          <EndpointSection
+            method="GET"
+            path="/v1/images"
+            id="list-images"
+            title="List Images"
+            description="Retrieve your uploaded images and their stable public URLs."
+            curlExample={`curl ${API_BASE}/v1/images \\
+  -H "Authorization: Bearer your_artifact_api_key"`}
+            responseExample={`[
+  {
+    "id": "img12345",
+    "url": "${API_BASE}/i/img12345",
+    "contentType": "image/png",
+    "size": 182734,
+    "createdAt": 1710900000000,
+    "updatedAt": 1710900000000
+  }
+]`}
+          />
+
+          <EndpointSection
+            method="DELETE"
+            path="/v1/images/:id"
+            id="delete-image"
+            title="Delete Image"
+            description="Delete an uploaded image you own. The public image URL will return 404 after deletion."
+            curlExample={`curl -X DELETE ${API_BASE}/v1/images/img12345 \\
+  -H "Authorization: Bearer your_artifact_api_key"`}
+            responseExample={`{
+  "id": "img12345",
+  "deleted": true
+}`}
+          />
         </div>
 
         <hr className="border-site-border my-12" />
@@ -521,7 +600,7 @@ X-Run-Id: run_abc123`}
               href="https://ui.shadcn.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-site-blue hover:underline"
+            className="text-site-blue hover:underline"
             >
               shadcn/ui
             </a>{" "}
@@ -531,7 +610,10 @@ X-Run-Id: run_abc123`}
           <p className="text-sm text-site-text-dim mb-6">
             Apps share the free-tier quota with artifacts (3 total active items).
             App specs are stored as JSON (max 512 KB) and rendered via SSR — proper
-            metadata and SEO work out of the box.
+            metadata and SEO work out of the box. Upload images to{" "}
+            <code className="text-xs">/v1/images</code> first, then reference the
+            returned URLs directly from app{" "}
+            <code className="text-xs">Image</code> components.
           </p>
         </section>
 
@@ -568,7 +650,7 @@ X-Run-Id: run_abc123`}
   }'`}
             responseExample={`{
   "id": "aBcDeFgH",
-  "url": "https://www.my-site.io/app/aBcDeFgH",
+  "url": "${APP_BASE}/app/aBcDeFgH",
   "routes": ["/", "/about"]
 }`}
             notes="Available component types: Card, Stack, Grid, Table, Heading, Text, Image, Badge, Alert, Button, Input, Textarea, Select, Checkbox, Switch, Tabs, Accordion, Dialog, and more. See GET /v1/apps/catalog/components for the full list, including the built-in Slot layout primitive."
@@ -586,7 +668,7 @@ X-Run-Id: run_abc123`}
   {
     "id": "aBcDeFgH",
     "title": "My App",
-    "url": "https://www.my-site.io/app/aBcDeFgH",
+    "url": "${APP_BASE}/app/aBcDeFgH",
     "routes": ["/", "/about"],
     "createdAt": 1710900000000,
     "updatedAt": 1710900000000
@@ -606,7 +688,7 @@ X-Run-Id: run_abc123`}
   -d '{ "routes": { "/": { "page": { "root": "h", "elements": { "h": { "type": "Heading", "props": { "level": "h1", "text": "Updated" }, "children": [] } } } } } }'`}
             responseExample={`{
   "id": "aBcDeFgH",
-  "url": "https://www.my-site.io/app/aBcDeFgH",
+  "url": "${APP_BASE}/app/aBcDeFgH",
   "updated": true
 }`}
           />
