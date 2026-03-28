@@ -14,6 +14,8 @@
     "@auth/core": "0.37.0",
     "@convex-dev/auth": "^0.0.91",
     "@convex-dev/stripe": "^0.1.4",
+    "@json-render/core": "^0.15.0",
+    "@json-render/react": "^0.15.0",
     "convex": "^1.34.0",
     "convex-helpers": "^0.1.80",
     "hono": "^4.7.0",
@@ -22,7 +24,8 @@
     "posthog-node": "^4.4.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "stripe": "^20.4.1"
+    "stripe": "^20.4.1",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",
