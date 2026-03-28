@@ -1,6 +1,7 @@
 import { fetchQuery } from "convex/nextjs";
 import { createNextApp } from "@json-render/next/server";
 import { api } from "@/convex/_generated/api";
+import { resolveAppRouteSegments } from "@/lib/jsonRender/appRoute";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AppPageClient } from "./client";
@@ -19,9 +20,11 @@ export default async function AppPage({ params }: PageProps) {
   const app = await getApp(appId);
   if (!app) notFound();
 
+  const routeSegments = resolveAppRouteSegments(app.title, slug ?? []);
+
   const { getPageData } = createNextApp({ spec: app.spec });
   const pageData = await getPageData({
-    params: Promise.resolve({ slug: slug ?? [] }),
+    params: Promise.resolve({ slug: routeSegments }),
   });
 
   if (!pageData) notFound();
@@ -44,6 +47,8 @@ export async function generateMetadata({
   const app = await getApp(appId);
   if (!app) return {};
 
+  const routeSegments = resolveAppRouteSegments(app.title, slug ?? []);
+
   const { generateMetadata: genMeta } = createNextApp({ spec: app.spec });
-  return genMeta({ params: Promise.resolve({ slug: slug ?? [] }) });
+  return genMeta({ params: Promise.resolve({ slug: routeSegments }) });
 }

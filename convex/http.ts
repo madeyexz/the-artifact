@@ -25,7 +25,7 @@ import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
-import { artifactUrl, slugifyTitle } from "./urlUtils";
+import { artifactUrl } from "./urlUtils";
 import {
   appCatalogJsonSchema,
   appCatalogPrompt,
@@ -378,13 +378,17 @@ function isQuotaExceededError(error: unknown): boolean {
 }
 
 // --- Helpers: redirect to branded Next.js 404 pages ---
-const FRONTEND_URL = "https://www.my-site.io";
+const DEFAULT_FRONTEND_URL = "https://www.my-site.io";
+
+function getFrontendUrl() {
+  return process.env.NEXT_PUBLIC_APP_URL || DEFAULT_FRONTEND_URL;
+}
 
 function notFoundRedirect(variant: "expired" | "not_found") {
   const path = variant === "expired" ? "/expired" : "/artifact-not-found";
   return new Response(null, {
     status: 302,
-    headers: { Location: `${FRONTEND_URL}${path}` },
+    headers: { Location: `${getFrontendUrl()}${path}` },
   });
 }
 
@@ -1302,9 +1306,8 @@ app.delete("/v1/artifacts/:id", async (c: AppContext) => {
 // App endpoints — multi-page app hosting
 // ==========================================================================
 
-function appUrl(appId: string, title?: string): string {
-  const base = `${FRONTEND_URL}/app/${appId}`;
-  return title ? `${base}/${slugifyTitle(title)}` : base;
+function appUrl(appId: string): string {
+  return `${getFrontendUrl()}/app/${appId}`;
 }
 
 // --- POST /v1/apps — Create an app ---
@@ -1391,7 +1394,7 @@ app.post("/v1/apps", async (c: AppContext) => {
       artifactId: appId,
     });
 
-    return c.json({ id: appId, url: appUrl(appId, title), routes }, 201);
+    return c.json({ id: appId, url: appUrl(appId), routes }, 201);
   } catch (error) {
     if (isQuotaExceededError(error)) {
       await trackHttpEvent(c, {
@@ -1438,7 +1441,7 @@ app.get("/v1/apps", async (c: AppContext) => {
   const response = apps.map((a) => ({
     id: a.appId,
     title: a.title,
-    url: appUrl(a.appId, a.title),
+    url: appUrl(a.appId),
     routes: a.routes,
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
@@ -1517,7 +1520,7 @@ app.put("/v1/apps/:id", async (c: AppContext) => {
       artifactId: appId,
     });
 
-    return c.json({ id: appId, url: appUrl(appId, title), updated: true }, 200);
+    return c.json({ id: appId, url: appUrl(appId), updated: true }, 200);
   } catch (error) {
     const code = getConvexErrorCode(error);
     if (code === "NOT_FOUND") {

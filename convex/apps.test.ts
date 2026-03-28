@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import schema from "./schema";
 import { modules } from "./test.setup";
 import { hashApiKey } from "./apiKeyUtils";
@@ -24,6 +24,16 @@ async function seedUser(
 
   return { userId, apiKey, apiKeyHash };
 }
+
+const ORIGINAL_APP_URL = process.env.NEXT_PUBLIC_APP_URL;
+
+afterEach(() => {
+  if (ORIGINAL_APP_URL === undefined) {
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    return;
+  }
+  process.env.NEXT_PUBLIC_APP_URL = ORIGINAL_APP_URL;
+});
 
 const MINIMAL_APP_SPEC = {
   routes: {
@@ -121,6 +131,48 @@ describe("POST /v1/apps", () => {
     expect(body.id).toBeDefined();
     expect(body.url).toContain(`/app/${body.id}`);
     expect(body.routes).toEqual(["/"]);
+  });
+
+  it("returns frontend-scoped app URLs without title slugs", async () => {
+    process.env.NEXT_PUBLIC_APP_URL = "https://dev.my-site.io";
+
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const createResponse = await t.fetch("/v1/apps", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(MULTI_ROUTE_SPEC),
+    });
+
+    expect(createResponse.status).toBe(201);
+    const created = await createResponse.json();
+    expect(created.url).toBe(`https://dev.my-site.io/app/${created.id}`);
+
+    const listResponse = await t.fetch("/v1/apps", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+
+    expect(listResponse.status).toBe(200);
+    const listed = await listResponse.json();
+    expect(listed[0].url).toBe(`https://dev.my-site.io/app/${created.id}`);
+
+    const updateResponse = await t.fetch(`/v1/apps/${created.id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(MULTI_ROUTE_SPEC),
+    });
+
+    expect(updateResponse.status).toBe(200);
+    const updated = await updateResponse.json();
+    expect(updated.url).toBe(`https://dev.my-site.io/app/${created.id}`);
   });
 
   it("returns routes list for multi-route specs", async () => {
