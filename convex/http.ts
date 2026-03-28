@@ -1,11 +1,12 @@
 import { registerRoutes } from "@convex-dev/stripe";
 import { Hono } from "hono";
 import type { GenericActionCtx, GenericDataModel } from "convex/server";
+import { ConvexError } from "convex/values";
 import { HonoWithConvex, HttpRouterWithHono } from "convex-helpers/server/hono";
 import type { ActionCtx } from "./_generated/server";
 import { components, internal } from "./_generated/api";
 import { auth } from "./auth";
-import { hashApiKey } from "./apiKeyUtils";
+import { generateApiKey, hashApiKey, hashString } from "./apiKeyUtils";
 import {
   generateArtifactId,
   MAX_PAYLOAD_SIZE,
@@ -33,6 +34,12 @@ import {
   listAppCatalogComponents,
   validateAppSpec,
 } from "../lib/jsonRender/appSpec";
+import {
+  generateClaimToken,
+  generateWorkspaceId,
+  SANDBOX_ACTIVE_PUBLISHABLE_LIMIT,
+  UNCLAIMED_WORKSPACE_TTL_MS,
+} from "./workspaces";
 
 /** Helper: build a 429 JSON response with Retry-After header */
 function rateLimitResponse(retryAfterMs: number): Response {
@@ -244,14 +251,18 @@ async function resolveHtmlBody(
   };
 }
 
-// --- Helper: Authenticate Bearer token ---
-async function authenticateBearer(
-  c: AppContext,
-): Promise<{
-  userId: Id<"users">;
-  plan: string;
+type AuthContext = {
+  workspaceDbId: Id<"workspaces">;
+  workspaceId: string;
+  workspaceStatus: "unclaimed" | "active";
+  plan: "sandbox" | "free" | "pro";
+  claimExpiresAt?: number;
   apiKeyHash: string;
-} | null> {
+  userId?: Id<"users">;
+  keyType: "workspace" | "legacy";
+};
+
+function getBearerToken(c: AppContext) {
   const authHeader = c.req.header("Authorization");
   if (!authHeader) {
     return null;
@@ -265,8 +276,45 @@ async function authenticateBearer(
   if (!token) {
     return null;
   }
+  return token;
+}
+
+// --- Helper: Authenticate Bearer token ---
+async function authenticateBearer(
+  c: AppContext,
+): Promise<AuthContext | null> {
+  const token = getBearerToken(c);
+  if (!token) {
+    return null;
+  }
 
   const apiKeyHash = await hashApiKey(token);
+  const workspaceKey = await c.env.runQuery(
+    internal.workspaces.getWorkspaceKeyByHash,
+    {
+      apiKeyHash,
+    },
+  );
+  if (workspaceKey) {
+    const workspace = await c.env.runQuery(internal.workspaces.getWorkspaceByDbId, {
+      workspaceDbId: workspaceKey.workspaceId,
+    });
+    if (!workspace) {
+      return null;
+    }
+
+    return {
+      workspaceDbId: workspace._id,
+      workspaceId: workspace.workspaceId,
+      workspaceStatus: workspace.status,
+      plan: workspace.plan,
+      claimExpiresAt: workspace.claimExpiresAt ?? undefined,
+      apiKeyHash,
+      userId: workspace.ownerUserId ?? undefined,
+      keyType: "workspace",
+    };
+  }
+
   const user = await c.env.runQuery(internal.users.getUserByApiKeyHash, {
     apiKeyHash,
   });
@@ -275,7 +323,47 @@ async function authenticateBearer(
     return null;
   }
 
-  return { userId: user._id, plan: user.plan ?? "free", apiKeyHash };
+  const workspace = await c.env.runMutation(
+    internal.workspaces.ensureDefaultWorkspaceForUser,
+    {
+      userId: user._id,
+    },
+  );
+  if (!workspace) {
+    return null;
+  }
+
+  return {
+    workspaceDbId: workspace._id,
+    workspaceId: workspace.workspaceId,
+    workspaceStatus: workspace.status,
+    plan: workspace.plan,
+    claimExpiresAt: workspace.claimExpiresAt ?? undefined,
+    apiKeyHash,
+    userId: user._id,
+    keyType: "legacy",
+  };
+}
+
+function getAllowedOps(auth: AuthContext) {
+  const allowedOps = [
+    "whoami:read",
+    "usage:read",
+    "catalog:read",
+    "artifacts:create",
+    "artifacts:update",
+    "artifacts:list",
+    "artifacts:delete",
+    "images:create",
+    "images:list",
+    "images:delete",
+  ];
+
+  if (auth.workspaceStatus === "active") {
+    allowedOps.push("apps:create", "apps:list", "apps:update", "apps:delete");
+  }
+
+  return allowedOps;
 }
 
 function getClientRequestContext(c: AppContext) {
@@ -291,15 +379,19 @@ function getRequestId(c: AppContext) {
   return c.req.header("X-Request-Id") ?? crypto.randomUUID();
 }
 
+function getRequestIp(c: AppContext) {
+  const forwardedFor = c.req.header("X-Forwarded-For");
+  if (forwardedFor) {
+    return forwardedFor.split(",")[0]?.trim() || "unknown";
+  }
+  return "unknown";
+}
+
 function buildApiEventMetadata(
   c: AppContext,
   route: string,
   requestId: string,
-  auth?: {
-    userId: Id<"users">;
-    plan: string;
-    apiKeyHash: string;
-  } | null,
+  auth?: AuthContext | null,
   extra?: Record<string, unknown>,
 ) {
   return mergeAnalyticsMetadata(
@@ -308,11 +400,13 @@ function buildApiEventMetadata(
       route,
       method: c.req.method,
       request_id: requestId,
-      auth_state: auth ? "api_key" : "missing",
+      auth_state: auth ? auth.keyType : "missing",
       actor_type: auth ? "api_key_actor" : "anonymous_web",
       actor_id: auth ? buildApiKeyActorId(auth.apiKeyHash) : undefined,
-      user_actor_id: auth ? buildUserActorId(auth.userId) : undefined,
+      user_actor_id: auth?.userId ? buildUserActorId(auth.userId) : undefined,
       plan: auth?.plan,
+      workspace_id: auth?.workspaceId,
+      workspace_status: auth?.workspaceStatus,
     },
     getClientRequestContext(c),
     extra,
@@ -333,17 +427,95 @@ function buildImagePayloadMetadata(bytes: number) {
   };
 }
 
+function toHex(buffer: ArrayBuffer) {
+  return Array.from(new Uint8Array(buffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function getIdempotencyKey(c: AppContext) {
+  return c.req.header("Idempotency-Key") ?? null;
+}
+
+function claimRequiredResponse(c: AppContext) {
+  return jsonError(c, 403, "Claim required before using app endpoints");
+}
+
+async function getIdempotentResponse(
+  c: AppContext,
+  scope: { scopeKind: "ip" | "workspace"; scopeId: string },
+  requestHash: string,
+): Promise<Response | null> {
+  const idempotencyKey = getIdempotencyKey(c);
+  if (!idempotencyKey) {
+    return null;
+  }
+
+  const existing = await c.env.runQuery(internal.idempotency.getIdempotencyRecord, {
+    scopeKind: scope.scopeKind,
+    scopeId: scope.scopeId,
+    method: c.req.method,
+    path: c.req.path,
+    idempotencyKey,
+  });
+  if (!existing) {
+    return null;
+  }
+
+  if (existing.requestHash !== requestHash) {
+    return jsonError(c, 409, "Idempotency key reused with different request payload");
+  }
+
+  return new Response(existing.responseBody, {
+    status: existing.responseStatus,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Idempotent-Replay": "true",
+    },
+  });
+}
+
+async function storeIdempotentJsonResponse(
+  c: AppContext,
+  scope: { scopeKind: "ip" | "workspace"; scopeId: string },
+  requestHash: string,
+  response: Response,
+): Promise<Response> {
+  const idempotencyKey = getIdempotencyKey(c);
+  if (!idempotencyKey) {
+    return response;
+  }
+
+  const bodyText = await response.clone().text();
+  try {
+    await c.env.runMutation(internal.idempotency.putIdempotencyRecord, {
+      scopeKind: scope.scopeKind,
+      scopeId: scope.scopeId,
+      method: c.req.method,
+      path: c.req.path,
+      idempotencyKey,
+      requestHash,
+      responseStatus: response.status,
+      responseBody: bodyText,
+    });
+  } catch (error) {
+    const code = getConvexErrorCode(error);
+    if (code === "CONFLICT") {
+      return jsonError(c, 409, "Idempotency key reused with different request payload");
+    }
+    throw error;
+  }
+
+  return response;
+}
+
 async function trackHttpEvent(
   c: AppContext,
   args: {
     type: string;
     route: string;
     requestId: string;
-    auth?: {
-      userId: Id<"users">;
-      plan: string;
-      apiKeyHash: string;
-    } | null;
+    auth?: AuthContext | null;
     artifactId?: string;
     forwardToPostHog?: boolean;
     metadata?: Record<string, unknown>;
@@ -376,11 +548,7 @@ async function trackApiRequestCompleted(
     requestId: string;
     startedAt: number;
     statusCode: number;
-    auth?: {
-      userId: Id<"users">;
-      plan: string;
-      apiKeyHash: string;
-    } | null;
+    auth?: AuthContext | null;
     artifactId?: string;
     metadata?: Record<string, unknown>;
   },
@@ -748,6 +916,202 @@ const serveArtifact = async (c: AppContext) => {
 app.get("/a/:id", serveArtifact);
 app.get("/a/:id/:slug", serveArtifact);
 
+// --- POST /v1/workspaces ---
+app.post("/v1/workspaces", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/workspaces";
+
+  let body: { name?: string } = {};
+  try {
+    const rawText = await c.req.text();
+    if (rawText.trim().length > 0) {
+      body = JSON.parse(rawText) as { name?: string };
+    }
+  } catch {
+    const response = jsonError(c, 400, "Invalid JSON body");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
+  }
+
+  const requestHash = await hashString(JSON.stringify({ name: body.name ?? null }));
+  const replay = await getIdempotentResponse(
+    c,
+    { scopeKind: "ip", scopeId: getRequestIp(c) },
+    requestHash,
+  );
+  if (replay) {
+    return replay;
+  }
+
+  const rateLimitResult = await c.env.runMutation(
+    internal.rateLimit.consumeWorkspaceCreateIpRateLimit,
+    { ip: getRequestIp(c) },
+  );
+  if (!rateLimitResult.ok) {
+    const response = rateLimitResponse(rateLimitResult.retryAfter!);
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
+  }
+
+  const apiKey = generateApiKey();
+  const apiKeyHash = await hashApiKey(apiKey);
+  const workspaceId = generateWorkspaceId();
+  const claimToken = generateClaimToken();
+  const claimTokenHash = await hashString(claimToken);
+  const claimExpiresAt = Date.now() + UNCLAIMED_WORKSPACE_TTL_MS;
+
+  await c.env.runMutation(internal.workspaces.createWorkspace, {
+    workspaceId,
+    name: body.name,
+    plan: "sandbox",
+    claimTokenHash,
+    claimExpiresAt,
+    apiKeyHash,
+    keyName: "default",
+  });
+
+  const response = c.json(
+    {
+      workspaceId,
+      apiKey,
+      claimUrl: `${getFrontendUrl()}/claim?workspaceId=${encodeURIComponent(
+        workspaceId,
+      )}&token=${encodeURIComponent(claimToken)}`,
+      workspaceStatus: "unclaimed",
+    },
+    201,
+  );
+
+  await trackHttpEvent(c, {
+    type: "workspace_created",
+    route,
+    requestId,
+    metadata: {
+      workspace_id: workspaceId,
+      workspace_status: "unclaimed",
+    },
+  });
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+  });
+
+  return await storeIdempotentJsonResponse(
+    c,
+    { scopeKind: "ip", scopeId: getRequestIp(c) },
+    requestHash,
+    response,
+  );
+});
+
+// --- GET /v1/whoami ---
+app.get("/v1/whoami", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/whoami";
+  const auth = await authenticateBearer(c);
+
+  if (!auth) {
+    const response = jsonError(c, 401, "Unauthorized");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
+  }
+
+  const response = c.json(
+    {
+      workspaceId: auth.workspaceId,
+      workspaceStatus: auth.workspaceStatus,
+      plan: auth.plan,
+      keyType: auth.keyType,
+      allowedOps: getAllowedOps(auth),
+    },
+    200,
+  );
+
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+  });
+  return response;
+});
+
+// --- GET /v1/usage ---
+app.get("/v1/usage", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/usage";
+  const auth = await authenticateBearer(c);
+
+  if (!auth) {
+    const response = jsonError(c, 401, "Unauthorized");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
+  }
+
+  const counts = await c.env.runQuery(internal.workspaces.getWorkspaceUsage, {
+    workspaceDbId: auth.workspaceDbId,
+  });
+
+  const response = c.json(
+    {
+      workspaceId: auth.workspaceId,
+      workspaceStatus: auth.workspaceStatus,
+      plan: auth.plan,
+      counts,
+      limits: {
+        activeArtifactsAndAppsLimit:
+          auth.plan === "pro" ? null : SANDBOX_ACTIVE_PUBLISHABLE_LIMIT,
+        activeImagesLimit:
+          auth.workspaceStatus === "unclaimed"
+            ? SANDBOX_ACTIVE_PUBLISHABLE_LIMIT
+            : null,
+        artifactTtlMs: auth.plan === "pro" ? null : FREE_TIER_TTL_MS,
+        workspaceExpiresAt:
+          auth.workspaceStatus === "unclaimed"
+            ? auth.claimExpiresAt ?? null
+            : null,
+        rateLimitTier: auth.plan,
+      },
+    },
+    200,
+  );
+
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+  });
+  return response;
+});
+
 // --- POST /v1/images ---
 app.post("/v1/images", async (c: AppContext) => {
   const startedAt = Date.now();
@@ -766,30 +1130,6 @@ app.post("/v1/images", async (c: AppContext) => {
       metadata: { request_bytes: requestBytes },
     });
     return response;
-  }
-
-  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
-  if (rateLimited) {
-    await trackHttpEvent(c, {
-      type: "rate_limit_hit",
-      route,
-      requestId,
-      auth,
-      forwardToPostHog: false,
-      metadata: {
-        rate_limit_scope: "api_key",
-        status_code: rateLimited.status,
-      },
-    });
-    await trackApiRequestCompleted(c, {
-      route,
-      requestId,
-      startedAt,
-      statusCode: rateLimited.status,
-      auth,
-      metadata: { request_bytes: requestBytes },
-    });
-    return rateLimited;
   }
 
   const result = await resolveImageBody(c);
@@ -816,6 +1156,67 @@ app.post("/v1/images", async (c: AppContext) => {
   }
 
   requestBytes = result.body.byteLength;
+  const requestHash = await hashString(
+    JSON.stringify({
+      contentType: result.contentType,
+      body: toHex(result.body),
+    }),
+  );
+  const replay = await getIdempotentResponse(
+    c,
+    { scopeKind: "workspace", scopeId: auth.workspaceId },
+    requestHash,
+  );
+  if (replay) {
+    return replay;
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+      metadata: {
+        rate_limit_scope: "api_key",
+        status_code: rateLimited.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: rateLimited.status,
+      auth,
+      metadata: { request_bytes: requestBytes },
+    });
+    return rateLimited;
+  }
+
+  if (auth.workspaceStatus === "unclaimed") {
+    const usage = await c.env.runQuery(internal.workspaces.getWorkspaceUsage, {
+      workspaceDbId: auth.workspaceDbId,
+    });
+    if (usage.activeArtifacts + usage.activeImages >= SANDBOX_ACTIVE_PUBLISHABLE_LIMIT) {
+      const response = jsonError(
+        c,
+        402,
+        "Sandbox limit reached. Claim this workspace to keep going.",
+      );
+      await trackApiRequestCompleted(c, {
+        route,
+        requestId,
+        startedAt,
+        statusCode: response.status,
+        auth,
+        metadata: { request_bytes: requestBytes },
+      });
+      return response;
+    }
+  }
+
   const imageId = generateImageId();
   const blob = new Blob([result.body], { type: result.contentType });
   const storageId = await c.env.storage.store(blob);
@@ -824,6 +1225,7 @@ app.post("/v1/images", async (c: AppContext) => {
     await c.env.runMutation(internal.images.createImage, {
       imageId,
       ownerId: auth.userId,
+      workspaceId: auth.workspaceDbId,
       storageId,
       contentType: result.contentType,
       byteSize: requestBytes,
@@ -882,7 +1284,12 @@ app.post("/v1/images", async (c: AppContext) => {
     artifactId: imageId,
     metadata: buildImagePayloadMetadata(requestBytes),
   });
-  return response;
+  return await storeIdempotentJsonResponse(
+    c,
+    { scopeKind: "workspace", scopeId: auth.workspaceId },
+    requestHash,
+    response,
+  );
 });
 
 // --- GET /v1/images ---
@@ -926,8 +1333,8 @@ app.get("/v1/images", async (c: AppContext) => {
     return rateLimited;
   }
 
-  const images = await c.env.runQuery(internal.images.listUserImages, {
-    ownerId: auth.userId,
+  const images = await c.env.runQuery(internal.images.listWorkspaceImages, {
+    workspaceId: auth.workspaceDbId,
   });
   const siteUrl = process.env.CONVEX_SITE_URL || "";
   const response = c.json(
@@ -996,9 +1403,9 @@ app.delete("/v1/images/:id", async (c: AppContext) => {
   }
 
   try {
-    await c.env.runMutation(internal.images.softDeleteImage, {
+    await c.env.runMutation(internal.images.softDeleteImageInWorkspace, {
       imageId,
-      ownerId: auth.userId,
+      workspaceId: auth.workspaceDbId,
     });
   } catch (error) {
     const code = getConvexErrorCode(error);
@@ -1069,31 +1476,6 @@ app.post("/v1/artifacts", async (c: AppContext) => {
     return response;
   }
 
-  // 1b. Check per-API-key rate limit
-  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
-  if (rateLimited) {
-    await trackHttpEvent(c, {
-      type: "rate_limit_hit",
-      route,
-      requestId,
-      auth,
-      forwardToPostHog: false,
-      metadata: {
-        rate_limit_scope: "api_key",
-        status_code: rateLimited.status,
-      },
-    });
-    await trackApiRequestCompleted(c, {
-      route,
-      requestId,
-      startedAt,
-      statusCode: rateLimited.status,
-      auth,
-      metadata: { request_bytes: requestBytes },
-    });
-    return rateLimited;
-  }
-
   // 2–4. Resolve body (text/html pass-through or application/json → render)
   const result = await resolveHtmlBody(c);
   if ("error" in result) {
@@ -1119,6 +1501,67 @@ app.post("/v1/artifacts", async (c: AppContext) => {
   }
   const body = result.html;
   requestBytes = body.byteLength;
+  const title = c.req.header("X-Artifact-Title") || undefined;
+  const requestHash = await hashString(
+    JSON.stringify({
+      title: title ?? null,
+      html: toHex(body),
+    }),
+  );
+  const replay = await getIdempotentResponse(
+    c,
+    { scopeKind: "workspace", scopeId: auth.workspaceId },
+    requestHash,
+  );
+  if (replay) {
+    return replay;
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+      metadata: {
+        rate_limit_scope: "api_key",
+        status_code: rateLimited.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: rateLimited.status,
+      auth,
+      metadata: { request_bytes: requestBytes },
+    });
+    return rateLimited;
+  }
+
+  if (auth.workspaceStatus === "unclaimed") {
+    const usage = await c.env.runQuery(internal.workspaces.getWorkspaceUsage, {
+      workspaceDbId: auth.workspaceDbId,
+    });
+    if (usage.activeArtifacts + usage.activeImages >= SANDBOX_ACTIVE_PUBLISHABLE_LIMIT) {
+      const response = jsonError(
+        c,
+        402,
+        "Sandbox limit reached. Claim this workspace to keep going.",
+      );
+      await trackApiRequestCompleted(c, {
+        route,
+        requestId,
+        startedAt,
+        statusCode: response.status,
+        auth,
+        metadata: buildArtifactPayloadMetadata(requestBytes),
+      });
+      return response;
+    }
+  }
 
   // 5. Generate artifact ID
   const artifactId = generateArtifactId();
@@ -1129,10 +1572,7 @@ app.post("/v1/artifacts", async (c: AppContext) => {
 
   // 7. Compute expiresAt for free users
   const expiresAt =
-    auth.plan === "free" ? Date.now() + FREE_TIER_TTL_MS : undefined;
-
-  // 7b. Read optional title from header
-  const title = c.req.header("X-Artifact-Title") || undefined;
+    auth.plan === "pro" ? undefined : Date.now() + FREE_TIER_TTL_MS;
 
   // 8. Create artifact record with transactional quota check.
   //    If the mutation fails (quota exceeded or other error), clean up the stored blob.
@@ -1146,8 +1586,10 @@ app.post("/v1/artifacts", async (c: AppContext) => {
     createState = await c.env.runMutation(internal.artifacts.createArtifact, {
       artifactId,
       ownerId: auth.userId,
+      workspaceId: auth.workspaceDbId,
       storageId,
       title,
+      byteSize: requestBytes,
       expiresAt,
       plan: auth.plan,
     });
@@ -1256,7 +1698,12 @@ app.post("/v1/artifacts", async (c: AppContext) => {
     artifactId,
     metadata: buildArtifactPayloadMetadata(requestBytes),
   });
-  return response;
+  return await storeIdempotentJsonResponse(
+    c,
+    { scopeKind: "workspace", scopeId: auth.workspaceId },
+    requestHash,
+    response,
+  );
 });
 
 // --- Helper: Check ConvexError code ---
@@ -1457,11 +1904,12 @@ app.put("/v1/artifacts/:id", async (c: AppContext) => {
   // 6. Update artifact record (validates ownership and not-deleted in mutation)
   let updateError: unknown = null;
   try {
-    await c.env.runMutation(internal.artifacts.updateArtifact, {
+    await c.env.runMutation(internal.artifacts.updateArtifactInWorkspace, {
       artifactId,
-      ownerId: auth.userId,
+      workspaceId: auth.workspaceDbId,
       newStorageId,
       title,
+      byteSize: requestBytes,
     });
   } catch (error: unknown) {
     updateError = error;
@@ -1615,8 +2063,8 @@ app.get("/v1/artifacts", async (c: AppContext) => {
   }
 
   // 2. Query user's active artifacts
-  const artifacts = await c.env.runQuery(internal.artifacts.listUserArtifacts, {
-    ownerId: auth.userId,
+  const artifacts = await c.env.runQuery(internal.artifacts.listWorkspaceArtifacts, {
+    workspaceId: auth.workspaceDbId,
   });
 
   // 3. Build response with public URLs
@@ -1690,9 +2138,9 @@ app.delete("/v1/artifacts/:id", async (c: AppContext) => {
   // 2. Soft-delete artifact (validates ownership and not-already-deleted in mutation)
   let deleteError: unknown = null;
   try {
-    await c.env.runMutation(internal.artifacts.softDeleteArtifact, {
+    await c.env.runMutation(internal.artifacts.softDeleteArtifactInWorkspace, {
       artifactId,
-      ownerId: auth.userId,
+      workspaceId: auth.workspaceDbId,
     });
   } catch (error: unknown) {
     deleteError = error;
@@ -1808,8 +2256,16 @@ app.post("/v1/apps", async (c: AppContext) => {
     return jsonError(c, 401, "Missing or invalid Authorization header");
   }
 
-  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
-  if (rateLimited) return rateLimited;
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route: "/v1/apps",
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
 
   // Parse JSON body
   const rawText = await c.req.text();
@@ -1834,6 +2290,24 @@ app.post("/v1/apps", async (c: AppContext) => {
   const title =
     c.req.header("X-Artifact-Title") ??
     (typeof spec.metadata?.title === "string" ? spec.metadata.title : undefined);
+  const requestHash = await hashString(
+    JSON.stringify({
+      title: title ?? null,
+      spec: rawText,
+    }),
+  );
+  const replay = await getIdempotentResponse(
+    c,
+    { scopeKind: "workspace", scopeId: auth.workspaceId },
+    requestHash,
+  );
+  if (replay) {
+    return replay;
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
   const appId = generateAppId();
   const expiresAt = auth.plan === "free" ? Date.now() + FREE_TIER_TTL_MS : undefined;
 
@@ -1843,8 +2317,10 @@ app.post("/v1/apps", async (c: AppContext) => {
       {
         appId,
         ownerId: auth.userId,
+        workspaceId: auth.workspaceDbId,
         spec,
         title,
+        byteSize: specBytes.byteLength,
         expiresAt,
         plan: auth.plan,
       },
@@ -1882,7 +2358,12 @@ app.post("/v1/apps", async (c: AppContext) => {
       artifactId: appId,
     });
 
-    return c.json({ id: appId, url: appUrl(appId), routes }, 201);
+    return await storeIdempotentJsonResponse(
+      c,
+      { scopeKind: "workspace", scopeId: auth.workspaceId },
+      requestHash,
+      c.json({ id: appId, url: appUrl(appId), routes }, 201),
+    );
   } catch (error) {
     if (isQuotaExceededError(error)) {
       await trackHttpEvent(c, {
@@ -1919,11 +2400,22 @@ app.get("/v1/apps", async (c: AppContext) => {
     return jsonError(c, 401, "Missing or invalid Authorization header");
   }
 
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route: "/v1/apps",
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
   const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
   if (rateLimited) return rateLimited;
 
-  const apps = await c.env.runQuery(internal.apps.listUserApps, {
-    ownerId: auth.userId,
+  const apps = await c.env.runQuery(internal.apps.listWorkspaceApps, {
+    workspaceId: auth.workspaceDbId,
   });
 
   const response = apps.map((a) => ({
@@ -1957,6 +2449,17 @@ app.put("/v1/apps/:id", async (c: AppContext) => {
     return jsonError(c, 401, "Missing or invalid Authorization header");
   }
 
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route: "/v1/apps/:id",
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
   const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
   if (rateLimited) return rateLimited;
 
@@ -1983,11 +2486,12 @@ app.put("/v1/apps/:id", async (c: AppContext) => {
     (typeof spec.metadata?.title === "string" ? spec.metadata.title : undefined);
 
   try {
-    await c.env.runMutation(internal.apps.updateApp, {
+    await c.env.runMutation(internal.apps.updateAppInWorkspace, {
       appId,
-      ownerId: auth.userId,
+      workspaceId: auth.workspaceDbId,
       spec,
       title,
+      byteSize: specBytes.byteLength,
     });
 
     await trackHttpEvent(c, {
@@ -2032,13 +2536,24 @@ app.delete("/v1/apps/:id", async (c: AppContext) => {
     return jsonError(c, 401, "Missing or invalid Authorization header");
   }
 
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route: "/v1/apps/:id",
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
   const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
   if (rateLimited) return rateLimited;
 
   try {
-    await c.env.runMutation(internal.apps.softDeleteApp, {
+    await c.env.runMutation(internal.apps.softDeleteAppInWorkspace, {
       appId,
-      ownerId: auth.userId,
+      workspaceId: auth.workspaceDbId,
     });
 
     await trackHttpEvent(c, {

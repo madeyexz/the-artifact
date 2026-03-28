@@ -64,21 +64,28 @@ export const countActiveArtifacts = internalQuery({
 export const createArtifact = internalMutation({
   args: {
     artifactId: v.string(),
-    ownerId: v.id("users"),
+    ownerId: v.optional(v.id("users")),
+    workspaceId: v.id("workspaces"),
     storageId: v.id("_storage"),
     title: v.optional(v.string()),
+    byteSize: v.optional(v.number()),
     expiresAt: v.optional(v.number()),
     plan: v.string(),
   },
   handler: async (ctx, args) => {
-    const existingArtifacts = await ctx.db
-      .query("artifacts")
-      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
-      .take(1);
+    const existingArtifacts = args.ownerId
+      ? await ctx.db
+          .query("artifacts")
+          .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
+          .take(1)
+      : await ctx.db
+          .query("artifacts")
+          .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+          .take(1);
     const isFirstArtifactCreated = existingArtifacts.length === 0;
 
     // Transactional quota check: count and insert in the same transaction
-    if (args.plan === "free") {
+    if (args.plan === "free" && args.ownerId) {
       const now = Date.now();
       const artifacts = await ctx.db
         .query("artifacts")
@@ -102,8 +109,10 @@ export const createArtifact = internalMutation({
     await ctx.db.insert("artifacts", {
       artifactId: args.artifactId,
       ownerId: args.ownerId,
+      workspaceId: args.workspaceId,
       storageId: args.storageId,
       title: args.title,
+      byteSize: args.byteSize,
       createdAt: now,
       updatedAt: now,
       expiresAt: args.expiresAt,
@@ -174,6 +183,46 @@ export const updateArtifact = internalMutation({
   },
 });
 
+export const updateArtifactInWorkspace = internalMutation({
+  args: {
+    artifactId: v.string(),
+    workspaceId: v.id("workspaces"),
+    newStorageId: v.id("_storage"),
+    title: v.optional(v.string()),
+    byteSize: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const artifact = await ctx.db
+      .query("artifacts")
+      .withIndex("by_artifactId", (q) => q.eq("artifactId", args.artifactId))
+      .unique();
+
+    if (!artifact || artifact.deletedAt) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Artifact not found" });
+    }
+
+    if (artifact.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    await ctx.storage.delete(artifact.storageId);
+
+    const patch: Record<string, unknown> = {
+      storageId: args.newStorageId,
+      updatedAt: Date.now(),
+    };
+    if (args.title !== undefined) {
+      patch.title = args.title;
+    }
+    if (args.byteSize !== undefined) {
+      patch.byteSize = args.byteSize;
+    }
+    await ctx.db.patch(artifact._id, patch);
+
+    return { artifactId: artifact.artifactId };
+  },
+});
+
 /**
  * List active artifacts for a user. Internal only.
  * Excludes soft-deleted and expired artifacts.
@@ -197,6 +246,32 @@ export const listUserArtifacts = internalQuery({
         title: a.title,
         createdAt: a.createdAt,
         updatedAt: a.updatedAt,
+      }));
+  },
+});
+
+export const listWorkspaceArtifacts = internalQuery({
+  args: {
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const artifacts = await ctx.db
+      .query("artifacts")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    return artifacts
+      .filter((artifact) => !artifact.deletedAt && (!artifact.expiresAt || artifact.expiresAt > now))
+      .map((artifact) => ({
+        artifactId: artifact.artifactId,
+        title: artifact.title,
+        byteSize: artifact.byteSize,
+        createdAt: artifact.createdAt,
+        updatedAt: artifact.updatedAt,
+        expiresAt: artifact.expiresAt,
+        viewCount: artifact.viewCount,
+        lastViewedAt: artifact.lastViewedAt,
       }));
   },
 });
@@ -234,6 +309,33 @@ export const softDeleteArtifact = internalMutation({
   },
 });
 
+export const softDeleteArtifactInWorkspace = internalMutation({
+  args: {
+    artifactId: v.string(),
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const artifact = await ctx.db
+      .query("artifacts")
+      .withIndex("by_artifactId", (q) => q.eq("artifactId", args.artifactId))
+      .unique();
+
+    if (!artifact || artifact.deletedAt) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Artifact not found" });
+    }
+
+    if (artifact.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    await ctx.db.patch(artifact._id, {
+      deletedAt: Date.now(),
+    });
+
+    return { artifactId: artifact.artifactId };
+  },
+});
+
 /**
  * Record a view for an artifact: increment viewCount, update lastViewedAt,
  * and emit an artifact_viewed event.
@@ -255,7 +357,7 @@ export const recordView = internalMutation({
     }
 
     let isFirstArtifactViewed = artifact.viewCount === 0;
-    if (isFirstArtifactViewed) {
+    if (isFirstArtifactViewed && artifact.ownerId) {
       for await (const ownerArtifact of ctx.db
         .query("artifacts")
         .withIndex("by_ownerId", (q) => q.eq("ownerId", artifact.ownerId))) {
@@ -288,7 +390,7 @@ export const recordView = internalMutation({
       timestamp: now,
     });
 
-    if (isFirstArtifactViewed) {
+    if (isFirstArtifactViewed && artifact.ownerId) {
       await ctx.runMutation(internal.events.trackEvent, {
         type: "first_artifact_viewed",
         userId: artifact.ownerId,

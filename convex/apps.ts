@@ -30,13 +30,18 @@ export function generateAppId(): string {
 export const createApp = internalMutation({
   args: {
     appId: v.string(),
-    ownerId: v.id("users"),
+    ownerId: v.optional(v.id("users")),
+    workspaceId: v.id("workspaces"),
     spec: v.any(),
     title: v.optional(v.string()),
+    byteSize: v.optional(v.number()),
     expiresAt: v.optional(v.number()),
     plan: v.string(),
   },
   handler: async (ctx, args) => {
+    if (!args.ownerId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
     const existingApps = await ctx.db
       .query("apps")
       .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
@@ -81,8 +86,10 @@ export const createApp = internalMutation({
     await ctx.db.insert("apps", {
       appId: args.appId,
       ownerId: args.ownerId,
+      workspaceId: args.workspaceId,
       spec: args.spec,
       title: args.title,
+      byteSize: args.byteSize,
       createdAt: now,
       updatedAt: now,
       expiresAt: args.expiresAt,
@@ -152,6 +159,43 @@ export const updateApp = internalMutation({
   },
 });
 
+export const updateAppInWorkspace = internalMutation({
+  args: {
+    appId: v.string(),
+    workspaceId: v.id("workspaces"),
+    spec: v.any(),
+    title: v.optional(v.string()),
+    byteSize: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const app = await ctx.db
+      .query("apps")
+      .withIndex("by_appId", (q) => q.eq("appId", args.appId))
+      .unique();
+
+    if (!app || app.deletedAt) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "App not found" });
+    }
+    if (app.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    const patch: Record<string, unknown> = {
+      spec: args.spec,
+      updatedAt: Date.now(),
+    };
+    if (args.title !== undefined) {
+      patch.title = args.title;
+    }
+    if (args.byteSize !== undefined) {
+      patch.byteSize = args.byteSize;
+    }
+    await ctx.db.patch(app._id, patch);
+
+    return { appId: app.appId };
+  },
+});
+
 export const listUserApps = internalQuery({
   args: { ownerId: v.id("users") },
   handler: async (ctx, args) => {
@@ -173,6 +217,28 @@ export const listUserApps = internalQuery({
   },
 });
 
+export const listWorkspaceApps = internalQuery({
+  args: { workspaceId: v.id("workspaces") },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const apps = await ctx.db
+      .query("apps")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    return apps
+      .filter((app) => !app.deletedAt && (!app.expiresAt || app.expiresAt > now))
+      .map((app) => ({
+        appId: app.appId,
+        title: app.title,
+        routes: Object.keys((app.spec as Record<string, unknown>)?.routes ?? {}),
+        byteSize: app.byteSize,
+        createdAt: app.createdAt,
+        updatedAt: app.updatedAt,
+      }));
+  },
+});
+
 export const softDeleteApp = internalMutation({
   args: {
     appId: v.string(),
@@ -188,6 +254,29 @@ export const softDeleteApp = internalMutation({
       throw new ConvexError({ code: "NOT_FOUND", message: "App not found" });
     }
     if (app.ownerId !== args.ownerId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    await ctx.db.patch(app._id, { deletedAt: Date.now() });
+    return { appId: app.appId };
+  },
+});
+
+export const softDeleteAppInWorkspace = internalMutation({
+  args: {
+    appId: v.string(),
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const app = await ctx.db
+      .query("apps")
+      .withIndex("by_appId", (q) => q.eq("appId", args.appId))
+      .unique();
+
+    if (!app || app.deletedAt) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "App not found" });
+    }
+    if (app.workspaceId !== args.workspaceId) {
       throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
     }
 

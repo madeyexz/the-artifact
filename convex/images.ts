@@ -20,7 +20,8 @@ export function generateImageId(): string {
 export const createImage = internalMutation({
   args: {
     imageId: v.string(),
-    ownerId: v.id("users"),
+    ownerId: v.optional(v.id("users")),
+    workspaceId: v.id("workspaces"),
     storageId: v.id("_storage"),
     contentType: v.string(),
     byteSize: v.number(),
@@ -30,6 +31,7 @@ export const createImage = internalMutation({
     await ctx.db.insert("images", {
       imageId: args.imageId,
       ownerId: args.ownerId,
+      workspaceId: args.workspaceId,
       storageId: args.storageId,
       contentType: args.contentType,
       byteSize: args.byteSize,
@@ -70,6 +72,26 @@ export const listUserImages = internalQuery({
   },
 });
 
+export const listWorkspaceImages = internalQuery({
+  args: { workspaceId: v.id("workspaces") },
+  handler: async (ctx, args) => {
+    const images = await ctx.db
+      .query("images")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    return images
+      .filter((image) => !image.deletedAt)
+      .map((image) => ({
+        imageId: image.imageId,
+        contentType: image.contentType,
+        byteSize: image.byteSize,
+        createdAt: image.createdAt,
+        updatedAt: image.updatedAt,
+      }));
+  },
+});
+
 export const softDeleteImage = internalMutation({
   args: {
     imageId: v.string(),
@@ -86,6 +108,33 @@ export const softDeleteImage = internalMutation({
     }
 
     if (image.ownerId !== args.ownerId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    await ctx.storage.delete(image.storageId);
+    await ctx.db.patch(image._id, {
+      deletedAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+  },
+});
+
+export const softDeleteImageInWorkspace = internalMutation({
+  args: {
+    imageId: v.string(),
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const image = await ctx.db
+      .query("images")
+      .withIndex("by_imageId", (q) => q.eq("imageId", args.imageId))
+      .unique();
+
+    if (!image || image.deletedAt) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Image not found" });
+    }
+
+    if (image.workspaceId !== args.workspaceId) {
       throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
     }
 
