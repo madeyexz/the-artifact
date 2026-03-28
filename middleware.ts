@@ -6,8 +6,12 @@ import {
 
 const isDashboardRoute = createRouteMatcher(["/dashboard"]);
 const isAuthRoute = createRouteMatcher(["/auth"]);
+const isAppRoute = createRouteMatcher(["/app/(.*)"]);
 
 export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
+  // App routes are public — skip auth
+  if (isAppRoute(request)) return;
+
   const isAuthenticated = await convexAuth.isAuthenticated();
 
   if (isDashboardRoute(request) && !isAuthenticated) {
