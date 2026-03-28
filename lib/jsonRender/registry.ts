@@ -18,9 +18,11 @@ export const appCatalog = defineCatalog(schema, {
 });
 
 /**
- * Component registry — maps catalog type names to React components.
- * Used by the Next.js catch-all route for SSR rendering.
+ * Component registry result from defineRegistry.
+ * `.registry` contains the component map used by NextAppProvider.
  */
-export const registry = defineRegistry(appCatalog, {
+const registryResult = defineRegistry(appCatalog, {
   components: shadcnComponents,
 });
+
+export const registry = registryResult.registry;
