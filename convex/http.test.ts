@@ -58,6 +58,62 @@ async function seedArtifacts(
   }
 }
 
+describe("GET /v1/apps/catalog/*", () => {
+  it("returns an app prompt describing Next app structure and built-in actions", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const response = await t.fetch("/v1/apps/catalog/prompt", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+
+    expect(response.status).toBe(200);
+    const prompt = await response.text();
+    expect(prompt).toContain("Next.js");
+    expect(prompt).toContain("Slot");
+    expect(prompt).toContain("navigate");
+    expect(prompt).toContain("/routes");
+  });
+
+  it("returns an app JSON schema with routes in strict mode", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const response = await t.fetch("/v1/apps/catalog/schema?strict=true", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.type).toBe("object");
+    expect(body.additionalProperties).toBe(false);
+    expect(body.properties.routes).toBeDefined();
+  });
+
+  it("returns app components including Slot for layouts", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const response = await t.fetch("/v1/apps/catalog/components", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.count).toBeGreaterThan(30);
+    expect(body.components).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "Card" }),
+        expect.objectContaining({ type: "Heading" }),
+        expect.objectContaining({ type: "Slot", isBuiltIn: true }),
+      ]),
+    );
+  });
+});
+
 describe("POST /v1/artifacts", () => {
   // --- Auth Tests ---
 

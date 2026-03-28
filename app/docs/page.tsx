@@ -552,7 +552,7 @@ X-Run-Id: run_abc123`}
         "page": {
           "root": "h",
           "elements": {
-            "h": { "type": "Heading", "props": { "level": 1, "children": "Hello" }, "children": [] }
+            "h": { "type": "Heading", "props": { "level": "h1", "text": "Hello" }, "children": [] }
           }
         }
       },
@@ -560,7 +560,7 @@ X-Run-Id: run_abc123`}
         "page": {
           "root": "p",
           "elements": {
-            "p": { "type": "Text", "props": { "children": "About page" }, "children": [] }
+            "p": { "type": "Text", "props": { "text": "About page", "variant": "body" }, "children": [] }
           }
         }
       }
@@ -571,7 +571,7 @@ X-Run-Id: run_abc123`}
   "url": "https://www.my-site.io/app/aBcDeFgH",
   "routes": ["/", "/about"]
 }`}
-            notes="Available component types: Card, Stack, Grid, Table, Heading, Text, Image, Badge, Alert, Button, Input, Textarea, Select, Checkbox, Switch, Tabs, Accordion, Dialog, and more. See GET /v1/catalog/components for the full list."
+            notes="Available component types: Card, Stack, Grid, Table, Heading, Text, Image, Badge, Alert, Button, Input, Textarea, Select, Checkbox, Switch, Tabs, Accordion, Dialog, and more. See GET /v1/apps/catalog/components for the full list, including the built-in Slot layout primitive."
           />
 
           <EndpointSection
@@ -603,7 +603,7 @@ X-Run-Id: run_abc123`}
             curlExample={`curl -X PUT ${API_BASE}/v1/apps/aBcDeFgH \\
   -H "Authorization: Bearer your_artifact_api_key" \\
   -H "Content-Type: application/json" \\
-  -d '{ "routes": { "/": { "page": { "root": "h", "elements": { "h": { "type": "Heading", "props": { "level": 1, "children": "Updated" }, "children": [] } } } } } }'`}
+  -d '{ "routes": { "/": { "page": { "root": "h", "elements": { "h": { "type": "Heading", "props": { "level": "h1", "text": "Updated" }, "children": [] } } } } } }'`}
             responseExample={`{
   "id": "aBcDeFgH",
   "url": "https://www.my-site.io/app/aBcDeFgH",
@@ -636,6 +636,11 @@ X-Run-Id: run_abc123`}
           <p className="text-site-text-muted mb-6">
             Endpoints to help AI agents generate valid specs. Use the system prompt
             and JSON Schema to integrate with any LLM.
+          </p>
+          <p className="text-sm text-site-text-dim mb-6">
+            Use <code className="text-xs">/v1/catalog/*</code> for single-page artifact specs and{" "}
+            <code className="text-xs">/v1/apps/catalog/*</code> for multi-page{" "}
+            <code className="text-xs">NextAppSpec</code> generation.
           </p>
         </section>
 
@@ -697,6 +702,73 @@ AVAILABLE COMPONENTS:
     ...
   ],
   "count": 60
+}`}
+          />
+
+          <EndpointSection
+            method="GET"
+            path="/v1/apps/catalog/prompt"
+            id="apps-catalog-prompt"
+            title="App System Prompt"
+            description="Returns a system prompt for generating multi-page NextAppSpec apps with routes, layouts, metadata, and built-in actions like navigate."
+            curlExample={`curl ${API_BASE}/v1/apps/catalog/prompt \\
+  -H "Authorization: Bearer your_artifact_api_key"`}
+            responseExample={`You are a Next.js application generator.
+
+OUTPUT FORMAT (JSONL, RFC 6902 JSON Patch):
+...
+
+BUILT-IN ACTIONS:
+- setState
+- pushState
+- removeState
+- navigate
+
+RULES:
+1. First add /metadata
+2. Then add /layouts with Slot
+3. Then add /routes
+...`}
+            notes="Response is text/plain. Use this prompt when asking an LLM to generate a full multi-page app spec instead of a single artifact page."
+          />
+
+          <EndpointSection
+            method="GET"
+            path="/v1/apps/catalog/schema"
+            id="apps-catalog-schema"
+            title="App JSON Schema"
+            description="Returns a JSON Schema for NextAppSpec. Use with structured output APIs when generating multi-page apps."
+            curlExample={`curl "${API_BASE}/v1/apps/catalog/schema?strict=true" \\
+  -H "Authorization: Bearer your_artifact_api_key"`}
+            responseExample={`{
+  "type": "object",
+  "properties": {
+    "metadata": { ... },
+    "routes": { "type": "object", "additionalProperties": { ... } },
+    "layouts": { "type": "object", "additionalProperties": { ... } },
+    "state": { "type": "object" }
+  },
+  "required": ["routes"],
+  "additionalProperties": false
+}`}
+            notes="Use this instead of /v1/catalog/schema when generating a routed app. Add ?strict=true for structured output compatibility."
+          />
+
+          <EndpointSection
+            method="GET"
+            path="/v1/apps/catalog/components"
+            id="apps-catalog-components"
+            title="App Component List"
+            description="Returns the available app component types for NextAppSpec, including built-in layout primitives."
+            curlExample={`curl ${API_BASE}/v1/apps/catalog/components \\
+  -H "Authorization: Bearer your_artifact_api_key"`}
+            responseExample={`{
+  "components": [
+    { "type": "Card", "isBuiltIn": false },
+    { "type": "Heading", "isBuiltIn": false },
+    { "type": "Slot", "isBuiltIn": true }
+  ],
+  "count": 37
 }`}
           />
         </div>

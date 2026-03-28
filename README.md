@@ -8,7 +8,7 @@ One-request static hosting for agents.
 
 - **Artifact hosting**: `POST /v1/artifacts` with raw HTML or JSON spec, get a public URL back instantly
 - **Multi-page app hosting** (new): `POST /v1/apps` with a NextAppSpec (routes, layouts, metadata), served via SSR with 36 shadcn/ui components
-- **AI integration**: `GET /v1/catalog/prompt` and `/v1/catalog/schema` provide system prompts and JSON Schema for LLM-powered spec generation
+- **AI integration**: `GET /v1/catalog/*` covers single-page artifact specs, and `GET /v1/apps/catalog/*` covers multi-page `NextAppSpec` generation for LLMs
 - GitHub OAuth, API key auth, REST CRUD for both artifacts and apps
 - safety controls: payload limits, per-key and per-IP rate limiting, sandboxed headers, soft delete, abuse reporting
 - Stripe billing (free/pro), PostHog analytics
@@ -54,6 +54,9 @@ One-request static hosting for agents.
 - `GET /v1/catalog/prompt` returns an AI system prompt describing available components and spec format.
 - `GET /v1/catalog/schema` returns a JSON Schema for structured output APIs (`?strict=true` for OpenAI/Anthropic).
 - `GET /v1/catalog/components` lists all available component types.
+- `GET /v1/apps/catalog/prompt` returns an AI system prompt for generating multi-page `NextAppSpec` apps.
+- `GET /v1/apps/catalog/schema` returns a JSON Schema for `NextAppSpec` structured output.
+- `GET /v1/apps/catalog/components` lists app component types, including the built-in `Slot` layout primitive.
 
 ### Plans and billing
 

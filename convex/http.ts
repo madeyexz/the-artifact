@@ -26,7 +26,12 @@ import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
 import { artifactUrl, slugifyTitle } from "./urlUtils";
-import { validateAppSpec } from "../lib/jsonRender/appSpec";
+import {
+  appCatalogJsonSchema,
+  appCatalogPrompt,
+  listAppCatalogComponents,
+  validateAppSpec,
+} from "../lib/jsonRender/appSpec";
 
 /** Helper: build a 429 JSON response with Retry-After header */
 function rateLimitResponse(retryAfterMs: number): Response {
@@ -1652,6 +1657,85 @@ app.get("/v1/catalog/components", async (c: AppContext) => {
 
   await trackApiRequestCompleted(c, {
     route: "/v1/catalog/components",
+    requestId,
+    startedAt,
+    statusCode: 200,
+    auth,
+  });
+
+  return c.json({ components: componentList, count: componentList.length }, 200);
+});
+
+// --- GET /v1/apps/catalog/prompt — AI system prompt for NextAppSpec generation ---
+app.get("/v1/apps/catalog/prompt", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const prompt = appCatalogPrompt();
+
+  await trackApiRequestCompleted(c, {
+    route: "/v1/apps/catalog/prompt",
+    requestId,
+    startedAt,
+    statusCode: 200,
+    auth,
+  });
+
+  return c.text(prompt, 200);
+});
+
+// --- GET /v1/apps/catalog/schema — JSON Schema for NextAppSpec structured output ---
+app.get("/v1/apps/catalog/schema", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const strict = c.req.query("strict") === "true";
+  const schema = appCatalogJsonSchema({ strict });
+
+  await trackApiRequestCompleted(c, {
+    route: "/v1/apps/catalog/schema",
+    requestId,
+    startedAt,
+    statusCode: 200,
+    auth,
+  });
+
+  return c.json(schema, 200);
+});
+
+// --- GET /v1/apps/catalog/components — List available Next app component types ---
+app.get("/v1/apps/catalog/components", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const componentList = listAppCatalogComponents();
+
+  await trackApiRequestCompleted(c, {
+    route: "/v1/apps/catalog/components",
     requestId,
     startedAt,
     statusCode: 200,
