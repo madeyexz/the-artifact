@@ -11,6 +11,7 @@ import {
   MAX_PAYLOAD_SIZE,
   FREE_TIER_TTL_MS,
 } from "./artifacts";
+import { generateAppId, MAX_APP_SPEC_SIZE } from "./apps";
 import {
   bucketArtifactSize,
   buildApiKeyActorId,
@@ -24,7 +25,7 @@ import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
-import { artifactUrl } from "./urlUtils";
+import { artifactUrl, slugifyTitle } from "./urlUtils";
 
 /** Helper: build a 429 JSON response with Retry-After header */
 function rateLimitResponse(retryAfterMs: number): Response {
@@ -1279,6 +1280,299 @@ app.delete("/v1/artifacts/:id", async (c: AppContext) => {
     artifactId,
   });
   return response;
+});
+
+// ==========================================================================
+// App endpoints — multi-page app hosting
+// ==========================================================================
+
+function appUrl(appId: string, title?: string): string {
+  const base = `${FRONTEND_URL}/app/${appId}`;
+  return title ? `${base}/${slugifyTitle(title)}` : base;
+}
+
+// --- POST /v1/apps — Create an app ---
+app.post("/v1/apps", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  // Parse JSON body
+  const rawText = await c.req.text();
+  if (!rawText || rawText.trim().length === 0) {
+    return jsonError(c, 400, "Request body must not be empty");
+  }
+
+  let spec: unknown;
+  try {
+    spec = JSON.parse(rawText);
+  } catch {
+    return jsonError(c, 400, "Invalid JSON body");
+  }
+
+  // Size check
+  const specBytes = new TextEncoder().encode(rawText);
+  if (specBytes.byteLength > MAX_APP_SPEC_SIZE) {
+    return jsonError(c, 413, `App spec too large. Maximum size is ${MAX_APP_SPEC_SIZE} bytes`);
+  }
+
+  // Basic structural validation
+  if (typeof spec !== "object" || spec === null || Array.isArray(spec)) {
+    return jsonError(c, 400, "Spec must be an object");
+  }
+  const specObj = spec as Record<string, unknown>;
+  if (!specObj.routes || typeof specObj.routes !== "object") {
+    return jsonError(c, 400, "Spec must have a 'routes' object");
+  }
+
+  const title = c.req.header("X-Artifact-Title") ?? (specObj.metadata as Record<string, unknown>)?.title as string | undefined;
+  const appId = generateAppId();
+  const expiresAt = auth.plan === "free" ? Date.now() + FREE_TIER_TTL_MS : undefined;
+
+  try {
+    const { isFirstAppCreated } = await c.env.runMutation(
+      internal.apps.createApp,
+      {
+        appId,
+        ownerId: auth.userId,
+        spec,
+        title,
+        expiresAt,
+        plan: auth.plan,
+      },
+    );
+
+    const routes = Object.keys(specObj.routes as Record<string, unknown>);
+
+    await trackHttpEvent(c, {
+      type: "app_created",
+      route: "/v1/apps",
+      requestId,
+      auth,
+      artifactId: appId,
+      forwardToPostHog: true,
+      metadata: { routes_count: routes.length, spec_size_bytes: specBytes.byteLength },
+    });
+
+    if (isFirstAppCreated) {
+      await trackHttpEvent(c, {
+        type: "first_app_created",
+        route: "/v1/apps",
+        requestId,
+        auth,
+        artifactId: appId,
+        forwardToPostHog: true,
+      });
+    }
+
+    await trackApiRequestCompleted(c, {
+      route: "/v1/apps",
+      requestId,
+      startedAt,
+      statusCode: 201,
+      auth,
+      artifactId: appId,
+    });
+
+    return c.json({ id: appId, url: appUrl(appId, title), routes }, 201);
+  } catch (error) {
+    if (isQuotaExceededError(error)) {
+      await trackHttpEvent(c, {
+        type: "paywall_hit",
+        route: "/v1/apps",
+        requestId,
+        auth,
+        metadata: { paywall_reason: "free_tier_limit" },
+      });
+      await trackHttpEvent(c, {
+        type: "app_create_failed",
+        route: "/v1/apps",
+        requestId,
+        auth,
+        metadata: { failure_reason: "quota_exceeded" },
+      });
+      return jsonError(
+        c,
+        402,
+        "Free tier limit reached (3 active items). Upgrade to Pro at https://www.my-site.io/",
+      );
+    }
+    throw error;
+  }
+});
+
+// --- GET /v1/apps — List user's apps ---
+app.get("/v1/apps", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const apps = await c.env.runQuery(internal.apps.listUserApps, {
+    ownerId: auth.userId,
+  });
+
+  const response = apps.map((a) => ({
+    id: a.appId,
+    title: a.title,
+    url: appUrl(a.appId, a.title),
+    routes: a.routes,
+    createdAt: a.createdAt,
+    updatedAt: a.updatedAt,
+  }));
+
+  await trackApiRequestCompleted(c, {
+    route: "/v1/apps",
+    requestId,
+    startedAt,
+    statusCode: 200,
+    auth,
+  });
+
+  return c.json(response, 200);
+});
+
+// --- PUT /v1/apps/:id — Update an app ---
+app.put("/v1/apps/:id", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const appId = c.req.param("id") as string;
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const rawText = await c.req.text();
+  if (!rawText || rawText.trim().length === 0) {
+    return jsonError(c, 400, "Request body must not be empty");
+  }
+
+  let spec: unknown;
+  try {
+    spec = JSON.parse(rawText);
+  } catch {
+    return jsonError(c, 400, "Invalid JSON body");
+  }
+
+  const specBytes = new TextEncoder().encode(rawText);
+  if (specBytes.byteLength > MAX_APP_SPEC_SIZE) {
+    return jsonError(c, 413, `App spec too large. Maximum size is ${MAX_APP_SPEC_SIZE} bytes`);
+  }
+
+  if (typeof spec !== "object" || spec === null || Array.isArray(spec)) {
+    return jsonError(c, 400, "Spec must be an object");
+  }
+  const specObj = spec as Record<string, unknown>;
+  if (!specObj.routes || typeof specObj.routes !== "object") {
+    return jsonError(c, 400, "Spec must have a 'routes' object");
+  }
+
+  const title = c.req.header("X-Artifact-Title") ?? (specObj.metadata as Record<string, unknown>)?.title as string | undefined;
+
+  try {
+    await c.env.runMutation(internal.apps.updateApp, {
+      appId,
+      ownerId: auth.userId,
+      spec,
+      title,
+    });
+
+    await trackHttpEvent(c, {
+      type: "app_updated",
+      route: "/v1/apps/:id",
+      requestId,
+      auth,
+      artifactId: appId,
+      metadata: { spec_size_bytes: specBytes.byteLength },
+    });
+
+    await trackApiRequestCompleted(c, {
+      route: "/v1/apps/:id",
+      requestId,
+      startedAt,
+      statusCode: 200,
+      auth,
+      artifactId: appId,
+    });
+
+    return c.json({ id: appId, url: appUrl(appId, title), updated: true }, 200);
+  } catch (error) {
+    const code = getConvexErrorCode(error);
+    if (code === "NOT_FOUND") {
+      return jsonError(c, 404, "App not found");
+    }
+    if (code === "FORBIDDEN") {
+      return jsonError(c, 403, "Forbidden");
+    }
+    throw error;
+  }
+});
+
+// --- DELETE /v1/apps/:id — Soft-delete an app ---
+app.delete("/v1/apps/:id", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const appId = c.req.param("id") as string;
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  try {
+    await c.env.runMutation(internal.apps.softDeleteApp, {
+      appId,
+      ownerId: auth.userId,
+    });
+
+    await trackHttpEvent(c, {
+      type: "app_deleted",
+      route: "/v1/apps/:id",
+      requestId,
+      auth,
+      artifactId: appId,
+    });
+
+    await trackApiRequestCompleted(c, {
+      route: "/v1/apps/:id",
+      requestId,
+      startedAt,
+      statusCode: 200,
+      auth,
+      artifactId: appId,
+    });
+
+    return c.json({ id: appId, deleted: true }, 200);
+  } catch (error) {
+    const code = getConvexErrorCode(error);
+    if (code === "NOT_FOUND") {
+      return jsonError(c, 404, "App not found");
+    }
+    if (code === "FORBIDDEN") {
+      return jsonError(c, 403, "Forbidden");
+    }
+    throw error;
+  }
 });
 
 // ==========================================================================
