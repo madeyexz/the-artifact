@@ -29,6 +29,7 @@ export default async function AppPage({ params }: PageProps) {
   return (
     <AppPageClient
       spec={pageData.spec}
+      basePath={`/app/${appId}`}
       initialState={pageData.initialState}
       layoutSpec={pageData.layoutSpec}
     />

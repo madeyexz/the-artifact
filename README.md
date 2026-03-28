@@ -4,24 +4,22 @@ One-request static hosting for agents.
 
 `mysite-artifact` is an API-first HTML hosting service for agents, automations, and CI workflows. Send raw HTML in one request, get back a live public URL, and manage artifacts from a small authenticated dashboard.
 
-## MVP status
+## Features
 
-The shipped MVP includes:
-
-- GitHub OAuth via Convex Auth for dashboard sign-in
-- one-time API key generation and regeneration from the dashboard
-- REST artifact CRUD (`POST`, `PUT`, `GET`, `DELETE`) backed by Convex storage
-- public artifact serving at `/a/:id`
-- safety controls: payload limits, per-key and per-IP rate limiting, sandboxed serving headers, soft delete, abuse reporting, and admin takedown
-- Stripe billing with free/pro entitlements, Checkout, billing portal, and webhook-driven plan changes
-- PostHog event forwarding for key product events
-- landing page, docs page, dashboard, and validation coverage with Vitest + TypeScript + Next lint
+- **Artifact hosting**: `POST /v1/artifacts` with raw HTML or JSON spec, get a public URL back instantly
+- **Multi-page app hosting** (new): `POST /v1/apps` with a NextAppSpec (routes, layouts, metadata), served via SSR with 36 shadcn/ui components
+- **AI integration**: `GET /v1/catalog/prompt` and `/v1/catalog/schema` provide system prompts and JSON Schema for LLM-powered spec generation
+- GitHub OAuth, API key auth, REST CRUD for both artifacts and apps
+- safety controls: payload limits, per-key and per-IP rate limiting, sandboxed headers, soft delete, abuse reporting
+- Stripe billing (free/pro), PostHog analytics
+- 314 tests with Vitest + TypeScript + Next lint
 
 ## Stack
 
 - Next.js 15 / React 19
 - Convex for data, storage, auth, and HTTP actions
 - Hono for REST routing on the Convex site URL
+- `@json-render/core` + `@json-render/react` + `@json-render/next` + `@json-render/shadcn` for multi-page app rendering
 - Stripe via `@convex-dev/stripe`
 - PostHog via `posthog-node`
 - Tailwind CSS
@@ -35,13 +33,27 @@ The shipped MVP includes:
 - API keys are generated from the dashboard, shown once, and can be regenerated later.
 - The dashboard shows current plan, artifact list, copyable URLs, and Stripe billing actions.
 
-### Artifacts
+### Artifacts (single-page HTML)
 
-- `POST /v1/artifacts` creates an artifact from a `text/html` body.
+- `POST /v1/artifacts` creates an artifact from `text/html` or `application/json` (JSON render spec).
 - `PUT /v1/artifacts/:id` updates an existing artifact without changing its public URL.
 - `GET /v1/artifacts` lists the caller's active artifacts.
 - `DELETE /v1/artifacts/:id` soft-deletes an artifact.
 - `GET /a/:id` serves the uploaded HTML with sandbox/security headers.
+
+### Apps (multi-page, SSR)
+
+- `POST /v1/apps` creates a multi-page app from a NextAppSpec (routes, layouts, metadata). Rendered server-side on Vercel with 36 shadcn/ui components.
+- `PUT /v1/apps/:id` updates an app's spec.
+- `GET /v1/apps` lists the caller's active apps with route info.
+- `DELETE /v1/apps/:id` soft-deletes an app.
+- Apps served at `/app/:id` with per-route SSR and metadata.
+
+### AI catalog endpoints
+
+- `GET /v1/catalog/prompt` returns an AI system prompt describing available components and spec format.
+- `GET /v1/catalog/schema` returns a JSON Schema for structured output APIs (`?strict=true` for OpenAI/Anthropic).
+- `GET /v1/catalog/components` lists all available component types.
 
 ### Plans and billing
 

@@ -515,6 +515,92 @@ export default function LandingPage() {
       </section>
 
 
+      {/* ── MULTI-PAGE APPS ── */}
+      <section className="px-6 py-20 w-full border-t border-site-border">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-12">
+            <p className="text-[10px] font-sans uppercase tracking-widest text-site-blue mb-2">
+              new
+            </p>
+            <h2 className="text-2xl md:text-3xl font-bold font-sans text-site-text mb-3">
+              Multi-Page Apps
+            </h2>
+            <p className="text-site-text-muted max-w-2xl mx-auto">
+              Go beyond single pages. Define routes, layouts, and metadata in one JSON spec.
+              Server-rendered with 36 shadcn/ui components.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6 mb-10">
+            <div className="rounded-xl border border-site-border bg-site-bg-card p-6">
+              <div className="flex items-center gap-2 mb-3">
+                <Dot color="blue" />
+                <span className="text-xs font-mono uppercase tracking-wider text-site-text-dim">Routes</span>
+              </div>
+              <p className="text-sm text-site-text-muted">
+                Define <code className="font-mono bg-site-bg-elevated px-1 py-0.5 rounded text-xs border border-site-border">/</code>,{" "}
+                <code className="font-mono bg-site-bg-elevated px-1 py-0.5 rounded text-xs border border-site-border">/about</code>,{" "}
+                <code className="font-mono bg-site-bg-elevated px-1 py-0.5 rounded text-xs border border-site-border">/products/[slug]</code>{" "}
+                — each route becomes a server-rendered page with its own metadata.
+              </p>
+            </div>
+            <div className="rounded-xl border border-site-border bg-site-bg-card p-6">
+              <div className="flex items-center gap-2 mb-3">
+                <Dot color="green" />
+                <span className="text-xs font-mono uppercase tracking-wider text-site-text-dim">Components</span>
+              </div>
+              <p className="text-sm text-site-text-muted">
+                36 pre-built shadcn/ui components: Card, Table, Tabs, Accordion, Button, Badge, Progress, and more.
+                No CSS needed.
+              </p>
+            </div>
+            <div className="rounded-xl border border-site-border bg-site-bg-card p-6">
+              <div className="flex items-center gap-2 mb-3">
+                <Dot color="amber" />
+                <span className="text-xs font-mono uppercase tracking-wider text-site-text-dim">AI-Ready</span>
+              </div>
+              <p className="text-sm text-site-text-muted">
+                Fetch the system prompt at{" "}
+                <code className="font-mono bg-site-bg-elevated px-1 py-0.5 rounded text-xs border border-site-border">/v1/catalog/prompt</code>{" "}
+                and JSON Schema at{" "}
+                <code className="font-mono bg-site-bg-elevated px-1 py-0.5 rounded text-xs border border-site-border">/v1/catalog/schema</code>.
+                Feed them to any LLM.
+              </p>
+            </div>
+          </div>
+
+          <div className="max-w-3xl mx-auto">
+            <div className="rounded-lg border border-site-border bg-site-bg overflow-hidden">
+              <div className="flex items-center gap-3 px-4 py-2 bg-site-bg-card border-b border-site-border">
+                <div className="flex gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-500/60" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-site-amber/60" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-site-green/60" />
+                </div>
+                <span className="text-xs font-mono text-site-text-dim">terminal</span>
+              </div>
+              <pre className="p-5 font-mono text-sm leading-relaxed overflow-x-auto">
+                <span className={S.cmd}>curl</span> <span className={S.flag}>-X</span> <span className={S.method}>POST</span> <span className={S.url}>{SITE_URL}/v1/apps</span> \{"\n"}
+                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Authorization: Bearer $API_KEY&quot;</span> \{"\n"}
+                {"  "}<span className={S.flag}>-H</span> <span className={S.str}>&quot;Content-Type: application/json&quot;</span> \{"\n"}
+                {"  "}<span className={S.flag}>-d</span> <span className={S.str}>&apos;{"{"}</span>{"\n"}
+                {"    "}<span className={S.str}>&quot;routes&quot;: {"{"}</span>{"\n"}
+                {"      "}<span className={S.str}>&quot;/&quot;: {"{"} &quot;page&quot;: {"{"} ... {"}"} {"}"},</span>{"\n"}
+                {"      "}<span className={S.str}>&quot;/about&quot;: {"{"} &quot;page&quot;: {"{"} ... {"}"} {"}"}</span>{"\n"}
+                {"    "}<span className={S.str}>{"}"}</span>{"\n"}
+                {"  "}<span className={S.str}>{"}"}&apos;</span>
+              </pre>
+            </div>
+            <p className="text-sm text-site-text-dim mt-3 text-center font-sans">
+              Returns{" "}
+              <code className="font-mono bg-site-bg-card px-1.5 py-0.5 rounded text-xs border border-site-border">
+                {'{ "id": "...", "url": "https://.../app/...", "routes": ["/", "/about"] }'}
+              </code>
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* ── PRICING ── */}
       <section id="pricing" className="px-6 py-20 w-full border-t border-site-border bg-site-bg-elevated/30">
         <div className="max-w-5xl mx-auto">
