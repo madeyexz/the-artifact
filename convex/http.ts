@@ -19,6 +19,7 @@ import {
   mergeAnalyticsMetadata,
 } from "./analytics";
 import { renderSpec } from "./jsonRender";
+import { catalog, catalogPrompt, catalogJsonSchema } from "./catalog";
 import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
@@ -1278,6 +1279,92 @@ app.delete("/v1/artifacts/:id", async (c: AppContext) => {
     artifactId,
   });
   return response;
+});
+
+// ==========================================================================
+// Catalog endpoints — AI DX
+// ==========================================================================
+
+// --- GET /v1/catalog/prompt — AI system prompt for spec generation ---
+app.get("/v1/catalog/prompt", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const prompt = catalogPrompt();
+
+  await trackApiRequestCompleted(c, {
+    route: "/v1/catalog/prompt",
+    requestId,
+    startedAt,
+    statusCode: 200,
+    auth,
+  });
+
+  return c.text(prompt, 200);
+});
+
+// --- GET /v1/catalog/schema — JSON Schema for structured output APIs ---
+app.get("/v1/catalog/schema", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const strict = c.req.query("strict") === "true";
+  const schema = catalogJsonSchema({ strict });
+
+  await trackApiRequestCompleted(c, {
+    route: "/v1/catalog/schema",
+    requestId,
+    startedAt,
+    statusCode: 200,
+    auth,
+  });
+
+  return c.json(schema, 200);
+});
+
+// --- GET /v1/catalog/components — List available component types ---
+app.get("/v1/catalog/components", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Missing or invalid Authorization header");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const componentList = catalog.componentNames.map((name) => ({
+    type: name,
+    isVoid: ["img", "input", "br", "hr", "source"].includes(name),
+  }));
+
+  await trackApiRequestCompleted(c, {
+    route: "/v1/catalog/components",
+    requestId,
+    startedAt,
+    statusCode: 200,
+    auth,
+  });
+
+  return c.json({ components: componentList, count: componentList.length }, 200);
 });
 
 // --- Helper: Validate ADMIN_SECRET header ---
