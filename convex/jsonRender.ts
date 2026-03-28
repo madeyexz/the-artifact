@@ -1,9 +1,20 @@
 /**
- * JSON-to-HTML renderer inspired by the json-render.dev spec format.
+ * JSON-to-HTML renderer using @json-render/core for validation.
  *
  * Accepts a flat-tree JSON spec ({ root, elements, meta? }) and produces
  * a complete, sanitised HTML document string.
+ *
+ * Validation is handled by the catalog (Zod-based type checking) plus
+ * security sanitisation (event handlers, dangerous URLs). HTML string
+ * generation remains custom because Convex's runtime cannot run React SSR.
  */
+
+import {
+  autoFixSpec,
+  validateSpec as coreValidateSpec,
+  type Spec,
+} from "@json-render/core";
+import { catalog } from "./catalog";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -36,41 +47,11 @@ export interface JsonRenderSpec {
 const MAX_ELEMENTS = 500;
 const MAX_DEPTH = 50;
 
-/** Tags that are safe to render. */
-const ALLOWED_TAGS = new Set([
-  // Block
-  "div", "section", "article", "header", "footer", "nav", "main", "aside",
-  // Heading
-  "h1", "h2", "h3", "h4", "h5", "h6",
-  // Text
-  "p", "span", "strong", "em", "small", "mark", "sub", "sup",
-  "blockquote", "pre", "code", "abbr",
-  // List
-  "ul", "ol", "li", "dl", "dt", "dd",
-  // Table
-  "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption",
-  // Media
-  "img", "audio", "video", "source", "figure", "figcaption",
-  // Form
-  "form", "input", "button", "label", "textarea", "select", "option",
-  "fieldset", "legend",
-  // Other
-  "a", "br", "hr", "details", "summary",
-]);
-
-/** Tags that must NOT appear. */
-const BLOCKED_TAGS = new Set([
-  "script", "style", "iframe", "object", "embed", "applet",
-  "meta", "link", "base", "noscript", "template",
-]);
-
 /** Self-closing (void) elements. */
-const VOID_ELEMENTS = new Set([
-  "img", "input", "br", "hr", "source",
-]);
+const VOID_ELEMENTS = new Set(["img", "input", "br", "hr", "source"]);
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Security helpers
 // ---------------------------------------------------------------------------
 
 function escapeHtml(str: string): string {
@@ -82,32 +63,25 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#x27;");
 }
 
-/** Convert camelCase to kebab-case: "fontSize" → "font-size" */
 function camelToKebab(str: string): string {
   return str.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 }
 
-/** Convert a style object to a CSS string. */
-function styleObjectToString(
-  obj: Record<string, string>,
-): string {
+function styleObjectToString(obj: Record<string, string>): string {
   return Object.entries(obj)
     .map(([k, v]) => `${camelToKebab(k)}: ${v}`)
     .join("; ");
 }
 
-/** Check whether an attribute name is an event handler. */
 function isEventHandler(name: string): boolean {
   return /^on[a-z]/i.test(name);
 }
 
-/** Check whether a URL uses a dangerous protocol. */
 function isDangerousUrl(value: string): string | null {
   const trimmed = value.trim().toLowerCase();
   if (trimmed.startsWith("javascript:")) {
     return "javascript: URLs are not allowed";
   }
-  // Block data: for non-image MIME types
   if (trimmed.startsWith("data:") && !trimmed.startsWith("data:image/")) {
     return "data: URLs (non-image) are not allowed";
   }
@@ -115,7 +89,7 @@ function isDangerousUrl(value: string): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// validateSpec
+// validateSpec — catalog-based validation + security sanitisation
 // ---------------------------------------------------------------------------
 
 export function validateSpec(input: unknown): JsonRenderSpec {
@@ -123,21 +97,45 @@ export function validateSpec(input: unknown): JsonRenderSpec {
     throw new Error("Spec must be an object");
   }
 
+  // --- Normalize: ensure every element has children and props ---
   const obj = input as Record<string, unknown>;
-
-  if (typeof obj.root !== "string" || !obj.root) {
-    throw new Error('"root" must be a non-empty string');
+  if (typeof obj.elements === "object" && obj.elements !== null) {
+    for (const el of Object.values(
+      obj.elements as Record<string, Record<string, unknown>>,
+    )) {
+      if (typeof el === "object" && el !== null) {
+        if (!Array.isArray(el.children)) el.children = [];
+        if (typeof el.props !== "object" || el.props === null) el.props = {};
+      }
+    }
   }
 
-  if (
-    typeof obj.elements !== "object" ||
-    obj.elements === null ||
-    Array.isArray(obj.elements)
-  ) {
-    throw new Error('"elements" must be an object');
+  // Preserve `meta` — autoFixSpec strips non-spec fields
+  const savedMeta = obj.meta;
+
+  // --- Auto-fix common LLM mistakes ---
+  const { spec: fixed } = autoFixSpec(obj as unknown as Spec);
+
+  // --- Catalog validation (Zod-based type checking) ---
+  const catalogResult = catalog.validate(fixed);
+  if (!catalogResult.success) {
+    const msg =
+      catalogResult.error?.message ?? "Spec validation failed";
+    throw new Error(msg);
   }
 
-  const elements = obj.elements as Record<string, unknown>;
+  // --- Structural validation (orphan refs, missing root, etc.) ---
+  const structuralResult = coreValidateSpec(fixed);
+  if (!structuralResult.valid) {
+    const issues = structuralResult.issues ?? [];
+    if (issues.length > 0) {
+      throw new Error(issues.map((i: { message: string }) => i.message).join("; "));
+    }
+  }
+
+  // --- Extract typed spec ---
+  const root = fixed.root;
+  const elements = fixed.elements as unknown as Record<string, Record<string, unknown>>;
 
   // Element count check
   const ids = Object.keys(elements);
@@ -147,54 +145,14 @@ export function validateSpec(input: unknown): JsonRenderSpec {
     );
   }
 
-  // Root must exist
-  if (!(obj.root in elements)) {
-    throw new Error(
-      `Root element "${obj.root}" not found in elements`,
-    );
-  }
-
-  // Validate each element
+  // --- Security sanitisation (event handlers, dangerous URLs) ---
+  const typedElements: Record<string, JsonRenderElement> = {};
   for (const [id, raw] of Object.entries(elements)) {
-    if (typeof raw !== "object" || raw === null) {
-      throw new Error(`Element "${id}" must be an object`);
-    }
     const el = raw as Record<string, unknown>;
+    const tag = (el.type as string).toLowerCase();
 
-    // type
-    if (typeof el.type !== "string" || !el.type) {
-      throw new Error(`Element "${id}" must have a "type" string`);
-    }
-    const tag = el.type.toLowerCase();
-    if (BLOCKED_TAGS.has(tag)) {
-      throw new Error(`Disallowed tag "${el.type}" in element "${id}"`);
-    }
-    if (!ALLOWED_TAGS.has(tag)) {
-      throw new Error(`Disallowed tag "${el.type}" in element "${id}"`);
-    }
-
-    // children
-    if (el.children !== undefined) {
-      if (!Array.isArray(el.children)) {
-        throw new Error(`Element "${id}": children must be an array`);
-      }
-      for (const childId of el.children) {
-        if (typeof childId !== "string") {
-          throw new Error(`Element "${id}": child IDs must be strings`);
-        }
-        if (!(childId in elements)) {
-          throw new Error(
-            `Element "${id}" references child "${childId}" which does not exist`,
-          );
-        }
-      }
-    }
-
-    // props
-    if (el.props !== undefined) {
-      if (typeof el.props !== "object" || el.props === null) {
-        throw new Error(`Element "${id}": props must be an object`);
-      }
+    // Validate props for security concerns
+    if (el.props && typeof el.props === "object") {
       const props = el.props as Record<string, unknown>;
       for (const [attrName, attrValue] of Object.entries(props)) {
         if (isEventHandler(attrName)) {
@@ -202,9 +160,10 @@ export function validateSpec(input: unknown): JsonRenderSpec {
             `Disallowed attribute "${attrName}" in element "${id}"`,
           );
         }
-        // Check dangerous URLs in href/src
         if (
-          (attrName === "href" || attrName === "src" || attrName === "action") &&
+          (attrName === "href" ||
+            attrName === "src" ||
+            attrName === "action") &&
           typeof attrValue === "string"
         ) {
           const danger = isDangerousUrl(attrValue);
@@ -216,55 +175,29 @@ export function validateSpec(input: unknown): JsonRenderSpec {
         }
       }
     }
-  }
 
-  // Build the typed spec
-  const typedElements: Record<string, JsonRenderElement> = {};
-  for (const [id, raw] of Object.entries(elements)) {
-    const el = raw as Record<string, unknown>;
     typedElements[id] = {
-      type: (el.type as string).toLowerCase(),
+      type: tag,
       props: el.props as JsonRenderElement["props"],
       children: el.children as string[] | undefined,
       text: typeof el.text === "string" ? el.text : undefined,
     };
   }
 
-  const meta: JsonRenderMeta | undefined = obj.meta
-    ? (obj.meta as JsonRenderMeta)
-    : undefined;
+  const meta: JsonRenderMeta | undefined =
+    savedMeta && typeof savedMeta === "object"
+      ? (savedMeta as JsonRenderMeta)
+      : undefined;
 
-  return { root: obj.root as string, elements: typedElements, meta };
+  return { root, elements: typedElements, meta };
 }
 
 // ---------------------------------------------------------------------------
-// renderSpec
+// renderSpec — HTML string generation
 // ---------------------------------------------------------------------------
-
-import { expandCatalog, CATALOG_TYPES } from "./catalog";
-
-/** Check whether a spec contains any catalog component types. */
-function hasCatalogTypes(input: unknown): boolean {
-  if (typeof input !== "object" || input === null) return false;
-  const obj = input as Record<string, unknown>;
-  const elements = obj.elements;
-  if (typeof elements !== "object" || elements === null) return false;
-  for (const el of Object.values(elements as Record<string, unknown>)) {
-    if (typeof el === "object" && el !== null) {
-      const type = (el as Record<string, unknown>).type;
-      if (typeof type === "string" && CATALOG_TYPES.has(type.toLowerCase())) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
 
 export function renderSpec(input: JsonRenderSpec | unknown): string {
-  // If the spec contains catalog types, expand them first
-  const expanded = hasCatalogTypes(input) ? expandCatalog(input) : input;
-  const spec = validateSpec(expanded);
-
+  const spec = validateSpec(input);
   const bodyHtml = renderElement(spec, spec.root, 0);
   return wrapDocument(bodyHtml, spec.meta);
 }
@@ -304,9 +237,7 @@ function renderElement(
   return `<${tag}${attrs}>${inner}</${tag}>`;
 }
 
-function renderAttributes(
-  props: JsonRenderElement["props"],
-): string {
+function renderAttributes(props: JsonRenderElement["props"]): string {
   if (!props) return "";
 
   const parts: string[] = [];
@@ -334,9 +265,7 @@ function wrapDocument(bodyHtml: string, meta?: JsonRenderMeta): string {
   const viewportTag = meta?.viewport
     ? `<meta name="viewport" content="${escapeHtml(meta.viewport)}" />`
     : "";
-  const styleTag = meta?.style
-    ? `<style>${meta.style}</style>`
-    : "";
+  const styleTag = meta?.style ? `<style>${meta.style}</style>` : "";
 
   return `<!DOCTYPE html>
 <html lang="en">

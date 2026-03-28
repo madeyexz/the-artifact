@@ -27,7 +27,7 @@ describe("validateSpec", () => {
   });
 
   it("rejects missing elements", () => {
-    expect(() => validateSpec({ root: "r" })).toThrow(/elements/i);
+    expect(() => validateSpec({ root: "r" })).toThrow();
   });
 
   it("rejects root that references a non-existent element", () => {
@@ -45,13 +45,13 @@ describe("validateSpec", () => {
   it("rejects disallowed HTML tag (script)", () => {
     expect(() =>
       validateSpec({ root: "r", elements: { r: { type: "script" } } }),
-    ).toThrow(/disallowed.*script/i);
+    ).toThrow(/invalid option/i);
   });
 
   it("rejects disallowed HTML tag (iframe)", () => {
     expect(() =>
       validateSpec({ root: "r", elements: { r: { type: "iframe" } } }),
-    ).toThrow(/disallowed.*iframe/i);
+    ).toThrow(/invalid option/i);
   });
 
   it("rejects children referencing non-existent element", () => {
@@ -437,13 +437,13 @@ describe("renderSpec — depth limit", () => {
 // Security edge cases
 // ---------------------------------------------------------------------------
 describe("renderSpec — security", () => {
-  it("strips disallowed tags from type even if mixed case", () => {
+  it("rejects disallowed tags even if mixed case", () => {
     expect(() =>
       validateSpec({
         root: "r",
         elements: { r: { type: "Script" } },
       }),
-    ).toThrow(/disallowed/i);
+    ).toThrow(/invalid option/i);
   });
 
   it("rejects object/embed/applet tags", () => {
@@ -453,7 +453,7 @@ describe("renderSpec — security", () => {
           root: "r",
           elements: { r: { type: tag } },
         }),
-      ).toThrow(/disallowed/i);
+      ).toThrow(/invalid option/i);
     }
   });
 

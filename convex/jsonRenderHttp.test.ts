@@ -194,7 +194,7 @@ describe("POST /v1/artifacts — JSON input", () => {
 
     expect(response.status).toBe(400);
     const body = await response.json();
-    expect(body.error).toMatch(/disallowed/i);
+    expect(body.error).toMatch(/invalid option/i);
   });
 
   it("returns 400 for empty JSON body", async () => {
@@ -318,7 +318,7 @@ describe("POST /v1/artifacts — JSON input", () => {
     expect(response.status).toBe(201);
   });
 
-  it("creates artifact from catalog components (201)", async () => {
+  it("creates artifact from nested HTML elements (201)", async () => {
     const t = convexTest(schema, modules);
     const { apiKey } = await seedUser(t);
 
@@ -331,23 +331,13 @@ describe("POST /v1/artifacts — JSON input", () => {
       body: JSON.stringify({
         root: "page",
         elements: {
-          page: { type: "div", children: ["hero", "metrics"] },
-          hero: {
-            type: "hero",
-            props: { title: "Dashboard", subtitle: "Overview" },
+          page: {
+            type: "div",
+            props: { class: "dashboard" },
+            children: ["heading", "content"],
           },
-          metrics: {
-            type: "stat-grid",
-            children: ["m1", "m2"],
-          },
-          m1: {
-            type: "metric-card",
-            props: { label: "Users", value: "1,234" },
-          },
-          m2: {
-            type: "metric-card",
-            props: { label: "Revenue", value: "$42K", trend: "+12%" },
-          },
+          heading: { type: "h1", text: "Dashboard" },
+          content: { type: "p", text: "Welcome to the dashboard." },
         },
       }),
     });
@@ -355,7 +345,6 @@ describe("POST /v1/artifacts — JSON input", () => {
     expect(response.status).toBe(201);
     const { id } = await response.json();
 
-    // Verify stored HTML contains expanded catalog content
     const artifact = await t.run(async (ctx) => {
       return await ctx.db
         .query("artifacts")
@@ -368,15 +357,11 @@ describe("POST /v1/artifacts — JSON input", () => {
     });
 
     expect(storedHtml).toContain("Dashboard");
-    expect(storedHtml).toContain("Users");
-    expect(storedHtml).toContain("1,234");
-    expect(storedHtml).toContain("Revenue");
-    expect(storedHtml).toContain("$42K");
-    expect(storedHtml).toContain("+12%");
+    expect(storedHtml).toContain("Welcome to the dashboard.");
     expect(storedHtml).toContain("<!DOCTYPE html>");
   });
 
-  it("creates artifact with data-table catalog component", async () => {
+  it("creates artifact with table elements", async () => {
     const t = convexTest(schema, modules);
     const { apiKey } = await seedUser(t);
 
@@ -389,16 +374,15 @@ describe("POST /v1/artifacts — JSON input", () => {
       body: JSON.stringify({
         root: "t",
         elements: {
-          t: {
-            type: "data-table",
-            props: {
-              columns: ["Name", "Status"],
-              rows: [
-                ["API v2", "Live"],
-                ["Auth", "Beta"],
-              ],
-            },
-          },
+          t: { type: "table", children: ["thead", "tbody"] },
+          thead: { type: "thead", children: ["hrow"] },
+          hrow: { type: "tr", children: ["h1", "h2"] },
+          h1: { type: "th", text: "Name" },
+          h2: { type: "th", text: "Status" },
+          tbody: { type: "tbody", children: ["row1"] },
+          row1: { type: "tr", children: ["c1", "c2"] },
+          c1: { type: "td", text: "API v2" },
+          c2: { type: "td", text: "Live" },
         },
       }),
     });
@@ -420,7 +404,7 @@ describe("POST /v1/artifacts — JSON input", () => {
     expect(storedHtml).toContain("<table");
     expect(storedHtml).toContain("Name");
     expect(storedHtml).toContain("API v2");
-    expect(storedHtml).toContain("Beta");
+    expect(storedHtml).toContain("Live");
   });
 
   it("returns 415 for unsupported Content-Type (text/plain)", async () => {
