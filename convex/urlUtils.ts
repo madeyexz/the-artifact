@@ -17,3 +17,8 @@ export function artifactUrl(
     ? `${siteUrl}/a/${artifactId}/${slug}`
     : `${siteUrl}/a/${artifactId}`;
 }
+
+/** Build a stable public image URL. */
+export function imageUrl(siteUrl: string, imageId: string): string {
+  return `${siteUrl}/i/${imageId}`;
+}

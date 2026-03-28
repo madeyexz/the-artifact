@@ -98,6 +98,21 @@ describe("PostHog analytics integration", () => {
         "api_request_completed",
         "rate_limit_hit",
         "abuse_report_submitted",
+        "app_created",
+        "first_app_created",
+        "app_updated",
+        "app_viewed",
+        "app_view_failed",
+        "app_deleted",
+        "app_create_failed",
+        "app_update_failed",
+        "app_delete_failed",
+        "image_created",
+        "image_deleted",
+        "image_viewed",
+        "image_view_failed",
+        "image_create_failed",
+        "image_delete_failed",
       ] as const;
 
       for (const type of eventTypes) {
@@ -353,6 +368,9 @@ describe("PostHog analytics integration", () => {
         "api_request_completed",
         "rate_limit_hit",
         "abuse_report_submitted",
+        "image_view_failed",
+        "image_create_failed",
+        "image_delete_failed",
       ] as const;
 
       for (const type of eventTypes) {

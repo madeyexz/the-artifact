@@ -12,6 +12,7 @@ import {
   FREE_TIER_TTL_MS,
 } from "./artifacts";
 import { generateAppId, MAX_APP_SPEC_SIZE } from "./apps";
+import { generateImageId, MAX_IMAGE_PAYLOAD_SIZE } from "./images";
 import {
   bucketArtifactSize,
   buildApiKeyActorId,
@@ -25,7 +26,7 @@ import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
-import { artifactUrl } from "./urlUtils";
+import { artifactUrl, imageUrl } from "./urlUtils";
 import {
   appCatalogJsonSchema,
   appCatalogPrompt,
@@ -113,6 +114,62 @@ function parseAndValidateAppSpec(rawText: string): ReturnType<typeof validateApp
     throw new Error("Invalid JSON body");
   }
   return validateAppSpec(parsed);
+}
+
+const ALLOWED_IMAGE_CONTENT_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+] as const;
+
+function isSupportedImageContentType(
+  contentType: string | undefined,
+): contentType is (typeof ALLOWED_IMAGE_CONTENT_TYPES)[number] {
+  if (!contentType) {
+    return false;
+  }
+
+  const normalized = contentType.toLowerCase().split(";")[0]?.trim();
+  return (ALLOWED_IMAGE_CONTENT_TYPES as readonly string[]).includes(normalized);
+}
+
+async function resolveImageBody(
+  c: AppContext,
+): Promise<
+  | { body: ArrayBuffer; contentType: string }
+  | { error: ReturnType<typeof jsonError> }
+> {
+  const contentType = c.req.header("Content-Type");
+  if (!isSupportedImageContentType(contentType)) {
+    return {
+      error: jsonError(
+        c,
+        415,
+        `Content-Type must be one of: ${ALLOWED_IMAGE_CONTENT_TYPES.join(", ")}`,
+      ),
+    };
+  }
+
+  const body = await c.req.arrayBuffer();
+  if (!body || body.byteLength === 0) {
+    return { error: jsonError(c, 400, "Request body must not be empty") };
+  }
+  if (body.byteLength > MAX_IMAGE_PAYLOAD_SIZE) {
+    return {
+      error: jsonError(
+        c,
+        413,
+        `Payload too large. Maximum size is ${MAX_IMAGE_PAYLOAD_SIZE} bytes`,
+      ),
+    };
+  }
+
+  return {
+    body,
+    contentType: contentType.toLowerCase().split(";")[0]!.trim(),
+  };
 }
 
 /**
@@ -269,6 +326,13 @@ function buildArtifactPayloadMetadata(bytes: number) {
   };
 }
 
+function buildImagePayloadMetadata(bytes: number) {
+  return {
+    request_bytes: bytes,
+    image_size_bucket: bucketArtifactSize(bytes),
+  };
+}
+
 async function trackHttpEvent(
   c: AppContext,
   args: {
@@ -391,6 +455,130 @@ function notFoundRedirect(variant: "expired" | "not_found") {
     headers: { Location: `${getFrontendUrl()}${path}` },
   });
 }
+
+// --- GET /i/:id — Public image serving ---
+const serveImage = async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/i/:id";
+  const ip =
+    c.req.header("X-Forwarded-For")?.split(",")[0]?.trim() ||
+    c.req.header("X-Real-IP") ||
+    "unknown";
+
+  try {
+    const ipRateResult = await c.env.runMutation(
+      internal.rateLimit.consumeIpRateLimit,
+      { ip },
+    );
+    if (!ipRateResult.ok) {
+      await trackHttpEvent(c, {
+        type: "rate_limit_hit",
+        route,
+        requestId,
+        forwardToPostHog: false,
+        metadata: {
+          actor_type: "anonymous_web",
+          auth_state: "public",
+          rate_limit_scope: "ip",
+          status_code: 429,
+        },
+      });
+      const retryAfterSecs = Math.ceil(
+        Math.max(0, ipRateResult.retryAfter! - Date.now()) / 1000,
+      );
+      return new Response("Rate limit exceeded. Try again later.", {
+        status: 429,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Retry-After": String(Math.max(1, retryAfterSecs)),
+        },
+      });
+    }
+  } catch {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      forwardToPostHog: false,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        rate_limit_scope: "ip",
+        status_code: 429,
+      },
+    });
+    return new Response("Rate limit exceeded. Try again later.", {
+      status: 429,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Retry-After": "1",
+      },
+    });
+  }
+
+  const imageId = c.req.param("id") as string;
+  const image = await c.env.runQuery(internal.images.getByImageId, { imageId });
+
+  if (!image || image.deletedAt) {
+    await trackHttpEvent(c, {
+      type: "image_view_failed",
+      route,
+      requestId,
+      artifactId: imageId,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        status_code: 404,
+        failure_reason: image ? "deleted" : "not_found",
+        latency_ms: Date.now() - startedAt,
+      },
+    });
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  const blob = await c.env.storage.get(image.storageId);
+  if (!blob) {
+    await trackHttpEvent(c, {
+      type: "image_view_failed",
+      route,
+      requestId,
+      artifactId: imageId,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        status_code: 404,
+        failure_reason: "missing_blob",
+        latency_ms: Date.now() - startedAt,
+      },
+    });
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  const imageBytes = await blob.arrayBuffer();
+  await c.env.scheduler.runAfter(0, internal.images.recordImageView, {
+    imageId,
+    imageSizeBytes: imageBytes.byteLength,
+  });
+
+  return new Response(imageBytes, {
+    status: 200,
+    headers: {
+      "Content-Type": image.contentType,
+      "Content-Length": String(imageBytes.byteLength),
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+    },
+  });
+};
+app.get("/i/:id", serveImage);
 
 // --- GET /a/:id[/:slug] — Public artifact serving ---
 // Both routes share the same handler; the slug segment is cosmetic (ignored during lookup).
@@ -559,6 +747,306 @@ const serveArtifact = async (c: AppContext) => {
 };
 app.get("/a/:id", serveArtifact);
 app.get("/a/:id/:slug", serveArtifact);
+
+// --- POST /v1/images ---
+app.post("/v1/images", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/images";
+  let requestBytes = 0;
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    const response = jsonError(c, 401, "Unauthorized");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+      metadata: { request_bytes: requestBytes },
+    });
+    return response;
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+      metadata: {
+        rate_limit_scope: "api_key",
+        status_code: rateLimited.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: rateLimited.status,
+      auth,
+      metadata: { request_bytes: requestBytes },
+    });
+    return rateLimited;
+  }
+
+  const result = await resolveImageBody(c);
+  if ("error" in result) {
+    await trackHttpEvent(c, {
+      type: "image_create_failed",
+      route,
+      requestId,
+      auth,
+      metadata: {
+        failure_reason: "invalid_body",
+        status_code: result.error.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: result.error.status,
+      auth,
+      metadata: { request_bytes: requestBytes },
+    });
+    return result.error;
+  }
+
+  requestBytes = result.body.byteLength;
+  const imageId = generateImageId();
+  const blob = new Blob([result.body], { type: result.contentType });
+  const storageId = await c.env.storage.store(blob);
+
+  try {
+    await c.env.runMutation(internal.images.createImage, {
+      imageId,
+      ownerId: auth.userId,
+      storageId,
+      contentType: result.contentType,
+      byteSize: requestBytes,
+    });
+  } catch (error) {
+    await c.env.storage.delete(storageId);
+    await trackHttpEvent(c, {
+      type: "image_create_failed",
+      route,
+      requestId,
+      auth,
+      artifactId: imageId,
+      metadata: {
+        failure_reason: "internal_error",
+        status_code: 500,
+        ...buildImagePayloadMetadata(requestBytes),
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: 500,
+      auth,
+      artifactId: imageId,
+      metadata: buildImagePayloadMetadata(requestBytes),
+    });
+    throw error;
+  }
+
+  await trackHttpEvent(c, {
+    type: "image_created",
+    route,
+    requestId,
+    auth,
+    artifactId: imageId,
+    metadata: buildImagePayloadMetadata(requestBytes),
+  });
+
+  const siteUrl = process.env.CONVEX_SITE_URL || "";
+  const response = c.json(
+    {
+      id: imageId,
+      url: imageUrl(siteUrl, imageId),
+      contentType: result.contentType,
+      size: requestBytes,
+    },
+    201,
+  );
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    artifactId: imageId,
+    metadata: buildImagePayloadMetadata(requestBytes),
+  });
+  return response;
+});
+
+// --- GET /v1/images ---
+app.get("/v1/images", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/images";
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    const response = jsonError(c, 401, "Unauthorized");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+      metadata: {
+        rate_limit_scope: "api_key",
+        status_code: rateLimited.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: rateLimited.status,
+      auth,
+    });
+    return rateLimited;
+  }
+
+  const images = await c.env.runQuery(internal.images.listUserImages, {
+    ownerId: auth.userId,
+  });
+  const siteUrl = process.env.CONVEX_SITE_URL || "";
+  const response = c.json(
+    images.map((image: (typeof images)[number]) => ({
+      id: image.imageId,
+      url: imageUrl(siteUrl, image.imageId),
+      contentType: image.contentType,
+      size: image.byteSize,
+      createdAt: image.createdAt,
+      updatedAt: image.updatedAt,
+    })),
+    200,
+  );
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    metadata: { image_count: images.length },
+  });
+  return response;
+});
+
+// --- DELETE /v1/images/:id ---
+app.delete("/v1/images/:id", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/images/:id";
+  const imageId = c.req.param("id") as string;
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    const response = jsonError(c, 401, "Unauthorized");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) {
+    await trackHttpEvent(c, {
+      type: "rate_limit_hit",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+      metadata: {
+        rate_limit_scope: "api_key",
+        status_code: rateLimited.status,
+      },
+    });
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: rateLimited.status,
+      auth,
+      artifactId: imageId,
+    });
+    return rateLimited;
+  }
+
+  try {
+    await c.env.runMutation(internal.images.softDeleteImage, {
+      imageId,
+      ownerId: auth.userId,
+    });
+  } catch (error) {
+    const code = getConvexErrorCode(error);
+    const status = code === "FORBIDDEN" ? 403 : 404;
+    const message = code === "FORBIDDEN" ? "Forbidden" : "Image not found";
+    const failureReason = code === "FORBIDDEN" ? "forbidden" : "not_found";
+
+    await trackHttpEvent(c, {
+      type: "image_delete_failed",
+      route,
+      requestId,
+      auth,
+      artifactId: imageId,
+      metadata: {
+        failure_reason: failureReason,
+        status_code: status,
+      },
+    });
+    const response = jsonError(c, status, message);
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+      auth,
+      artifactId: imageId,
+    });
+    return response;
+  }
+
+  await trackHttpEvent(c, {
+    type: "image_deleted",
+    route,
+    requestId,
+    auth,
+    artifactId: imageId,
+  });
+  const response = c.json({ id: imageId, deleted: true }, 200);
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    artifactId: imageId,
+  });
+  return response;
+});
 
 // --- POST /v1/artifacts ---
 app.post("/v1/artifacts", async (c: AppContext) => {

@@ -39,6 +39,12 @@ export const eventTypeValidator = v.union(
   v.literal("app_create_failed"),
   v.literal("app_update_failed"),
   v.literal("app_delete_failed"),
+  v.literal("image_created"),
+  v.literal("image_deleted"),
+  v.literal("image_viewed"),
+  v.literal("image_view_failed"),
+  v.literal("image_create_failed"),
+  v.literal("image_delete_failed"),
 );
 
 export default defineSchema({
@@ -96,6 +102,22 @@ export default defineSchema({
     lastViewedAt: v.optional(v.number()),
   })
     .index("by_appId", ["appId"])
+    .index("by_ownerId", ["ownerId"])
+    .index("by_ownerId_and_deletedAt", ["ownerId", "deletedAt"]),
+
+  images: defineTable({
+    imageId: v.string(),
+    ownerId: v.id("users"),
+    storageId: v.id("_storage"),
+    contentType: v.string(),
+    byteSize: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    deletedAt: v.optional(v.number()),
+    viewCount: v.number(),
+    lastViewedAt: v.optional(v.number()),
+  })
+    .index("by_imageId", ["imageId"])
     .index("by_ownerId", ["ownerId"])
     .index("by_ownerId_and_deletedAt", ["ownerId", "deletedAt"]),
 

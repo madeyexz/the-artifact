@@ -24,6 +24,7 @@ import type * as dashboardActions from "../dashboardActions.js";
 import type * as email from "../email.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
+import type * as images from "../images.js";
 import type * as jsonRender from "../jsonRender.js";
 import type * as posthog from "../posthog.js";
 import type * as rateLimit from "../rateLimit.js";
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   email: typeof email;
   events: typeof events;
   http: typeof http;
+  images: typeof images;
   jsonRender: typeof jsonRender;
   posthog: typeof posthog;
   rateLimit: typeof rateLimit;
