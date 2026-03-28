@@ -60,6 +60,45 @@ const MULTI_ROUTE_SPEC = {
   },
 };
 
+const INVALID_COMPONENT_APP_SPEC = {
+  routes: {
+    "/": {
+      page: {
+        root: "bad",
+        elements: {
+          bad: { type: "NotARealComponent", props: {}, children: [] },
+        },
+      },
+    },
+  },
+};
+
+const INVALID_LAYOUT_APP_SPEC = {
+  layouts: {
+    shell: {
+      root: "frame",
+      elements: {
+        frame: {
+          type: "Card",
+          props: { title: "Shell without slot" },
+          children: [],
+        },
+      },
+    },
+  },
+  routes: {
+    "/": {
+      layout: "shell",
+      page: {
+        root: "home",
+        elements: {
+          home: { type: "Text", props: { children: "Home" }, children: [] },
+        },
+      },
+    },
+  },
+};
+
 // ---------------------------------------------------------------------------
 // POST /v1/apps
 // ---------------------------------------------------------------------------
@@ -119,6 +158,42 @@ describe("POST /v1/apps", () => {
     expect(response.status).toBe(400);
     const body = await response.json();
     expect(body.error).toMatch(/routes/i);
+  });
+
+  it("returns 400 for specs with unknown component types", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const response = await t.fetch("/v1/apps", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(INVALID_COMPONENT_APP_SPEC),
+    });
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toMatch(/component|type|validation/i);
+  });
+
+  it("returns 400 for layouts without a Slot component", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const response = await t.fetch("/v1/apps", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(INVALID_LAYOUT_APP_SPEC),
+    });
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toMatch(/slot|layout|validation/i);
   });
 
   it("returns 400 for empty body", async () => {
@@ -283,6 +358,34 @@ describe("PUT /v1/apps/:id", () => {
     });
 
     expect(response.status).toBe(404);
+  });
+
+  it("returns 400 when updating an app with an invalid NextAppSpec", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const createRes = await t.fetch("/v1/apps", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(MINIMAL_APP_SPEC),
+    });
+    const { id } = await createRes.json();
+
+    const response = await t.fetch(`/v1/apps/${id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(INVALID_LAYOUT_APP_SPEC),
+    });
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toMatch(/slot|layout|validation/i);
   });
 });
 

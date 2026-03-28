@@ -26,6 +26,7 @@ import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
 import { artifactUrl, slugifyTitle } from "./urlUtils";
+import { validateAppSpec } from "../lib/jsonRender/appSpec";
 
 /** Helper: build a 429 JSON response with Retry-After header */
 function rateLimitResponse(retryAfterMs: number): Response {
@@ -97,6 +98,16 @@ function isHtmlContentType(ct: string | undefined): boolean {
 /** Check whether the Content-Type is application/json. */
 function isJsonContentType(ct: string | undefined): boolean {
   return !!ct && ct.toLowerCase().startsWith("application/json");
+}
+
+function parseAndValidateAppSpec(rawText: string): ReturnType<typeof validateAppSpec> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error("Invalid JSON body");
+  }
+  return validateAppSpec(parsed);
 }
 
 /**
@@ -1310,11 +1321,12 @@ app.post("/v1/apps", async (c: AppContext) => {
     return jsonError(c, 400, "Request body must not be empty");
   }
 
-  let spec: unknown;
+  let spec: ReturnType<typeof validateAppSpec>;
   try {
-    spec = JSON.parse(rawText);
-  } catch {
-    return jsonError(c, 400, "Invalid JSON body");
+    spec = parseAndValidateAppSpec(rawText);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid app spec";
+    return jsonError(c, 400, message);
   }
 
   // Size check
@@ -1323,16 +1335,9 @@ app.post("/v1/apps", async (c: AppContext) => {
     return jsonError(c, 413, `App spec too large. Maximum size is ${MAX_APP_SPEC_SIZE} bytes`);
   }
 
-  // Basic structural validation
-  if (typeof spec !== "object" || spec === null || Array.isArray(spec)) {
-    return jsonError(c, 400, "Spec must be an object");
-  }
-  const specObj = spec as Record<string, unknown>;
-  if (!specObj.routes || typeof specObj.routes !== "object") {
-    return jsonError(c, 400, "Spec must have a 'routes' object");
-  }
-
-  const title = c.req.header("X-Artifact-Title") ?? (specObj.metadata as Record<string, unknown>)?.title as string | undefined;
+  const title =
+    c.req.header("X-Artifact-Title") ??
+    (typeof spec.metadata?.title === "string" ? spec.metadata.title : undefined);
   const appId = generateAppId();
   const expiresAt = auth.plan === "free" ? Date.now() + FREE_TIER_TTL_MS : undefined;
 
@@ -1349,7 +1354,7 @@ app.post("/v1/apps", async (c: AppContext) => {
       },
     );
 
-    const routes = Object.keys(specObj.routes as Record<string, unknown>);
+    const routes = Object.keys(spec.routes);
 
     await trackHttpEvent(c, {
       type: "app_created",
@@ -1464,11 +1469,12 @@ app.put("/v1/apps/:id", async (c: AppContext) => {
     return jsonError(c, 400, "Request body must not be empty");
   }
 
-  let spec: unknown;
+  let spec: ReturnType<typeof validateAppSpec>;
   try {
-    spec = JSON.parse(rawText);
-  } catch {
-    return jsonError(c, 400, "Invalid JSON body");
+    spec = parseAndValidateAppSpec(rawText);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid app spec";
+    return jsonError(c, 400, message);
   }
 
   const specBytes = new TextEncoder().encode(rawText);
@@ -1476,15 +1482,9 @@ app.put("/v1/apps/:id", async (c: AppContext) => {
     return jsonError(c, 413, `App spec too large. Maximum size is ${MAX_APP_SPEC_SIZE} bytes`);
   }
 
-  if (typeof spec !== "object" || spec === null || Array.isArray(spec)) {
-    return jsonError(c, 400, "Spec must be an object");
-  }
-  const specObj = spec as Record<string, unknown>;
-  if (!specObj.routes || typeof specObj.routes !== "object") {
-    return jsonError(c, 400, "Spec must have a 'routes' object");
-  }
-
-  const title = c.req.header("X-Artifact-Title") ?? (specObj.metadata as Record<string, unknown>)?.title as string | undefined;
+  const title =
+    c.req.header("X-Artifact-Title") ??
+    (typeof spec.metadata?.title === "string" ? spec.metadata.title : undefined);
 
   try {
     await c.env.runMutation(internal.apps.updateApp, {
