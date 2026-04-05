@@ -4,10 +4,11 @@ Agent-facing guide for `mysite-artifact`.
 
 ## Project Overview
 
-`mysite-artifact` is an API-first hosting service for four workspace asset types:
+`mysite-artifact` is an API-first hosting service for five workspace asset types:
 - HTML artifacts served at `/a/:id`
 - routed app specs served at `/app/:id`
 - uploaded images served at `/i/:id`
+- raw CSV files served at `/c/:id`
 - reusable JSON datasets served at `/d/:workspaceId/:name.json`
 
 The stack is:
@@ -28,7 +29,7 @@ Convex agent skills for common tasks can be installed by running `npx convex ai-
 
 Use these repo-specific conventions:
 - Add schema changes in [`convex/schema.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/schema.ts).
-- Put asset/business logic in focused Convex modules like [`convex/artifacts.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/artifacts.ts), [`convex/apps.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/apps.ts), [`convex/images.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/images.ts), and [`convex/datasets.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/datasets.ts).
+- Put asset/business logic in focused Convex modules like [`convex/artifacts.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/artifacts.ts), [`convex/apps.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/apps.ts), [`convex/images.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/images.ts), [`convex/csvFiles.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/csvFiles.ts), and [`convex/datasets.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/datasets.ts).
 - Put REST and public-serving routes in [`convex/http.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/http.ts).
 - Regenerate Convex bindings after adding or renaming modules with `bunx convex codegen`.
 

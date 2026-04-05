@@ -8,7 +8,7 @@ import { TrackedCodeBlock } from "@/components/TrackedCodeBlock";
 export const metadata: Metadata = {
   title: "API Documentation",
   description:
-    "Complete REST API reference for my-site.io. Upload images, publish HTML artifacts, store reusable JSON datasets, and create routed NextAppSpec apps with stable public URLs.",
+    "Complete REST API reference for my-site.io. Upload images, host raw CSV files, publish HTML artifacts, store reusable JSON datasets, and create routed NextAppSpec apps with stable public URLs.",
   alternates: { canonical: "https://my-site.io/docs" },
 };
 
@@ -182,6 +182,99 @@ const IMAGE_ENDPOINTS: Endpoint[] = [
   "id": "img12345",
   "deleted": true
 }`,
+  },
+];
+
+const CSV_FILE_ENDPOINTS: Endpoint[] = [
+  {
+    method: "POST",
+    path: "/v1/csv-files",
+    id: "create-csv-file",
+    title: "Create CSV File",
+    description:
+      "Store a raw CSV payload exactly as sent and receive a stable public CSV URL.",
+    curlExample: `curl -X POST ${API}/v1/csv-files \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
+  -H "Content-Type: text/csv" \\
+  -H "X-CSV-Title: Inventory Export" \\
+  --data-binary $'sku,stock\\nstarter,12\\npro,4\\n'`,
+    responseExample: `{
+  "id": "csv12345",
+  "url": "${API}/c/csv12345",
+  "contentType": "text/csv",
+  "size": 28
+}`,
+    notes:
+      "CSV files are opaque text in v1. They are ideal when browser code or spreadsheet tooling expects flat rows instead of JSON.",
+  },
+  {
+    method: "GET",
+    path: "/v1/csv-files",
+    id: "list-csv-files",
+    title: "List CSV Files",
+    description:
+      "Retrieve your hosted CSV files and their stable public URLs.",
+    curlExample: `curl ${API}/v1/csv-files \\
+  -H "Authorization: Bearer your_artifact_api_key"`,
+    responseExample: `[
+  {
+    "id": "csv12345",
+    "title": "Inventory Export",
+    "url": "${API}/c/csv12345",
+    "contentType": "text/csv",
+    "size": 28,
+    "createdAt": 1710900000000,
+    "updatedAt": 1710900000000
+  }
+]`,
+  },
+  {
+    method: "PUT",
+    path: "/v1/csv-files/:id",
+    id: "update-csv-file",
+    title: "Update CSV File",
+    description:
+      "Replace the raw CSV contents for an existing file. The public URL stays the same.",
+    curlExample: `curl -X PUT ${API}/v1/csv-files/csv12345 \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
+  -H "Content-Type: text/csv" \\
+  -H "X-CSV-Title: Inventory Export v2" \\
+  --data-binary $'sku,stock\\nstarter,10\\npro,6\\n'`,
+    responseExample: `{
+  "id": "csv12345",
+  "url": "${API}/c/csv12345",
+  "contentType": "text/csv",
+  "size": 28,
+  "updated": true
+}`,
+  },
+  {
+    method: "DELETE",
+    path: "/v1/csv-files/:id",
+    id: "delete-csv-file",
+    title: "Delete CSV File",
+    description:
+      "Soft-delete a CSV file. The public CSV URL will return 404 after deletion.",
+    curlExample: `curl -X DELETE ${API}/v1/csv-files/csv12345 \\
+  -H "Authorization: Bearer your_artifact_api_key"`,
+    responseExample: `{
+  "id": "csv12345",
+  "deleted": true
+}`,
+  },
+  {
+    method: "GET",
+    path: "/c/:id",
+    id: "read-csv-file",
+    title: "Read CSV File",
+    description:
+      "Read a hosted CSV file as public text/csv. This endpoint is meant for runtime fetches from hosted apps and HTML artifacts.",
+    curlExample: `curl ${API}/c/csv12345`,
+    responseExample: `sku,stock
+starter,10
+pro,6`,
+    notes:
+      "Public reads return text/csv with permissive CORS headers, so browser code running on hosted apps can fetch CSV text directly.",
   },
 ];
 
@@ -536,6 +629,7 @@ const TOC_GROUPS: TocGroup[] = [
   { id: "skill-reference", label: "Skill Reference (for Agents)" },
   { id: "artifacts", label: "Artifacts", endpoints: ARTIFACT_ENDPOINTS },
   { id: "images", label: "Images", endpoints: IMAGE_ENDPOINTS },
+  { id: "csv-files", label: "CSV Files", endpoints: CSV_FILE_ENDPOINTS },
   { id: "datasets", label: "Datasets", endpoints: DATASET_ENDPOINTS },
   { id: "json-render", label: "JSON Render — Structured Input" },
   { id: "apps-api", label: "Multi-Page Apps", endpoints: APP_ENDPOINTS },
@@ -633,7 +727,7 @@ export default function DocsPage() {
         </h1>
         <p className="text-site-text-muted mb-10">
           Everything you need to upload images, publish HTML artifacts, store
-          reusable datasets, and create routed apps via the my-site.io REST API.
+          raw CSV files, store reusable datasets, and create routed apps via the my-site.io REST API.
         </p>
 
         {/* Table of Contents */}
@@ -793,6 +887,10 @@ X-Run-Id: run_abc123`}
             <Code>X-Artifact-Title</Code> sets a display name for the artifact
             shown in your dashboard. Supported on POST and PUT.
           </p>
+          <p className="text-sm text-site-text-dim mt-2">
+            <Code>X-CSV-Title</Code> sets a display name for hosted CSV files
+            on POST and PUT.
+          </p>
         </section>
 
         <hr className="border-site-border mb-12" />
@@ -800,7 +898,48 @@ X-Run-Id: run_abc123`}
         {/* Endpoints */}
         <EndpointGroup id="artifacts" label="Artifacts" endpoints={ARTIFACT_ENDPOINTS} />
         <EndpointGroup id="images" label="Images" endpoints={IMAGE_ENDPOINTS} />
+        <EndpointGroup id="csv-files" label="CSV Files" endpoints={CSV_FILE_ENDPOINTS} />
         <EndpointGroup id="datasets" label="Datasets" endpoints={DATASET_ENDPOINTS} />
+
+        <hr className="border-site-border my-12" />
+
+        {/* Using CSV Files */}
+        <section className="mb-12">
+          <h2 className="text-2xl font-bold text-site-text mb-4">
+            Using CSV Files in Apps and Artifacts
+          </h2>
+          <p className="text-site-text-muted mb-4">
+            CSV files are designed for flat table data that should stay in raw{" "}
+            <code className="text-sm">text/csv</code> form. Browser code can
+            fetch the public URL and parse the text however it likes.
+          </p>
+
+          <TrackedCodeBlock
+            copyText={`const csv = await fetch("${API}/c/csv12345").then((r) => r.text());`}
+            eventProperties={{ endpoint: "csv-runtime", method: "FETCH" }}
+          >
+            {`const csv = await fetch("${API}/c/csv12345").then((r) => r.text());`}
+          </TrackedCodeBlock>
+
+          <TrackedCodeBlock
+            copyText={`<script>
+async function main() {
+  const csv = await fetch("${API}/c/csv12345").then((r) => r.text());
+  document.getElementById("app").textContent = csv;
+}
+main();
+</script>`}
+            eventProperties={{ endpoint: "csv-artifact", method: "FETCH" }}
+          >
+            {`<script>
+async function main() {
+  const csv = await fetch("${API}/c/csv12345").then((r) => r.text());
+  document.getElementById("app").textContent = csv;
+}
+main();
+</script>`}
+          </TrackedCodeBlock>
+        </section>
 
         <hr className="border-site-border my-12" />
 

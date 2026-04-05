@@ -7,7 +7,7 @@ export function skillPrompt(siteUrl: string, appUrl: string): string {
   return `# my-site.io — API Skill Reference
 
 You have access to the my-site.io REST API. It lets you publish HTML pages,
-upload images, store JSON datasets, and create multi-page apps — all via
+upload images, host raw CSV files, store JSON datasets, and create multi-page apps — all via
 simple HTTP calls. Every created resource gets a stable public URL.
 
 Base URL: ${siteUrl}
@@ -75,7 +75,27 @@ Example:
 
 Response: { "id": "img12345", "url": "${siteUrl}/i/img12345", "contentType": "image/png", "size": 182734 }
 
-### 3. Datasets
+### 3. CSV Files
+Host raw spreadsheet-style data exactly as sent and fetch it from browser code.
+
+POST   /v1/csv-files          — Create (Content-Type: text/csv)
+GET    /v1/csv-files          — List your CSV files
+PUT    /v1/csv-files/:id      — Replace CSV contents
+DELETE /v1/csv-files/:id      — Soft-delete
+
+Public read (no auth, CORS enabled):
+  GET ${siteUrl}/c/:id
+
+Example:
+  curl -X POST ${siteUrl}/v1/csv-files \\
+    -H "Authorization: Bearer $API_KEY" \\
+    -H "Content-Type: text/csv" \\
+    -H "X-CSV-Title: Inventory Export" \\
+    --data-binary $'sku,stock\\nA1,10\\nB4,2\\n'
+
+Then fetch from your HTML: fetch("${siteUrl}/c/abc12345").then((r) => r.text())
+
+### 4. Datasets
 Store JSON data that artifacts and apps can fetch at runtime via public URLs.
 
 POST   /v1/datasets           — Create (Content-Type: application/json, body: { name, title?, data })
@@ -94,7 +114,7 @@ Example:
 
 Then fetch from your HTML: fetch("${siteUrl}/d/ws_abc123/inventory.json")
 
-### 4. Multi-page Apps
+### 5. Multi-page Apps
 Host routed applications with layouts, metadata, and 36 built-in shadcn/ui
 components (Card, Table, Button, Tabs, Heading, etc.). Apps are defined by
 a NextAppSpec JSON structure.
@@ -106,7 +126,7 @@ DELETE /v1/apps/:id            — Soft-delete
 
 App URLs: ${appUrl}/app/:id
 
-### 5. JSON Render (structured input for artifacts)
+### 6. JSON Render (structured input for artifacts)
 Instead of raw HTML, POST a JSON spec to /v1/artifacts with Content-Type:
 application/json. The spec uses a flat element tree with ID-based references:
 
@@ -140,11 +160,12 @@ spec → POST it to /v1/artifacts or /v1/apps.
 ## Introspection
 
 GET /v1/whoami — Returns workspace ID, status, plan, and allowed operations
-GET /v1/usage  — Returns current counts vs. limits (artifacts, images, apps)
+GET /v1/usage  — Returns current counts vs. limits (artifacts, images, CSV files, apps)
 
 ## Optional Headers
 
-X-Artifact-Title: <name>     — Display name shown in the dashboard (POST/PUT)
+X-Artifact-Title: <name>     — Display name shown in the dashboard (POST/PUT artifacts)
+X-CSV-Title: <name>          — Display name shown in the dashboard (POST/PUT csv files)
 X-Client-Name: <name>        — Your agent/SDK name (analytics)
 X-Client-Version: <version>  — Your agent/SDK version (analytics)
 X-Run-Id: <id>               — Trace ID for debugging (analytics)
@@ -179,9 +200,10 @@ All errors return JSON: { "error": "description" }
 
 1. POST /v1/workspaces → get API key
 2. POST /v1/images → upload any images you need
-3. POST /v1/artifacts (text/html or application/json) → publish a page
+3. POST /v1/csv-files or /v1/datasets → host runtime data when needed
+4. POST /v1/artifacts (text/html or application/json) → publish a page
    OR POST /v1/apps → publish a multi-page app
-4. PUT /v1/artifacts/:id or /v1/apps/:id → iterate on the content
-5. GET /v1/usage → check remaining quota
+5. PUT /v1/artifacts/:id, /v1/csv-files/:id, /v1/datasets/:name, or /v1/apps/:id → iterate on the content
+6. GET /v1/usage → check remaining quota
 `;
 }

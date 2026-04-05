@@ -1,19 +1,21 @@
 # mysite-artifact
 
-One-request hosting for agents, apps, images, and datasets.
+One-request hosting for agents, apps, images, CSV files, and datasets.
 
-`mysite-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, publish a routed app spec, or store a reusable JSON dataset in one request, get back a live public URL, and manage everything from a small authenticated dashboard.
+`mysite-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, host a raw CSV file, publish a routed app spec, or store a reusable JSON dataset in one request, get back a live public URL, and manage everything from a small authenticated dashboard.
 
 ## Features
 
 - **Artifact hosting**: `POST /v1/artifacts` with raw HTML or JSON spec, get a public URL back instantly
 - **Image hosting**: `POST /v1/images` with a PNG, JPEG, WebP, GIF, or AVIF file, get a stable public image URL back instantly
+- **Raw CSV hosting** (new): `POST /v1/csv-files` with `text/csv`, get a stable public CSV URL back instantly
 - **Multi-page app hosting** (new): `POST /v1/apps` with a NextAppSpec (routes, layouts, metadata), served via SSR with 36 shadcn/ui components
 - **Workspace dataset hosting** (new): `POST /v1/datasets` with a JSON object or array, get a stable public `.json` URL back instantly
 - **Asset-first app composition**: upload images once, then reuse those returned `/i/:id` URLs inside artifacts and hosted apps
+- **Spreadsheet-friendly composition**: host raw CSV once, then fetch the returned `/c/:id` URLs from hosted apps and HTML artifacts
 - **Data-first app composition**: create workspace datasets once, then fetch those returned `/d/:workspaceId/:name.json` URLs from hosted apps and HTML artifacts
 - **AI integration**: `GET /v1/catalog/*` covers single-page artifact specs, and `GET /v1/apps/catalog/*` covers multi-page `NextAppSpec` generation for LLMs
-- GitHub OAuth, API key auth, REST CRUD for artifacts, apps, images, and datasets
+- GitHub OAuth, API key auth, REST CRUD for artifacts, apps, images, CSV files, and datasets
 - safety controls: payload limits, per-key and per-IP rate limiting, sandboxed headers, soft delete, abuse reporting
 - Stripe billing (free/pro), PostHog analytics
 - 300+ tests with Vitest + TypeScript + Next build checks
@@ -53,6 +55,15 @@ One-request hosting for agents, apps, images, and datasets.
 - `GET /i/:id` serves the stored image bytes with the original content type.
 - Uploaded image URLs can be reused inside artifact HTML and app `Image` components.
 
+### CSV Files (raw text/csv assets)
+
+- `POST /v1/csv-files` stores raw CSV text exactly as sent and returns a stable public CSV URL.
+- `GET /v1/csv-files` lists the caller's active CSV files and their public URLs.
+- `PUT /v1/csv-files/:id` replaces an existing CSV file without changing its public URL.
+- `DELETE /v1/csv-files/:id` soft-deletes a CSV file.
+- `GET /c/:id` serves the stored file as `text/csv` with permissive CORS headers.
+- CSV files are ideal when browser code or spreadsheet tooling expects flat table text rather than JSON.
+
 ### Datasets (workspace JSON assets)
 
 - `POST /v1/datasets` creates a reusable workspace dataset from a JSON object or array.
@@ -71,6 +82,7 @@ One-request hosting for agents, apps, images, and datasets.
 - Apps served at `/app/:id` with per-route SSR and metadata.
 - Apps can define per-app shadcn-style `theme` tokens and reference uploaded image URLs directly.
 - Apps can fetch workspace dataset URLs directly for live content and table-like data.
+- Apps and artifacts can also fetch raw CSV files and parse them client-side when a flat tabular format is preferable.
 
 ### AI catalog endpoints
 
@@ -229,6 +241,26 @@ Successful image uploads return JSON like:
   "contentType": "image/png",
   "size": 182734
 }
+```
+
+Host a raw CSV file and fetch it from HTML:
+
+```bash
+curl -X POST https://<your-deployment>.convex.site/v1/csv-files \
+  -H "Authorization: Bearer your_artifact_api_key" \
+  -H "Content-Type: text/csv" \
+  -H "X-CSV-Title: Inventory Export" \
+  --data-binary $'sku,stock\nstarter,12\npro,4\n'
+```
+
+```html
+<script>
+async function main() {
+  const csv = await fetch("https://<your-deployment>.convex.site/c/abc12345").then((r) => r.text());
+  console.log(csv);
+}
+main();
+</script>
 ```
 
 Create a reusable dataset for hosted apps and artifacts:
