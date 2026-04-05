@@ -4,19 +4,13 @@ You have access to the my-site.io REST API. It lets you publish HTML pages,
 upload images, host raw CSV files, store JSON datasets, and create multi-page apps — all via
 simple HTTP calls. Every created resource gets a stable public URL.
 
-Base URLs:
-- Dev: https://helpful-cobra-361.convex.site
-- Prod: https://adjoining-bison-868.convex.site
-
-Pick one environment and keep every related URL in that same environment.
-If you upload an HTML artifact to dev, its runtime CSV or JSON fetches should
-also point at dev-hosted URLs.
+Base URL: https://adjoining-bison-868.convex.site
 
 ## Quick start
 
 1. Call POST /v1/workspaces (no auth required) to get an API key instantly:
 
-  curl -X POST https://helpful-cobra-361.convex.site/v1/workspaces
+  curl -X POST https://adjoining-bison-868.convex.site/v1/workspaces
 
    Response:
    {
@@ -53,12 +47,12 @@ GET    /v1/artifacts         — List your artifacts
 DELETE /v1/artifacts/:id     — Soft-delete
 
 Example:
-  curl -X POST https://helpful-cobra-361.convex.site/v1/artifacts \
+  curl -X POST https://adjoining-bison-868.convex.site/v1/artifacts \
     -H "Authorization: Bearer $API_KEY" \
     -H "Content-Type: text/html" \
     -d '<html><body><h1>Hello</h1></body></html>'
 
-Response: { "id": "abc123", "url": "https://helpful-cobra-361.convex.site/a/abc123" }
+Response: { "id": "abc123", "url": "https://adjoining-bison-868.convex.site/a/abc123" }
 
 ### 2. Images
 Upload images and get stable public URLs to use in artifacts or apps.
@@ -68,12 +62,12 @@ GET    /v1/images             — List your images
 DELETE /v1/images/:id         — Delete
 
 Example:
-  curl -X POST https://helpful-cobra-361.convex.site/v1/images \
+  curl -X POST https://adjoining-bison-868.convex.site/v1/images \
     -H "Authorization: Bearer $API_KEY" \
     -H "Content-Type: image/png" \
     --data-binary @./screenshot.png
 
-Response: { "id": "img12345", "url": "https://helpful-cobra-361.convex.site/i/img12345", "contentType": "image/png", "size": 182734 }
+Response: { "id": "img12345", "url": "https://adjoining-bison-868.convex.site/i/img12345", "contentType": "image/png", "size": 182734 }
 
 ### 3. CSV Files
 Host raw spreadsheet-style data exactly as sent and fetch it from browser code.
@@ -84,16 +78,16 @@ PUT    /v1/csv-files/:id      — Replace CSV contents
 DELETE /v1/csv-files/:id      — Soft-delete
 
 Public read (no auth, CORS enabled):
-  GET https://helpful-cobra-361.convex.site/c/:id
+  GET https://adjoining-bison-868.convex.site/c/:id
 
 Example:
-  curl -X POST https://helpful-cobra-361.convex.site/v1/csv-files \
+  curl -X POST https://adjoining-bison-868.convex.site/v1/csv-files \
     -H "Authorization: Bearer $API_KEY" \
     -H "Content-Type: text/csv" \
     -H "X-CSV-Title: Inventory Export" \
     --data-binary $'sku,stock\nA1,10\nB4,2\n'
 
-Then fetch from your HTML: fetch("https://helpful-cobra-361.convex.site/c/abc12345").then((r) => r.text())
+Then fetch from your HTML: fetch("https://adjoining-bison-868.convex.site/c/abc12345").then((r) => r.text())
 
 ### CSV + HTML deployment checklist
 
@@ -118,14 +112,9 @@ Important lessons from real deployments:
 - If the page should "use the CSV", make that dependency explicit in code. For
   example, fetch the hosted CSV and either render charts/tables from it or show
   a visible runtime status line that proves the CSV was loaded successfully.
-- If POST /v1/csv-files returns `404 Not Found` on the dev deployment, the dev
-  backend is stale and does not have the CSV feature yet. Push the backend to
-  the dev Convex deployment first. In this repo, the reliable command is:
-
-    bunx convex dev --once --env-file .env.local
-
-  `bunx convex deploy` targets prod in this project, so it will not update the
-  dev deployment unless you explicitly use the dev workflow.
+- Keep the entire deployment on the public environment. If you upload an HTML
+  artifact to the production API, its runtime CSV or JSON fetches should also
+  point at production-hosted URLs.
 - Prefer a complete HTML document (`<html>`, `<head>`, `<body>`) and keep
   browser code fetch-friendly. Hosted pages run over `https:` rather than
   `file:`, so local-file assumptions should be removed or guarded carefully.
@@ -142,15 +131,15 @@ PUT    /v1/datasets/:name      — Update data (body: { title?, data })
 DELETE /v1/datasets/:name      — Soft-delete
 
 Public read (no auth, CORS enabled):
-  GET https://helpful-cobra-361.convex.site/d/:workspaceId/:name.json
+  GET https://adjoining-bison-868.convex.site/d/:workspaceId/:name.json
 
 Example:
-  curl -X POST https://helpful-cobra-361.convex.site/v1/datasets \
+  curl -X POST https://adjoining-bison-868.convex.site/v1/datasets \
     -H "Authorization: Bearer $API_KEY" \
     -H "Content-Type: application/json" \
     -d '{ "name": "inventory", "data": [{ "sku": "A1", "stock": 10 }] }'
 
-Then fetch from your HTML: fetch("https://helpful-cobra-361.convex.site/d/ws_abc123/inventory.json")
+Then fetch from your HTML: fetch("https://adjoining-bison-868.convex.site/d/ws_abc123/inventory.json")
 
 ### 5. Multi-page Apps
 Host routed applications with layouts, metadata, and 36 built-in shadcn/ui
