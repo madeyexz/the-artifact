@@ -1,0 +1,187 @@
+/**
+ * Plain-text skill prompt returned by GET /v1/skill.
+ * Gives AI agents a complete picture of the my-site.io API surface.
+ */
+
+export function skillPrompt(siteUrl: string, appUrl: string): string {
+  return `# my-site.io — API Skill Reference
+
+You have access to the my-site.io REST API. It lets you publish HTML pages,
+upload images, store JSON datasets, and create multi-page apps — all via
+simple HTTP calls. Every created resource gets a stable public URL.
+
+Base URL: ${siteUrl}
+
+## Quick start
+
+1. Call POST /v1/workspaces (no auth required) to get an API key instantly:
+
+   curl -X POST ${siteUrl}/v1/workspaces
+
+   Response:
+   {
+     "workspaceId": "ws_abc123",
+     "apiKey": "artifact_...",
+     "claimUrl": "${appUrl}/claim?workspaceId=ws_abc123&token=...",
+     "workspaceStatus": "unclaimed"
+   }
+
+2. Use the returned apiKey as a Bearer token for all subsequent requests:
+
+   Authorization: Bearer artifact_...
+
+3. Optionally, a human can visit the claimUrl to sign in with GitHub and
+   claim the workspace, unlocking apps and persistent ownership.
+
+## Authentication
+
+All endpoints (except POST /v1/workspaces) require:
+
+   Authorization: Bearer <api_key>
+
+Keys are prefixed with "artifact_". Use GET /v1/whoami to verify your key
+and GET /v1/usage to check current limits and quota.
+
+## Capabilities
+
+### 1. HTML Artifacts
+Publish raw HTML and get a live public URL.
+
+POST   /v1/artifacts         — Create (Content-Type: text/html or application/json)
+PUT    /v1/artifacts/:id     — Update HTML (same URL)
+GET    /v1/artifacts         — List your artifacts
+DELETE /v1/artifacts/:id     — Soft-delete
+
+Example:
+  curl -X POST ${siteUrl}/v1/artifacts \\
+    -H "Authorization: Bearer $API_KEY" \\
+    -H "Content-Type: text/html" \\
+    -d '<html><body><h1>Hello</h1></body></html>'
+
+Response: { "id": "abc123", "url": "${siteUrl}/a/abc123" }
+
+### 2. Images
+Upload images and get stable public URLs to use in artifacts or apps.
+
+POST   /v1/images            — Upload (Content-Type: image/png, image/jpeg, image/webp, image/gif, image/avif)
+GET    /v1/images             — List your images
+DELETE /v1/images/:id         — Delete
+
+Example:
+  curl -X POST ${siteUrl}/v1/images \\
+    -H "Authorization: Bearer $API_KEY" \\
+    -H "Content-Type: image/png" \\
+    --data-binary @./screenshot.png
+
+Response: { "id": "img12345", "url": "${siteUrl}/i/img12345", "contentType": "image/png", "size": 182734 }
+
+### 3. Datasets
+Store JSON data that artifacts and apps can fetch at runtime via public URLs.
+
+POST   /v1/datasets           — Create (Content-Type: application/json, body: { name, title?, data })
+GET    /v1/datasets            — List your datasets
+PUT    /v1/datasets/:name      — Update data (body: { title?, data })
+DELETE /v1/datasets/:name      — Soft-delete
+
+Public read (no auth, CORS enabled):
+  GET ${siteUrl}/d/:workspaceId/:name.json
+
+Example:
+  curl -X POST ${siteUrl}/v1/datasets \\
+    -H "Authorization: Bearer $API_KEY" \\
+    -H "Content-Type: application/json" \\
+    -d '{ "name": "inventory", "data": [{ "sku": "A1", "stock": 10 }] }'
+
+Then fetch from your HTML: fetch("${siteUrl}/d/ws_abc123/inventory.json")
+
+### 4. Multi-page Apps
+Host routed applications with layouts, metadata, and 36 built-in shadcn/ui
+components (Card, Table, Button, Tabs, Heading, etc.). Apps are defined by
+a NextAppSpec JSON structure.
+
+POST   /v1/apps               — Create app (Content-Type: application/json)
+GET    /v1/apps                — List your apps
+PUT    /v1/apps/:id            — Update app spec (same URL)
+DELETE /v1/apps/:id            — Soft-delete
+
+App URLs: ${appUrl}/app/:id
+
+### 5. JSON Render (structured input for artifacts)
+Instead of raw HTML, POST a JSON spec to /v1/artifacts with Content-Type:
+application/json. The spec uses a flat element tree with ID-based references:
+
+{
+  "root": "page",
+  "meta": { "title": "My Page", "style": "body { margin: 0; }" },
+  "elements": {
+    "page": { "type": "div", "children": ["heading"] },
+    "heading": { "type": "h1", "text": "Hello World" }
+  }
+}
+
+Element fields: type (tag name), props (attributes), children (element IDs),
+text (content). Security: script, iframe, object tags are blocked.
+
+## AI Integration — Catalog Endpoints
+
+Use these to generate valid specs programmatically:
+
+GET /v1/catalog/prompt          — System prompt for single-page JSON Render specs
+GET /v1/catalog/schema          — JSON Schema (add ?strict=true for structured output)
+GET /v1/catalog/components      — Available component types
+
+GET /v1/apps/catalog/prompt     — System prompt for multi-page NextAppSpec apps
+GET /v1/apps/catalog/schema     — JSON Schema for NextAppSpec
+GET /v1/apps/catalog/components — Available app component types (includes Slot layout primitive)
+
+Workflow: fetch the prompt → use it as your LLM system message → generate a
+spec → POST it to /v1/artifacts or /v1/apps.
+
+## Introspection
+
+GET /v1/whoami — Returns workspace ID, status, plan, and allowed operations
+GET /v1/usage  — Returns current counts vs. limits (artifacts, images, apps)
+
+## Optional Headers
+
+X-Artifact-Title: <name>     — Display name shown in the dashboard (POST/PUT)
+X-Client-Name: <name>        — Your agent/SDK name (analytics)
+X-Client-Version: <version>  — Your agent/SDK version (analytics)
+X-Run-Id: <id>               — Trace ID for debugging (analytics)
+
+## Limits
+
+Unclaimed workspaces:
+- 3 active artifacts + apps total
+- 3 active images
+- 24-hour artifact expiry
+- Workspace expires after 7 days if unclaimed
+
+Claimed (free) workspaces:
+- 3 active artifacts + apps total
+- 24-hour artifact expiry
+- No workspace expiry
+
+Pro plan:
+- Higher limits, no expiry
+
+## Error Responses
+
+All errors return JSON: { "error": "description" }
+
+401 — Missing/invalid Authorization header
+402 — Free tier limit reached (upgrade to Pro)
+413 — Payload too large (max 5 MB)
+415 — Unsupported Content-Type
+429 — Rate limited (check Retry-After header)
+
+## Typical Agent Workflow
+
+1. POST /v1/workspaces → get API key
+2. POST /v1/images → upload any images you need
+3. POST /v1/artifacts (text/html or application/json) → publish a page
+   OR POST /v1/apps → publish a multi-page app
+4. PUT /v1/artifacts/:id or /v1/apps/:id → iterate on the content
+5. GET /v1/usage → check remaining quota
+`;
+}

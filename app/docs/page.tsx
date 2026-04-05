@@ -533,6 +533,7 @@ type TocGroup = {
 
 const TOC_GROUPS: TocGroup[] = [
   { id: "authentication", label: "Authentication" },
+  { id: "skill-reference", label: "Skill Reference (for Agents)" },
   { id: "artifacts", label: "Artifacts", endpoints: ARTIFACT_ENDPOINTS },
   { id: "images", label: "Images", endpoints: IMAGE_ENDPOINTS },
   { id: "datasets", label: "Datasets", endpoints: DATASET_ENDPOINTS },
@@ -739,6 +740,31 @@ export default function DocsPage() {
             secret. Use <Code>GET /v1/whoami</Code> and{" "}
             <Code>GET /v1/usage</Code> to inspect the workspace tied to the
             current key.
+          </p>
+        </section>
+
+        <hr className="border-site-border mb-12" />
+
+        {/* Skill Reference */}
+        <section id="skill-reference" className="mb-12 scroll-mt-8">
+          <h2 className="text-2xl font-bold text-site-text mb-4">
+            Skill Reference (for Agents)
+          </h2>
+          <p className="text-site-text-muted mb-4">
+            Fetch the complete API reference as plain text — designed to be
+            included in an AI agent&apos;s system prompt or tool context. No
+            authentication required.
+          </p>
+          <TrackedCodeBlock
+            copyText={`curl ${API}/v1/skill`}
+            eventProperties={{ endpoint: "/v1/skill", method: "GET" }}
+          >
+            {`curl ${API}/v1/skill`}
+          </TrackedCodeBlock>
+          <p className="text-sm text-site-text-dim mt-3">
+            Returns <Code>text/plain</Code> covering workspace bootstrap,
+            all endpoints, catalog integration, limits, and a typical agent
+            workflow. Give this to your agent so it knows everything it can do.
           </p>
         </section>
 

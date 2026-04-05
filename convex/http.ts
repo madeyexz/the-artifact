@@ -24,6 +24,7 @@ import {
 } from "./analytics";
 import { renderSpec } from "./jsonRender";
 import { catalog, catalogPrompt, catalogJsonSchema } from "./catalog";
+import { skillPrompt } from "./skillPrompt";
 import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
@@ -3132,6 +3133,30 @@ app.delete("/v1/apps/:id", async (c: AppContext) => {
     }
     throw error;
   }
+});
+
+// ==========================================================================
+// Skill prompt — full API surface reference for AI agents
+// ==========================================================================
+
+// --- GET /v1/skill — plain-text API skill reference for agents ---
+app.get("/v1/skill", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+
+  const siteUrl = process.env.CONVEX_SITE_URL || "";
+  const frontendUrl = getFrontendUrl();
+
+  const prompt = skillPrompt(siteUrl, frontendUrl);
+
+  await trackApiRequestCompleted(c, {
+    route: "/v1/skill",
+    requestId,
+    startedAt,
+    statusCode: 200,
+  });
+
+  return c.text(prompt, 200);
 });
 
 // ==========================================================================
