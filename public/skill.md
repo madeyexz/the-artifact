@@ -4,13 +4,19 @@ You have access to the my-site.io REST API. It lets you publish HTML pages,
 upload images, host raw CSV files, store JSON datasets, and create multi-page apps — all via
 simple HTTP calls. Every created resource gets a stable public URL.
 
-Base URL: https://helpful-cobra-361.convex.site
+Base URLs:
+- Dev: https://helpful-cobra-361.convex.site
+- Prod: https://adjoining-bison-868.convex.site
+
+Pick one environment and keep every related URL in that same environment.
+If you upload an HTML artifact to dev, its runtime CSV or JSON fetches should
+also point at dev-hosted URLs.
 
 ## Quick start
 
 1. Call POST /v1/workspaces (no auth required) to get an API key instantly:
 
-   curl -X POST https://helpful-cobra-361.convex.site/v1/workspaces
+  curl -X POST https://helpful-cobra-361.convex.site/v1/workspaces
 
    Response:
    {
@@ -88,6 +94,44 @@ Example:
     --data-binary $'sku,stock\nA1,10\nB4,2\n'
 
 Then fetch from your HTML: fetch("https://helpful-cobra-361.convex.site/c/abc12345").then((r) => r.text())
+
+### CSV + HTML deployment checklist
+
+If an HTML page depends on CSV at runtime, follow this exact order:
+
+1. Upload the CSV first with POST /v1/csv-files.
+2. Capture the returned public CSV URL (`/c/:id`).
+3. Update the HTML so it fetches that hosted CSV URL, not a local file path like
+   `./data.csv`, `../file.csv`, or an absolute filesystem path.
+4. Upload the HTML artifact.
+5. Open the returned artifact URL and verify the page actually renders data.
+
+Important lessons from real deployments:
+
+- A successful artifact upload (`201 Created`) does not guarantee runtime success.
+  The HTML can still fail in the browser if it tries to fetch a missing relative
+  file. Always verify the public page after upload.
+- HTML artifacts are single hosted documents. They do not automatically bring
+  along sibling files from your laptop. A reference like
+  `fetch("./splitwise_transactions.csv")` will fail unless that URL also exists
+  on my-site.io.
+- If the page should "use the CSV", make that dependency explicit in code. For
+  example, fetch the hosted CSV and either render charts/tables from it or show
+  a visible runtime status line that proves the CSV was loaded successfully.
+- If POST /v1/csv-files returns `404 Not Found` on the dev deployment, the dev
+  backend is stale and does not have the CSV feature yet. Push the backend to
+  the dev Convex deployment first. In this repo, the reliable command is:
+
+    bunx convex dev --once --env-file .env.local
+
+  `bunx convex deploy` targets prod in this project, so it will not update the
+  dev deployment unless you explicitly use the dev workflow.
+- Prefer a complete HTML document (`<html>`, `<head>`, `<body>`) and keep
+  browser code fetch-friendly. Hosted pages run over `https:` rather than
+  `file:`, so local-file assumptions should be removed or guarded carefully.
+- Native CSV hosting is best for raw, flat spreadsheet data. If the page needs
+  nested structured data or frequent programmatic updates, consider JSON
+  datasets instead.
 
 ### 4. Datasets
 Store JSON data that artifacts and apps can fetch at runtime via public URLs.
