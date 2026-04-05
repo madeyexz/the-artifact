@@ -26,6 +26,23 @@ async function seedUser(
   return { userId, apiKey };
 }
 
+async function createCsvFile(
+  t: ReturnType<typeof convexTest>,
+  apiKey: string,
+  body: string,
+  title?: string,
+) {
+  return await t.fetch("/v1/csv-files", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "text/csv",
+      ...(title ? { "X-CSV-Title": title } : {}),
+    },
+    body,
+  });
+}
+
 describe("POST /v1/csv-files", () => {
   it("requires auth, requires text/csv, validates size, and creates a stable public URL", async () => {
     const t = convexTest(schema, modules);
@@ -95,5 +112,73 @@ describe("POST /v1/csv-files", () => {
     expect(stored?.title).toBe("Inventory Export");
     expect(stored?.content).toBe("sku,stock\nabc,12\nxyz,4\n");
     expect(stored?.byteSize).toBe(body.size);
+  });
+});
+
+describe("GET /v1/csv-files", () => {
+  it("lists CSV files only for the authenticated workspace", async () => {
+    const t = convexTest(schema, modules);
+    const first = await seedUser(t, {
+      email: "csv-one@example.com",
+      apiKey: `artifact_${"1".repeat(64)}`,
+    });
+    const second = await seedUser(t, {
+      email: "csv-two@example.com",
+      apiKey: `artifact_${"2".repeat(64)}`,
+    });
+
+    await createCsvFile(t, first.apiKey, "name,value\nfirst,1\n", "First CSV");
+    await createCsvFile(t, second.apiKey, "name,value\nsecond,2\n", "Second CSV");
+
+    const response = await t.fetch("/v1/csv-files", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${first.apiKey}` },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([
+      expect.objectContaining({
+        title: "First CSV",
+        contentType: "text/csv",
+      }),
+    ]);
+  });
+});
+
+describe("GET /c/:id", () => {
+  it("serves raw CSV with CORS headers and returns 404 for missing or deleted files", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const create = await createCsvFile(t, apiKey, "sku,stock\nabc,12\n", "Public CSV");
+    expect(create.status).toBe(201);
+    const created = await create.json();
+
+    const response = await t.fetch(created.url);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("sku,stock\nabc,12\n");
+    expect(response.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(response.headers.get("Cross-Origin-Resource-Policy")).toBe("cross-origin");
+
+    const missing = await t.fetch("/c/missing123");
+    expect(missing.status).toBe(404);
+
+    await t.run(async (ctx) => {
+      const file = await ctx.db
+        .query("csvFiles")
+        .withIndex("by_csvFileId", (q) => q.eq("csvFileId", created.id))
+        .unique();
+      if (!file) {
+        throw new Error("CSV file not found during test setup");
+      }
+      await ctx.db.patch(file._id, {
+        deletedAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    });
+
+    const deleted = await t.fetch(created.url);
+    expect(deleted.status).toBe(404);
   });
 });

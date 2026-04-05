@@ -841,6 +841,54 @@ const serveImage = async (c: AppContext) => {
 };
 app.get("/i/:id", serveImage);
 
+// --- GET /c/:id — Public CSV file serving ---
+app.get("/c/:id", async (c: AppContext) => {
+  const requestId = getRequestId(c);
+  const route = "/c/:id";
+  const csvFileId = c.req.param("id") as string;
+
+  const file = await c.env.runQuery(internal.csvFiles.getByCsvFileId, {
+    csvFileId,
+  });
+
+  if (!file || file.deletedAt) {
+    await trackHttpEvent(c, {
+      type: "csv_file_view_failed",
+      route,
+      requestId,
+      artifactId: csvFileId,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        status_code: 404,
+        failure_reason: file ? "deleted" : "not_found",
+      },
+    });
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  const byteSize = new TextEncoder().encode(file.content).byteLength;
+  await c.env.scheduler.runAfter(0, internal.csvFiles.recordCsvFileView, {
+    csvFileId,
+    csvSizeBytes: byteSize,
+  });
+
+  return new Response(file.content, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Length": String(byteSize),
+      "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+      "Access-Control-Allow-Origin": "*",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});
+
 // --- GET /d/:workspaceId/:name.json — Public dataset serving ---
 app.get("/d/:workspaceId/:name.json", async (c: AppContext) => {
   const requestId = getRequestId(c);
@@ -1806,6 +1854,58 @@ app.get("/v1/datasets", async (c: AppContext) => {
     statusCode: response.status,
     auth,
     metadata: { dataset_count: datasets.length },
+  });
+  return response;
+});
+
+// --- GET /v1/csv-files ---
+app.get("/v1/csv-files", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/csv-files";
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const files = await c.env.runQuery(internal.csvFiles.listWorkspaceCsvFiles, {
+    workspaceId: auth.workspaceDbId,
+  });
+
+  const response = c.json(
+    files.map((file) => ({
+      id: file.csvFileId,
+      title: file.title,
+      url: csvFileUrl(process.env.CONVEX_SITE_URL || "", file.csvFileId),
+      contentType: "text/csv",
+      size: file.byteSize,
+      createdAt: file.createdAt,
+      updatedAt: file.updatedAt,
+    })),
+    200,
+  );
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    metadata: { csv_file_count: files.length },
   });
   return response;
 });

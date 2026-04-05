@@ -1,5 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { mergeAnalyticsMetadata } from "./analytics";
 
 const CSV_FILE_ID_LENGTH = 8;
 const CSV_FILE_ID_CHARS =
@@ -47,5 +49,56 @@ export const getByCsvFileId = internalQuery({
       .query("csvFiles")
       .withIndex("by_csvFileId", (q) => q.eq("csvFileId", args.csvFileId))
       .unique();
+  },
+});
+
+export const listWorkspaceCsvFiles = internalQuery({
+  args: { workspaceId: v.id("workspaces") },
+  handler: async (ctx, args) => {
+    const files = await ctx.db
+      .query("csvFiles")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    return files
+      .filter((file) => !file.deletedAt)
+      .map((file) => ({
+        csvFileId: file.csvFileId,
+        title: file.title,
+        byteSize: file.byteSize,
+        createdAt: file.createdAt,
+        updatedAt: file.updatedAt,
+      }));
+  },
+});
+
+export const recordCsvFileView = internalMutation({
+  args: { csvFileId: v.string(), csvSizeBytes: v.number() },
+  handler: async (ctx, args) => {
+    const file = await ctx.db
+      .query("csvFiles")
+      .withIndex("by_csvFileId", (q) => q.eq("csvFileId", args.csvFileId))
+      .unique();
+
+    if (!file || file.deletedAt) {
+      return;
+    }
+
+    const now = Date.now();
+    await ctx.db.patch(file._id, {
+      viewCount: file.viewCount + 1,
+      lastViewedAt: now,
+    });
+
+    await ctx.runMutation(internal.events.trackEvent, {
+      type: "csv_file_viewed",
+      artifactId: args.csvFileId,
+      metadata: mergeAnalyticsMetadata({
+        source_surface: "public_csv_file",
+        actor_type: "anonymous_web",
+        request_bytes: args.csvSizeBytes,
+      }),
+      timestamp: now,
+    });
   },
 });
