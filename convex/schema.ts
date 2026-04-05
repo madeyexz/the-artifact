@@ -57,6 +57,14 @@ export const eventTypeValidator = v.union(
   v.literal("dataset_create_failed"),
   v.literal("dataset_update_failed"),
   v.literal("dataset_delete_failed"),
+  v.literal("csv_file_created"),
+  v.literal("csv_file_updated"),
+  v.literal("csv_file_deleted"),
+  v.literal("csv_file_viewed"),
+  v.literal("csv_file_view_failed"),
+  v.literal("csv_file_create_failed"),
+  v.literal("csv_file_update_failed"),
+  v.literal("csv_file_delete_failed"),
 );
 
 export default defineSchema({
@@ -205,6 +213,22 @@ export default defineSchema({
     .index("by_datasetId", ["datasetId"])
     .index("by_workspaceId", ["workspaceId"])
     .index("by_workspaceId_and_name", ["workspaceId", "name"]),
+
+  csvFiles: defineTable({
+    csvFileId: v.string(),
+    ownerId: v.optional(v.id("users")),
+    workspaceId: v.id("workspaces"),
+    title: v.optional(v.string()),
+    content: v.string(),
+    byteSize: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    deletedAt: v.optional(v.number()),
+    viewCount: v.number(),
+    lastViewedAt: v.optional(v.number()),
+  })
+    .index("by_csvFileId", ["csvFileId"])
+    .index("by_workspaceId", ["workspaceId"]),
 
   events: defineTable({
     type: eventTypeValidator,

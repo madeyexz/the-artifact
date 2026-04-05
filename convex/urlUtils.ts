@@ -31,3 +31,8 @@ export function datasetUrl(
 ): string {
   return `${siteUrl}/d/${encodeURIComponent(workspaceId)}/${encodeURIComponent(name)}.json`;
 }
+
+/** Build a stable public CSV file URL. */
+export function csvFileUrl(siteUrl: string, csvFileId: string): string {
+  return `${siteUrl}/c/${encodeURIComponent(csvFileId)}`;
+}

@@ -13,6 +13,7 @@ import {
   FREE_TIER_TTL_MS,
 } from "./artifacts";
 import { generateAppId, MAX_APP_SPEC_SIZE } from "./apps";
+import { generateCsvFileId, MAX_CSV_FILE_SIZE } from "./csvFiles";
 import { generateDatasetId, MAX_DATASET_PAYLOAD_SIZE } from "./datasets";
 import { generateImageId, MAX_IMAGE_PAYLOAD_SIZE } from "./images";
 import {
@@ -29,7 +30,7 @@ import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
-import { artifactUrl, datasetUrl, imageUrl } from "./urlUtils";
+import { artifactUrl, csvFileUrl, datasetUrl, imageUrl } from "./urlUtils";
 import {
   appCatalogJsonSchema,
   appCatalogPrompt,
@@ -113,6 +114,11 @@ function isHtmlContentType(ct: string | undefined): boolean {
 /** Check whether the Content-Type is application/json. */
 function isJsonContentType(ct: string | undefined): boolean {
   return !!ct && ct.toLowerCase().startsWith("application/json");
+}
+
+/** Check whether the Content-Type is text/csv. */
+function isCsvContentType(ct: string | undefined): boolean {
+  return !!ct && ct.toLowerCase().startsWith("text/csv");
 }
 
 function parseAndValidateAppSpec(rawText: string): ReturnType<typeof validateAppSpec> {
@@ -2000,6 +2006,95 @@ app.delete("/v1/datasets/:name", async (c: AppContext) => {
     startedAt,
     statusCode: response.status,
     auth,
+  });
+  return response;
+});
+
+// --- POST /v1/csv-files ---
+app.post("/v1/csv-files", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/csv-files";
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
+  const contentType = c.req.header("Content-Type");
+  if (!isCsvContentType(contentType)) {
+    return jsonError(c, 415, "Content-Type must be text/csv");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const rawText = await c.req.text();
+  if (!rawText || rawText.trim().length === 0) {
+    return jsonError(c, 400, "Request body must not be empty");
+  }
+
+  const byteSize = new TextEncoder().encode(rawText).byteLength;
+  if (byteSize > MAX_CSV_FILE_SIZE) {
+    return jsonError(
+      c,
+      413,
+      `CSV payload too large. Maximum size is ${MAX_CSV_FILE_SIZE} bytes`,
+    );
+  }
+
+  const csvFileId = generateCsvFileId();
+  const title = c.req.header("X-CSV-Title") || undefined;
+
+  await c.env.runMutation(internal.csvFiles.createCsvFile, {
+    csvFileId,
+    ownerId: auth.userId,
+    workspaceId: auth.workspaceDbId,
+    title,
+    content: rawText,
+    byteSize,
+  });
+
+  await trackHttpEvent(c, {
+    type: "csv_file_created",
+    route,
+    requestId,
+    auth,
+    artifactId: csvFileId,
+    metadata: {
+      content_type: "text/csv",
+      request_bytes: byteSize,
+    },
+  });
+
+  const response = c.json(
+    {
+      id: csvFileId,
+      url: csvFileUrl(process.env.CONVEX_SITE_URL || "", csvFileId),
+      contentType: "text/csv",
+      size: byteSize,
+    },
+    201,
+  );
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    artifactId: csvFileId,
+    metadata: { request_bytes: byteSize },
   });
   return response;
 });
