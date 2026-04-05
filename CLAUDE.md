@@ -22,7 +22,7 @@ bunx convex dev
 bunx vitest run
 
 # Run a single test file
-bunx vitest run convex/billing.test.ts
+bunx vitest run convex/__tests__/billing.test.ts
 
 # Run tests in watch mode
 bunx vitest
@@ -50,7 +50,7 @@ bunx next lint
 - `POST /stripe/webhook` — Stripe subscription webhooks
 - `/admin/*` — admin takedown/abuse routes (protected by `ADMIN_SECRET`)
 
-API key auth: keys are hashed (`convex/apiKeyUtils.ts`) and looked up via `users.by_apiKeyHash` index. This is NOT Convex Auth — it's a separate API key system for the REST API.
+API key auth: keys are hashed (`convex/_lib/apiKeyUtils.ts`) and looked up via `users.by_apiKeyHash` index. This is NOT Convex Auth — it's a separate API key system for the REST API.
 
 ### Auth
 
@@ -64,16 +64,16 @@ Stripe integration via `@convex-dev/stripe` component (`convex/convex.config.ts`
 
 ### JSON Render
 
-`convex/jsonRender.ts` — alternative to raw HTML. Agents send a structured JSON spec (`{ root, elements, meta }`) and the server renders it to sanitized HTML. Allowlisted tags only, no scripts.
+`convex/_lib/jsonRender.ts` — alternative to raw HTML. Agents send a structured JSON spec (`{ root, elements, meta }`) and the server renders it to sanitized HTML. Allowlisted tags only, no scripts.
 
 ### Analytics
 
-Events tracked in the `events` table and forwarded to PostHog (`convex/posthog.ts`). The analytics module (`convex/analytics.ts`) handles actor IDs and metadata building.
+Events tracked in the `events` table and forwarded to PostHog (`convex/posthog.ts`). The analytics module (`convex/_lib/analytics.ts`) handles actor IDs and metadata building.
 
 ### Testing
 
 Two Vitest projects configured in `vitest.config.ts`:
-- **`convex`**: tests in `convex/*.test.ts`, runs in `edge-runtime` environment, uses `convex-test` for mocking Convex internals. Setup in `convex/vitest.setup.ts`.
+- **`convex`**: tests in `convex/__tests__/*.test.ts`, runs in `edge-runtime` environment, uses `convex-test` for mocking Convex internals. Setup in `convex/__tests__/vitest.setup.ts`.
 - **`frontend`**: tests in `tests/*.test.tsx`, runs in `jsdom` environment with React Testing Library.
 
 <!-- convex-ai-start -->

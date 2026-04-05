@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { renderSpec, validateSpec } from "./jsonRender";
-import type { JsonRenderSpec } from "./jsonRender";
+import { renderSpec, validateSpec } from "../_lib/jsonRender";
+import type { JsonRenderSpec } from "../_lib/jsonRender";
 
 // ---------------------------------------------------------------------------
 // validateSpec

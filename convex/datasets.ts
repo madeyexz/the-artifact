@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { mergeAnalyticsMetadata } from "./analytics";
+import { mergeAnalyticsMetadata } from "./_lib/analytics";
 
 const DATASET_ID_LENGTH = 8;
 const DATASET_ID_CHARS =

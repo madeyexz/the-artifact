@@ -1,8 +1,8 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, it, expect } from "vitest";
-import schema from "./schema";
+import schema from "../schema";
 import { modules } from "./test.setup";
-import { hashApiKey } from "./apiKeyUtils";
+import { hashApiKey } from "../_lib/apiKeyUtils";
 
 async function seedUser(
   t: ReturnType<typeof convexTest>,

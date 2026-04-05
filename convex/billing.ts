@@ -4,7 +4,7 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { FREE_TIER_TTL_MS } from "./artifacts";
-import { buildUserActorId } from "./analytics";
+import { buildUserActorId } from "./_lib/analytics";
 
 const ARTIFACT_BATCH_SIZE = 100;
 type StripeSubscriptionEventType =

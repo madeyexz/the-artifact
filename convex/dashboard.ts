@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { getCurrentIdentity, requireCurrentIdentity } from "./users";
-import { artifactUrl } from "./urlUtils";
+import { artifactUrl } from "./_lib/urlUtils";
 
 const MAX_DASHBOARD_ARTIFACTS = 100;
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { generateApiKey, hashApiKey, compareApiKey } from "./apiKeyUtils";
+import { generateApiKey, hashApiKey, compareApiKey } from "../_lib/apiKeyUtils";
 
 describe("generateApiKey", () => {
   it("returns a string starting with artifact_ prefix", () => {

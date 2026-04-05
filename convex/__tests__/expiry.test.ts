@@ -1,10 +1,10 @@
 import { convexTest } from "convex-test";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import schema from "./schema";
+import schema from "../schema";
 import { modules } from "./test.setup";
-import { hashApiKey } from "./apiKeyUtils";
-import { FREE_TIER_ARTIFACT_LIMIT, FREE_TIER_TTL_MS } from "./artifacts";
-import { internal } from "./_generated/api";
+import { hashApiKey } from "../_lib/apiKeyUtils";
+import { FREE_TIER_ARTIFACT_LIMIT, FREE_TIER_TTL_MS } from "../artifacts";
+import { internal } from "../_generated/api";
 
 /**
  * Helper: create a verified user with an API key in the test DB.

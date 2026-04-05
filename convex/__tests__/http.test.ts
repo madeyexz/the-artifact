@@ -1,9 +1,9 @@
 import { convexTest } from "convex-test";
 import { describe, it, expect } from "vitest";
-import schema from "./schema";
+import schema from "../schema";
 import { modules } from "./test.setup";
-import { hashApiKey } from "./apiKeyUtils";
-import { FREE_TIER_ARTIFACT_LIMIT, MAX_PAYLOAD_SIZE } from "./artifacts";
+import { hashApiKey } from "../_lib/apiKeyUtils";
+import { FREE_TIER_ARTIFACT_LIMIT, MAX_PAYLOAD_SIZE } from "../artifacts";
 
 /**
  * Helper: create a verified user with an API key in the test DB.
@@ -783,14 +783,14 @@ describe("POST /v1/artifacts", () => {
 
 describe("generateArtifactId", () => {
   it("generates 8-character alphanumeric string", async () => {
-    const { generateArtifactId } = await import("./artifacts");
+    const { generateArtifactId } = await import("../artifacts");
     const id = generateArtifactId();
     expect(id).toHaveLength(8);
     expect(id).toMatch(/^[a-zA-Z0-9]+$/);
   });
 
   it("generates unique IDs on each call", async () => {
-    const { generateArtifactId } = await import("./artifacts");
+    const { generateArtifactId } = await import("../artifacts");
     const ids = new Set(Array.from({ length: 100 }, () => generateArtifactId()));
     // With 62^8 = ~218 trillion possibilities, 100 IDs should all be unique
     expect(ids.size).toBe(100);

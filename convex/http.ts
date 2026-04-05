@@ -6,7 +6,7 @@ import { HonoWithConvex, HttpRouterWithHono } from "convex-helpers/server/hono";
 import type { ActionCtx } from "./_generated/server";
 import { components, internal } from "./_generated/api";
 import { auth } from "./auth";
-import { generateApiKey, hashApiKey, hashString } from "./apiKeyUtils";
+import { generateApiKey, hashApiKey, hashString } from "./_lib/apiKeyUtils";
 import {
   generateArtifactId,
   MAX_PAYLOAD_SIZE,
@@ -22,14 +22,14 @@ import {
   buildClientContext,
   buildUserActorId,
   mergeAnalyticsMetadata,
-} from "./analytics";
-import { renderSpec } from "./jsonRender";
-import { catalog, catalogPrompt, catalogJsonSchema } from "./catalog";
+} from "./_lib/analytics";
+import { renderSpec } from "./_lib/jsonRender";
+import { catalog, catalogPrompt, catalogJsonSchema } from "./_lib/catalog";
 import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
-import { artifactUrl, csvFileUrl, datasetUrl, imageUrl } from "./urlUtils";
+import { artifactUrl, csvFileUrl, datasetUrl, imageUrl } from "./_lib/urlUtils";
 import {
   appCatalogJsonSchema,
   appCatalogPrompt,

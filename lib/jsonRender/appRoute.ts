@@ -1,4 +1,4 @@
-import { slugifyTitle } from "@/convex/urlUtils";
+import { slugifyTitle } from "@/convex/_lib/urlUtils";
 
 export function resolveAppRouteSegments(
   title: string | undefined,

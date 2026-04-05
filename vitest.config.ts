@@ -11,7 +11,7 @@ export default defineConfig({
           name: "convex",
           include: ["convex/**/*.test.{ts,js}"],
           environment: "edge-runtime",
-          setupFiles: ["convex/vitest.setup.ts"],
+          setupFiles: ["convex/__tests__/vitest.setup.ts"],
         },
       },
       {

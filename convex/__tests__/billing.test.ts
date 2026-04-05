@@ -1,10 +1,10 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import stripeComponentSchema from "../node_modules/@convex-dev/stripe/src/component/schema";
-import { hashApiKey } from "./apiKeyUtils";
-import { FREE_TIER_ARTIFACT_LIMIT, FREE_TIER_TTL_MS } from "./artifacts";
-import { api, components, internal } from "./_generated/api";
-import schema from "./schema";
+import stripeComponentSchema from "../../node_modules/@convex-dev/stripe/src/component/schema";
+import { hashApiKey } from "../_lib/apiKeyUtils";
+import { FREE_TIER_ARTIFACT_LIMIT, FREE_TIER_TTL_MS } from "../artifacts";
+import { api, components, internal } from "../_generated/api";
+import schema from "../schema";
 import { modules } from "./test.setup";
 
 const apiAny = api as Record<string, any>;
@@ -36,7 +36,7 @@ vi.mock("@convex-dev/stripe", async () => {
 });
 
 const stripeComponentModules = import.meta.glob(
-  "../node_modules/@convex-dev/stripe/src/component/**/*.ts",
+  "../../node_modules/@convex-dev/stripe/src/component/**/*.ts",
 );
 
 const STRIPE_WEBHOOK_SECRET = "whsec_test_secret";

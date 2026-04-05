@@ -2,8 +2,8 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import { mutation, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { generateApiKey, hashApiKey } from "./apiKeyUtils";
-import { buildUserActorId } from "./analytics";
+import { generateApiKey, hashApiKey } from "./_lib/apiKeyUtils";
+import { buildUserActorId } from "./_lib/analytics";
 import type { Doc } from "./_generated/dataModel";
 
 function getIdentityEmail(identity: {

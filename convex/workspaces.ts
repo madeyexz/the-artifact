@@ -8,8 +8,8 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { hashApiKey } from "./apiKeyUtils";
-import { buildUserActorId } from "./analytics";
+import { hashApiKey } from "./_lib/apiKeyUtils";
+import { buildUserActorId } from "./_lib/analytics";
 import { ensureCurrentUserRecord } from "./users";
 
 const WORKSPACE_ID_LENGTH = 10;

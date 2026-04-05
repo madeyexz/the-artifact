@@ -6,7 +6,7 @@ import { FREE_TIER_ARTIFACT_LIMIT } from "./artifacts";
 import {
   buildUserActorId,
   mergeAnalyticsMetadata,
-} from "./analytics";
+} from "./_lib/analytics";
 
 const APP_ID_LENGTH = 8;
 const APP_ID_CHARS =

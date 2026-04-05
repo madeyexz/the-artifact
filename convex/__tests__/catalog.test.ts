@@ -4,7 +4,7 @@ import {
   CATALOG_COMPONENT_NAMES,
   catalogPrompt,
   catalogJsonSchema,
-} from "./catalog";
+} from "../_lib/catalog";
 
 // ---------------------------------------------------------------------------
 // Catalog definition

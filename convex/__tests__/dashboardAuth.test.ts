@@ -1,8 +1,8 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import schema from "./schema";
+import schema from "../schema";
 import { modules } from "./test.setup";
-import { api } from "./_generated/api";
+import { api } from "../_generated/api";
 
 describe("dashboard auth with Convex identity", () => {
   it("returns null profile for unauthenticated callers", async () => {

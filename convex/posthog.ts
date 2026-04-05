@@ -6,7 +6,7 @@ import { PostHog } from "posthog-node";
 import {
   buildUserActorId,
   flattenAnalyticsMetadata,
-} from "./analytics";
+} from "./_lib/analytics";
 
 /**
  * PostHog event forwarding via the posthog-node SDK.

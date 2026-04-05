@@ -1,8 +1,8 @@
 import { convexTest } from "convex-test";
 import { describe, it, expect } from "vitest";
-import schema from "./schema";
+import schema from "../schema";
 import { modules } from "./test.setup";
-import { hashApiKey } from "./apiKeyUtils";
+import { hashApiKey } from "../_lib/apiKeyUtils";
 
 /**
  * Helper: create a verified user with an API key in the test DB.

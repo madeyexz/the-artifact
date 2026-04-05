@@ -6,7 +6,7 @@ import {
   bucketArtifactSize,
   buildUserActorId,
   mergeAnalyticsMetadata,
-} from "./analytics";
+} from "./_lib/analytics";
 
 const ARTIFACT_ID_LENGTH = 8;
 const ARTIFACT_ID_CHARS =

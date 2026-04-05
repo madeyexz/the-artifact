@@ -1,7 +1,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api, internal } from "./_generated/api";
-import schema from "./schema";
+import { api, internal } from "../_generated/api";
+import schema from "../schema";
 import { modules } from "./test.setup";
 
 function githubIdentity(userId: string) {

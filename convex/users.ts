@@ -10,7 +10,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { buildUserActorId } from "./analytics";
+import { buildUserActorId } from "./_lib/analytics";
 
 type IdentityContext = QueryCtx | MutationCtx | ActionCtx;
 type UserWriteContext = Pick<MutationCtx, "db">;

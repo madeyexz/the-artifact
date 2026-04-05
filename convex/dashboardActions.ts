@@ -3,7 +3,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { buildUserActorId } from "./analytics";
+import { buildUserActorId } from "./_lib/analytics";
 
 function getIdentityEmail(identity: {
   email?: string | null;

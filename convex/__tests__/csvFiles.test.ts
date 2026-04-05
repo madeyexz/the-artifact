@@ -1,9 +1,9 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import schema from "./schema";
+import schema from "../schema";
 import { modules } from "./test.setup";
-import { hashApiKey } from "./apiKeyUtils";
-import { MAX_CSV_FILE_SIZE } from "./csvFiles";
+import { hashApiKey } from "../_lib/apiKeyUtils";
+import { MAX_CSV_FILE_SIZE } from "../csvFiles";
 
 async function seedUser(
   t: ReturnType<typeof convexTest>,
