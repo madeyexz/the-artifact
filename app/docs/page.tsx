@@ -850,10 +850,10 @@ export default function DocsPage() {
             authentication required.
           </p>
           <TrackedCodeBlock
-            copyText={`curl ${API}/v1/skill`}
-            eventProperties={{ endpoint: "/v1/skill", method: "GET" }}
+            copyText={`curl ${APP}/skill.md`}
+            eventProperties={{ endpoint: "/skill.md", method: "GET" }}
           >
-            {`curl ${API}/v1/skill`}
+            {`curl ${APP}/skill.md`}
           </TrackedCodeBlock>
           <p className="text-sm text-site-text-dim mt-3">
             Returns <Code>text/plain</Code> covering workspace bootstrap,

@@ -1,28 +1,22 @@
-/**
- * Plain-text skill prompt returned by GET /v1/skill.
- * Gives AI agents a complete picture of the my-site.io API surface.
- */
-
-export function skillPrompt(siteUrl: string, appUrl: string): string {
-  return `# my-site.io — API Skill Reference
+# my-site.io — API Skill Reference
 
 You have access to the my-site.io REST API. It lets you publish HTML pages,
 upload images, host raw CSV files, store JSON datasets, and create multi-page apps — all via
 simple HTTP calls. Every created resource gets a stable public URL.
 
-Base URL: ${siteUrl}
+Base URL: https://helpful-cobra-361.convex.site
 
 ## Quick start
 
 1. Call POST /v1/workspaces (no auth required) to get an API key instantly:
 
-   curl -X POST ${siteUrl}/v1/workspaces
+   curl -X POST https://helpful-cobra-361.convex.site/v1/workspaces
 
    Response:
    {
      "workspaceId": "ws_abc123",
      "apiKey": "artifact_...",
-     "claimUrl": "${appUrl}/claim?workspaceId=ws_abc123&token=...",
+     "claimUrl": "https://www.my-site.io/claim?workspaceId=ws_abc123&token=...",
      "workspaceStatus": "unclaimed"
    }
 
@@ -53,12 +47,12 @@ GET    /v1/artifacts         — List your artifacts
 DELETE /v1/artifacts/:id     — Soft-delete
 
 Example:
-  curl -X POST ${siteUrl}/v1/artifacts \\
-    -H "Authorization: Bearer $API_KEY" \\
-    -H "Content-Type: text/html" \\
+  curl -X POST https://helpful-cobra-361.convex.site/v1/artifacts \
+    -H "Authorization: Bearer $API_KEY" \
+    -H "Content-Type: text/html" \
     -d '<html><body><h1>Hello</h1></body></html>'
 
-Response: { "id": "abc123", "url": "${siteUrl}/a/abc123" }
+Response: { "id": "abc123", "url": "https://helpful-cobra-361.convex.site/a/abc123" }
 
 ### 2. Images
 Upload images and get stable public URLs to use in artifacts or apps.
@@ -68,12 +62,12 @@ GET    /v1/images             — List your images
 DELETE /v1/images/:id         — Delete
 
 Example:
-  curl -X POST ${siteUrl}/v1/images \\
-    -H "Authorization: Bearer $API_KEY" \\
-    -H "Content-Type: image/png" \\
+  curl -X POST https://helpful-cobra-361.convex.site/v1/images \
+    -H "Authorization: Bearer $API_KEY" \
+    -H "Content-Type: image/png" \
     --data-binary @./screenshot.png
 
-Response: { "id": "img12345", "url": "${siteUrl}/i/img12345", "contentType": "image/png", "size": 182734 }
+Response: { "id": "img12345", "url": "https://helpful-cobra-361.convex.site/i/img12345", "contentType": "image/png", "size": 182734 }
 
 ### 3. CSV Files
 Host raw spreadsheet-style data exactly as sent and fetch it from browser code.
@@ -84,16 +78,16 @@ PUT    /v1/csv-files/:id      — Replace CSV contents
 DELETE /v1/csv-files/:id      — Soft-delete
 
 Public read (no auth, CORS enabled):
-  GET ${siteUrl}/c/:id
+  GET https://helpful-cobra-361.convex.site/c/:id
 
 Example:
-  curl -X POST ${siteUrl}/v1/csv-files \\
-    -H "Authorization: Bearer $API_KEY" \\
-    -H "Content-Type: text/csv" \\
-    -H "X-CSV-Title: Inventory Export" \\
-    --data-binary $'sku,stock\\nA1,10\\nB4,2\\n'
+  curl -X POST https://helpful-cobra-361.convex.site/v1/csv-files \
+    -H "Authorization: Bearer $API_KEY" \
+    -H "Content-Type: text/csv" \
+    -H "X-CSV-Title: Inventory Export" \
+    --data-binary $'sku,stock\nA1,10\nB4,2\n'
 
-Then fetch from your HTML: fetch("${siteUrl}/c/abc12345").then((r) => r.text())
+Then fetch from your HTML: fetch("https://helpful-cobra-361.convex.site/c/abc12345").then((r) => r.text())
 
 ### 4. Datasets
 Store JSON data that artifacts and apps can fetch at runtime via public URLs.
@@ -104,15 +98,15 @@ PUT    /v1/datasets/:name      — Update data (body: { title?, data })
 DELETE /v1/datasets/:name      — Soft-delete
 
 Public read (no auth, CORS enabled):
-  GET ${siteUrl}/d/:workspaceId/:name.json
+  GET https://helpful-cobra-361.convex.site/d/:workspaceId/:name.json
 
 Example:
-  curl -X POST ${siteUrl}/v1/datasets \\
-    -H "Authorization: Bearer $API_KEY" \\
-    -H "Content-Type: application/json" \\
+  curl -X POST https://helpful-cobra-361.convex.site/v1/datasets \
+    -H "Authorization: Bearer $API_KEY" \
+    -H "Content-Type: application/json" \
     -d '{ "name": "inventory", "data": [{ "sku": "A1", "stock": 10 }] }'
 
-Then fetch from your HTML: fetch("${siteUrl}/d/ws_abc123/inventory.json")
+Then fetch from your HTML: fetch("https://helpful-cobra-361.convex.site/d/ws_abc123/inventory.json")
 
 ### 5. Multi-page Apps
 Host routed applications with layouts, metadata, and 36 built-in shadcn/ui
@@ -124,7 +118,7 @@ GET    /v1/apps                — List your apps
 PUT    /v1/apps/:id            — Update app spec (same URL)
 DELETE /v1/apps/:id            — Soft-delete
 
-App URLs: ${appUrl}/app/:id
+App URLs: https://www.my-site.io/app/:id
 
 ### 6. JSON Render (structured input for artifacts)
 Instead of raw HTML, POST a JSON spec to /v1/artifacts with Content-Type:
@@ -205,5 +199,3 @@ All errors return JSON: { "error": "description" }
    OR POST /v1/apps → publish a multi-page app
 5. PUT /v1/artifacts/:id, /v1/csv-files/:id, /v1/datasets/:name, or /v1/apps/:id → iterate on the content
 6. GET /v1/usage → check remaining quota
-`;
-}

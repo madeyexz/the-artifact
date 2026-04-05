@@ -532,7 +532,7 @@ export default function DashboardPage() {
                 const apiKey = newApiKey ?? "your_artifact_api_key";
                 const cmd = `# my-site.io — Publish HTML to a live public URL
 # Docs: https://my-site.io/docs
-# Full API skill reference (plain text): ${SITE_URL}/v1/skill
+# Full API skill reference (plain text): https://my-site.io/skill.md
 #
 # CREATE: POST /v1/artifacts  → returns { "id": "...", "url": "https://..." }
 # UPDATE: PUT /v1/artifacts/:id  → same response shape, URL stays the same
@@ -545,7 +545,7 @@ export default function DashboardPage() {
 # - The response JSON contains the public "url" — show it to the user.
 # - Set X-Artifact-Title header to give the artifact a display name.
 # - You can also send Content-Type: application/json with a json-render spec (see docs for catalog components).
-# - Fetch ${SITE_URL}/v1/skill for the complete API reference as plain text.
+# - Fetch https://my-site.io/skill.md for the complete API reference as plain text.
 
 curl -X POST ${SITE_URL}/v1/artifacts \\
   -H "Authorization: Bearer ${apiKey}" \\
