@@ -13,6 +13,7 @@ import {
   FREE_TIER_TTL_MS,
 } from "./artifacts";
 import { generateAppId, MAX_APP_SPEC_SIZE } from "./apps";
+import { generateDatasetId, MAX_DATASET_PAYLOAD_SIZE } from "./datasets";
 import { generateImageId, MAX_IMAGE_PAYLOAD_SIZE } from "./images";
 import {
   bucketArtifactSize,
@@ -27,7 +28,7 @@ import { mapStripeSubscriptionToPlan } from "./billing";
 import type { Context } from "hono";
 import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
-import { artifactUrl, imageUrl } from "./urlUtils";
+import { artifactUrl, datasetUrl, imageUrl } from "./urlUtils";
 import {
   appCatalogJsonSchema,
   appCatalogPrompt,
@@ -121,6 +122,82 @@ function parseAndValidateAppSpec(rawText: string): ReturnType<typeof validateApp
     throw new Error("Invalid JSON body");
   }
   return validateAppSpec(parsed);
+}
+
+function isPlainJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validateDatasetName(name: unknown): string {
+  if (typeof name !== "string") {
+    throw new Error("Dataset name must be a string");
+  }
+
+  if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(name)) {
+    throw new Error(
+      "Dataset name must be 1-64 characters of lowercase letters, numbers, underscores, or hyphens",
+    );
+  }
+
+  return name;
+}
+
+function validateDatasetData(value: unknown): Record<string, unknown> | unknown[] {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  if (isPlainJsonObject(value)) {
+    return value;
+  }
+  throw new Error("Dataset data must be a JSON object or array");
+}
+
+function parseDatasetCreateBody(rawText: string) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error("Invalid JSON body");
+  }
+
+  if (!isPlainJsonObject(parsed)) {
+    throw new Error("Request body must be a JSON object");
+  }
+
+  const name = validateDatasetName(parsed.name);
+  const data = validateDatasetData(parsed.data);
+  if (parsed.title !== undefined && typeof parsed.title !== "string") {
+    throw new Error("Dataset title must be a string");
+  }
+
+  return {
+    name,
+    title: parsed.title as string | undefined,
+    data,
+  };
+}
+
+function parseDatasetUpdateBody(rawText: string) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error("Invalid JSON body");
+  }
+
+  if (!isPlainJsonObject(parsed)) {
+    throw new Error("Request body must be a JSON object");
+  }
+
+  const data = validateDatasetData(parsed.data);
+  if (parsed.title !== undefined && typeof parsed.title !== "string") {
+    throw new Error("Dataset title must be a string");
+  }
+
+  return {
+    title: parsed.title as string | undefined,
+    data,
+  };
 }
 
 const ALLOWED_IMAGE_CONTENT_TYPES = [
@@ -360,7 +437,16 @@ function getAllowedOps(auth: AuthContext) {
   ];
 
   if (auth.workspaceStatus === "active") {
-    allowedOps.push("apps:create", "apps:list", "apps:update", "apps:delete");
+    allowedOps.push(
+      "apps:create",
+      "apps:list",
+      "apps:update",
+      "apps:delete",
+      "datasets:create",
+      "datasets:list",
+      "datasets:update",
+      "datasets:delete",
+    );
   }
 
   return allowedOps;
@@ -747,6 +833,83 @@ const serveImage = async (c: AppContext) => {
   });
 };
 app.get("/i/:id", serveImage);
+
+// --- GET /d/:workspaceId/:name.json — Public dataset serving ---
+app.get("/d/:workspaceId/:name.json", async (c: AppContext) => {
+  const requestId = getRequestId(c);
+  const route = "/d/:workspaceId/:name.json";
+  const workspaceId = c.req.param("workspaceId") as string;
+  const pathName = c.req.path.split("/").pop() ?? "";
+  const name = (c.req.param("name") as string | undefined) ?? pathName.replace(/\.json$/, "");
+
+  const workspace = await c.env.runQuery(internal.workspaces.getWorkspaceByPublicId, {
+    workspaceId,
+  });
+
+  if (!workspace) {
+    await trackHttpEvent(c, {
+      type: "dataset_view_failed",
+      route,
+      requestId,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        status_code: 404,
+        failure_reason: "workspace_not_found",
+        workspace_id: workspaceId,
+        dataset_name: name,
+      },
+    });
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  const dataset = await c.env.runQuery(internal.datasets.getByWorkspaceIdAndName, {
+    workspaceId: workspace._id,
+    name,
+  });
+
+  if (!dataset || dataset.deletedAt) {
+    await trackHttpEvent(c, {
+      type: "dataset_view_failed",
+      route,
+      requestId,
+      artifactId: dataset?.datasetId,
+      metadata: {
+        actor_type: "anonymous_web",
+        auth_state: "public",
+        status_code: 404,
+        failure_reason: dataset ? "deleted" : "not_found",
+        workspace_id: workspace.workspaceId,
+        dataset_name: name,
+      },
+    });
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  const body = JSON.stringify(dataset.data);
+  const datasetSizeBytes = new TextEncoder().encode(body).byteLength;
+  await c.env.scheduler.runAfter(0, internal.datasets.recordDatasetView, {
+    datasetId: dataset.datasetId,
+    datasetSizeBytes,
+  });
+
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+      "Access-Control-Allow-Origin": "*",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});
 
 // --- GET /a/:id[/:slug] — Public artifact serving ---
 // Both routes share the same handler; the slug segment is cosmetic (ignored during lookup).
@@ -1451,6 +1614,391 @@ app.delete("/v1/images/:id", async (c: AppContext) => {
     statusCode: response.status,
     auth,
     artifactId: imageId,
+  });
+  return response;
+});
+
+// --- POST /v1/datasets ---
+app.post("/v1/datasets", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/datasets";
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
+  const rawText = await c.req.text();
+  if (!rawText || rawText.trim().length === 0) {
+    return jsonError(c, 400, "Request body must not be empty");
+  }
+  if (new TextEncoder().encode(rawText).byteLength > MAX_DATASET_PAYLOAD_SIZE) {
+    return jsonError(
+      c,
+      413,
+      `Dataset payload too large. Maximum size is ${MAX_DATASET_PAYLOAD_SIZE} bytes`,
+    );
+  }
+
+  let body: ReturnType<typeof parseDatasetCreateBody>;
+  try {
+    body = parseDatasetCreateBody(rawText);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid dataset body";
+    await trackHttpEvent(c, {
+      type: "dataset_create_failed",
+      route,
+      requestId,
+      auth,
+      metadata: { failure_reason: "invalid_body", status_code: 400 },
+    });
+    return jsonError(c, 400, message);
+  }
+
+  const datasetBytes = new TextEncoder().encode(JSON.stringify(body.data)).byteLength;
+  const requestHash = await hashString(JSON.stringify(body));
+  const replay = await getIdempotentResponse(
+    c,
+    { scopeKind: "workspace", scopeId: auth.workspaceId },
+    requestHash,
+  );
+  if (replay) {
+    return replay;
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const datasetId = generateDatasetId();
+  try {
+    await c.env.runMutation(internal.datasets.createDataset, {
+      datasetId,
+      ownerId: auth.userId,
+      workspaceId: auth.workspaceDbId,
+      name: body.name,
+      title: body.title,
+      data: body.data,
+      byteSize: datasetBytes,
+    });
+  } catch (error) {
+    const code = getConvexErrorCode(error);
+    if (code === "CONFLICT") {
+      await trackHttpEvent(c, {
+        type: "dataset_create_failed",
+        route,
+        requestId,
+        auth,
+        artifactId: datasetId,
+        metadata: {
+          failure_reason: "name_conflict",
+          status_code: 409,
+          dataset_name: body.name,
+        },
+      });
+      return jsonError(c, 409, "Dataset name already exists");
+    }
+    throw error;
+  }
+
+  await trackHttpEvent(c, {
+    type: "dataset_created",
+    route,
+    requestId,
+    auth,
+    artifactId: datasetId,
+    metadata: {
+      dataset_name: body.name,
+      dataset_bytes: datasetBytes,
+    },
+  });
+
+  const siteUrl = process.env.CONVEX_SITE_URL || "";
+  const response = c.json(
+    {
+      id: datasetId,
+      name: body.name,
+      url: datasetUrl(siteUrl, auth.workspaceId, body.name),
+      created: true,
+    },
+    201,
+  );
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    artifactId: datasetId,
+  });
+  return await storeIdempotentJsonResponse(
+    c,
+    { scopeKind: "workspace", scopeId: auth.workspaceId },
+    requestHash,
+    response,
+  );
+});
+
+// --- GET /v1/datasets ---
+app.get("/v1/datasets", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/datasets";
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const datasets = await c.env.runQuery(internal.datasets.listWorkspaceDatasets, {
+    workspaceId: auth.workspaceDbId,
+  });
+  const siteUrl = process.env.CONVEX_SITE_URL || "";
+  const response = c.json(
+    datasets.map((dataset) => ({
+      id: dataset.datasetId,
+      name: dataset.name,
+      title: dataset.title,
+      url: datasetUrl(siteUrl, auth.workspaceId, dataset.name),
+      size: dataset.byteSize,
+      createdAt: dataset.createdAt,
+      updatedAt: dataset.updatedAt,
+    })),
+    200,
+  );
+
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    metadata: { dataset_count: datasets.length },
+  });
+  return response;
+});
+
+// --- PUT /v1/datasets/:name ---
+app.put("/v1/datasets/:name", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/datasets/:name";
+  const name = c.req.param("name") as string;
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
+  let validatedName: string;
+  try {
+    validatedName = validateDatasetName(name);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid dataset name";
+    return jsonError(c, 400, message);
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const rawText = await c.req.text();
+  if (!rawText || rawText.trim().length === 0) {
+    return jsonError(c, 400, "Request body must not be empty");
+  }
+  if (new TextEncoder().encode(rawText).byteLength > MAX_DATASET_PAYLOAD_SIZE) {
+    return jsonError(
+      c,
+      413,
+      `Dataset payload too large. Maximum size is ${MAX_DATASET_PAYLOAD_SIZE} bytes`,
+    );
+  }
+
+  let body: ReturnType<typeof parseDatasetUpdateBody>;
+  try {
+    body = parseDatasetUpdateBody(rawText);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid dataset body";
+    await trackHttpEvent(c, {
+      type: "dataset_update_failed",
+      route,
+      requestId,
+      auth,
+      metadata: {
+        failure_reason: "invalid_body",
+        status_code: 400,
+        dataset_name: validatedName,
+      },
+    });
+    return jsonError(c, 400, message);
+  }
+
+  const datasetBytes = new TextEncoder().encode(JSON.stringify(body.data)).byteLength;
+  try {
+    await c.env.runMutation(internal.datasets.updateDatasetInWorkspace, {
+      name: validatedName,
+      workspaceId: auth.workspaceDbId,
+      title: body.title,
+      data: body.data,
+      byteSize: datasetBytes,
+    });
+  } catch (error) {
+    const code = getConvexErrorCode(error);
+    if (code === "NOT_FOUND") {
+      await trackHttpEvent(c, {
+        type: "dataset_update_failed",
+        route,
+        requestId,
+        auth,
+        metadata: {
+          failure_reason: "not_found",
+          status_code: 404,
+          dataset_name: validatedName,
+        },
+      });
+      return jsonError(c, 404, "Dataset not found");
+    }
+    throw error;
+  }
+
+  await trackHttpEvent(c, {
+    type: "dataset_updated",
+    route,
+    requestId,
+    auth,
+    metadata: {
+      dataset_name: validatedName,
+      dataset_bytes: datasetBytes,
+    },
+  });
+
+  const response = c.json(
+    {
+      id: validatedName,
+      name: validatedName,
+      url: datasetUrl(process.env.CONVEX_SITE_URL || "", auth.workspaceId, validatedName),
+      updated: true,
+    },
+    200,
+  );
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+  });
+  return response;
+});
+
+// --- DELETE /v1/datasets/:name ---
+app.delete("/v1/datasets/:name", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/datasets/:name";
+  const name = c.req.param("name") as string;
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
+  let validatedName: string;
+  try {
+    validatedName = validateDatasetName(name);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid dataset name";
+    return jsonError(c, 400, message);
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  try {
+    await c.env.runMutation(internal.datasets.softDeleteDatasetInWorkspace, {
+      name: validatedName,
+      workspaceId: auth.workspaceDbId,
+    });
+  } catch (error) {
+    const code = getConvexErrorCode(error);
+    if (code === "NOT_FOUND") {
+      await trackHttpEvent(c, {
+        type: "dataset_delete_failed",
+        route,
+        requestId,
+        auth,
+        metadata: {
+          failure_reason: "not_found",
+          status_code: 404,
+          dataset_name: validatedName,
+        },
+      });
+      return jsonError(c, 404, "Dataset not found");
+    }
+    throw error;
+  }
+
+  await trackHttpEvent(c, {
+    type: "dataset_deleted",
+    route,
+    requestId,
+    auth,
+    metadata: { dataset_name: validatedName },
+  });
+
+  const response = c.json({ name: validatedName, deleted: true }, 200);
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
   });
   return response;
 });

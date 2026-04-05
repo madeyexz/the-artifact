@@ -49,6 +49,14 @@ export const eventTypeValidator = v.union(
   v.literal("image_view_failed"),
   v.literal("image_create_failed"),
   v.literal("image_delete_failed"),
+  v.literal("dataset_created"),
+  v.literal("dataset_updated"),
+  v.literal("dataset_deleted"),
+  v.literal("dataset_viewed"),
+  v.literal("dataset_view_failed"),
+  v.literal("dataset_create_failed"),
+  v.literal("dataset_update_failed"),
+  v.literal("dataset_delete_failed"),
 );
 
 export default defineSchema({
@@ -179,6 +187,24 @@ export default defineSchema({
     .index("by_ownerId", ["ownerId"])
     .index("by_workspaceId", ["workspaceId"])
     .index("by_ownerId_and_deletedAt", ["ownerId", "deletedAt"]),
+
+  datasets: defineTable({
+    datasetId: v.string(),
+    ownerId: v.optional(v.id("users")),
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+    title: v.optional(v.string()),
+    data: v.any(),
+    byteSize: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    deletedAt: v.optional(v.number()),
+    viewCount: v.number(),
+    lastViewedAt: v.optional(v.number()),
+  })
+    .index("by_datasetId", ["datasetId"])
+    .index("by_workspaceId", ["workspaceId"])
+    .index("by_workspaceId_and_name", ["workspaceId", "name"]),
 
   events: defineTable({
     type: eventTypeValidator,

@@ -22,3 +22,12 @@ export function artifactUrl(
 export function imageUrl(siteUrl: string, imageId: string): string {
   return `${siteUrl}/i/${imageId}`;
 }
+
+/** Build a stable public dataset URL. */
+export function datasetUrl(
+  siteUrl: string,
+  workspaceId: string,
+  name: string,
+): string {
+  return `${siteUrl}/d/${encodeURIComponent(workspaceId)}/${encodeURIComponent(name)}.json`;
+}
