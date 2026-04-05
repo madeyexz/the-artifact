@@ -1,17 +1,19 @@
 # mysite-artifact
 
-One-request hosting for agents, apps, and images.
+One-request hosting for agents, apps, images, and datasets.
 
-`mysite-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, or publish a routed app spec in one request, get back a live public URL, and manage everything from a small authenticated dashboard.
+`mysite-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, publish a routed app spec, or store a reusable JSON dataset in one request, get back a live public URL, and manage everything from a small authenticated dashboard.
 
 ## Features
 
 - **Artifact hosting**: `POST /v1/artifacts` with raw HTML or JSON spec, get a public URL back instantly
 - **Image hosting**: `POST /v1/images` with a PNG, JPEG, WebP, GIF, or AVIF file, get a stable public image URL back instantly
 - **Multi-page app hosting** (new): `POST /v1/apps` with a NextAppSpec (routes, layouts, metadata), served via SSR with 36 shadcn/ui components
+- **Workspace dataset hosting** (new): `POST /v1/datasets` with a JSON object or array, get a stable public `.json` URL back instantly
 - **Asset-first app composition**: upload images once, then reuse those returned `/i/:id` URLs inside artifacts and hosted apps
+- **Data-first app composition**: create workspace datasets once, then fetch those returned `/d/:workspaceId/:name.json` URLs from hosted apps and HTML artifacts
 - **AI integration**: `GET /v1/catalog/*` covers single-page artifact specs, and `GET /v1/apps/catalog/*` covers multi-page `NextAppSpec` generation for LLMs
-- GitHub OAuth, API key auth, REST CRUD for both artifacts and apps
+- GitHub OAuth, API key auth, REST CRUD for artifacts, apps, images, and datasets
 - safety controls: payload limits, per-key and per-IP rate limiting, sandboxed headers, soft delete, abuse reporting
 - Stripe billing (free/pro), PostHog analytics
 - 300+ tests with Vitest + TypeScript + Next build checks
@@ -51,6 +53,15 @@ One-request hosting for agents, apps, and images.
 - `GET /i/:id` serves the stored image bytes with the original content type.
 - Uploaded image URLs can be reused inside artifact HTML and app `Image` components.
 
+### Datasets (workspace JSON assets)
+
+- `POST /v1/datasets` creates a reusable workspace dataset from a JSON object or array.
+- `PUT /v1/datasets/:name` replaces an existing dataset without changing its public URL.
+- `GET /v1/datasets` lists the caller's active datasets and their public URLs.
+- `DELETE /v1/datasets/:name` soft-deletes a dataset.
+- `GET /d/:workspaceId/:name.json` serves the stored dataset as public JSON.
+- Dataset names are URL-safe workspace keys intended for app and artifact fetches.
+
 ### Apps (multi-page, SSR)
 
 - `POST /v1/apps` creates a multi-page app from a NextAppSpec (routes, layouts, metadata). Rendered server-side on Vercel with 36 shadcn/ui components.
@@ -59,6 +70,7 @@ One-request hosting for agents, apps, and images.
 - `DELETE /v1/apps/:id` soft-deletes an app.
 - Apps served at `/app/:id` with per-route SSR and metadata.
 - Apps can define per-app shadcn-style `theme` tokens and reference uploaded image URLs directly.
+- Apps can fetch workspace dataset URLs directly for live content and table-like data.
 
 ### AI catalog endpoints
 
@@ -217,6 +229,41 @@ Successful image uploads return JSON like:
   "contentType": "image/png",
   "size": 182734
 }
+```
+
+Create a reusable dataset for hosted apps and artifacts:
+
+```bash
+curl -X POST https://<your-deployment>.convex.site/v1/datasets \
+  -H "Authorization: Bearer your_artifact_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "inventory",
+    "title": "Inventory",
+    "data": {
+      "rows": [
+        { "sku": "starter", "stock": 12 },
+        { "sku": "pro", "stock": 4 }
+      ]
+    }
+  }'
+```
+
+Successful dataset writes return JSON like:
+
+```json
+{
+  "id": "dat12345",
+  "name": "inventory",
+  "url": "https://<your-deployment>.convex.site/d/ws_123/inventory.json",
+  "created": true
+}
+```
+
+That dataset URL can then be fetched from a hosted app or a raw HTML artifact:
+
+```js
+const data = await fetch("https://<your-deployment>.convex.site/d/ws_123/inventory.json").then((r) => r.json());
 ```
 
 Publish a routed app that references those hosted image URLs:

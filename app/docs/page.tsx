@@ -7,7 +7,7 @@ import { TrackedCodeBlock } from "@/components/TrackedCodeBlock";
 export const metadata: Metadata = {
   title: "API Documentation",
   description:
-    "Complete REST API reference for my-site.io. Upload images, publish HTML artifacts, and create routed NextAppSpec apps with stable public URLs.",
+    "Complete REST API reference for my-site.io. Upload images, publish HTML artifacts, store reusable JSON datasets, and create routed NextAppSpec apps with stable public URLs.",
   alternates: { canonical: "https://my-site.io/docs" },
 };
 
@@ -96,8 +96,8 @@ export default function DocsPage() {
           API Documentation
         </h1>
         <p className="text-site-text-muted mb-10">
-          Everything you need to upload images, publish HTML artifacts, and
-          create routed apps via the my-site.io REST API.
+          Everything you need to upload images, publish HTML artifacts, store
+          reusable datasets, and create routed apps via the my-site.io REST API.
         </p>
 
         {/* Table of Contents */}
@@ -168,6 +168,46 @@ export default function DocsPage() {
                 className="text-site-blue hover:text-site-blue-bright hover:underline"
               >
                 DELETE /v1/images/:id — Delete Image
+              </a>
+            </li>
+            <li>
+              <a
+                href="#create-dataset"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                POST /v1/datasets — Create Dataset
+              </a>
+            </li>
+            <li>
+              <a
+                href="#list-datasets"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                GET /v1/datasets — List Datasets
+              </a>
+            </li>
+            <li>
+              <a
+                href="#update-dataset"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                PUT /v1/datasets/:name — Update Dataset
+              </a>
+            </li>
+            <li>
+              <a
+                href="#delete-dataset"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                DELETE /v1/datasets/:name — Delete Dataset
+              </a>
+            </li>
+            <li>
+              <a
+                href="#read-dataset"
+                className="text-site-blue hover:text-site-blue-bright hover:underline"
+              >
+                GET /d/:workspaceId/:name.json — Read Dataset
               </a>
             </li>
             <li>
@@ -449,7 +489,157 @@ X-Run-Id: run_abc123`}
   "deleted": true
 }`}
           />
+
+          <EndpointSection
+            method="POST"
+            path="/v1/datasets"
+            id="create-dataset"
+            title="Create Dataset"
+            description="Store a reusable workspace dataset as a JSON object or array and receive a stable public .json URL."
+            curlExample={`curl -X POST ${API_BASE}/v1/datasets \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "name": "inventory",
+    "title": "Inventory",
+    "data": {
+      "rows": [
+        { "sku": "starter", "stock": 12 },
+        { "sku": "pro", "stock": 4 }
+      ]
+    }
+  }'`}
+            responseExample={`{
+  "id": "dat12345",
+  "name": "inventory",
+  "url": "${API_BASE}/d/ws_123/inventory.json",
+  "created": true
+}`}
+            notes="Dataset names are workspace-unique URL keys and must use lowercase letters, numbers, underscores, or hyphens. Datasets are intended for hosted apps and HTML artifacts to fetch at runtime."
+          />
+
+          <EndpointSection
+            method="GET"
+            path="/v1/datasets"
+            id="list-datasets"
+            title="List Datasets"
+            description="Retrieve your workspace datasets and their stable public JSON URLs."
+            curlExample={`curl ${API_BASE}/v1/datasets \\
+  -H "Authorization: Bearer your_artifact_api_key"`}
+            responseExample={`[
+  {
+    "id": "dat12345",
+    "name": "inventory",
+    "title": "Inventory",
+    "url": "${API_BASE}/d/ws_123/inventory.json",
+    "size": 118,
+    "createdAt": 1710900000000,
+    "updatedAt": 1710900000000
+  }
+]`}
+          />
+
+          <EndpointSection
+            method="PUT"
+            path="/v1/datasets/:name"
+            id="update-dataset"
+            title="Update Dataset"
+            description="Replace the JSON payload for an existing dataset. The public URL stays the same."
+            curlExample={`curl -X PUT ${API_BASE}/v1/datasets/inventory \\
+  -H "Authorization: Bearer your_artifact_api_key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "title": "Inventory",
+    "data": {
+      "rows": [
+        { "sku": "starter", "stock": 10 },
+        { "sku": "pro", "stock": 6 }
+      ]
+    }
+  }'`}
+            responseExample={`{
+  "id": "inventory",
+  "name": "inventory",
+  "url": "${API_BASE}/d/ws_123/inventory.json",
+  "updated": true
+}`}
+          />
+
+          <EndpointSection
+            method="DELETE"
+            path="/v1/datasets/:name"
+            id="delete-dataset"
+            title="Delete Dataset"
+            description="Soft-delete a dataset. The public dataset URL will return 404 after deletion."
+            curlExample={`curl -X DELETE ${API_BASE}/v1/datasets/inventory \\
+  -H "Authorization: Bearer your_artifact_api_key"`}
+            responseExample={`{
+  "name": "inventory",
+  "deleted": true
+}`}
+          />
+
+          <EndpointSection
+            method="GET"
+            path="/d/:workspaceId/:name.json"
+            id="read-dataset"
+            title="Read Dataset"
+            description="Read a dataset as public JSON. This endpoint is meant for runtime fetches from hosted apps and HTML artifacts."
+            curlExample={`curl ${API_BASE}/d/ws_123/inventory.json`}
+            responseExample={`{
+  "rows": [
+    { "sku": "starter", "stock": 10 },
+    { "sku": "pro", "stock": 6 }
+  ]
+}`}
+            notes="Public reads return JSON with permissive CORS headers, so browser code running on hosted apps can fetch datasets directly."
+          />
         </div>
+
+        <hr className="border-site-border my-12" />
+
+        <section className="mb-12">
+          <h2 className="text-2xl font-bold text-site-text mb-4">
+            Using Datasets in Apps and Artifacts
+          </h2>
+          <p className="text-site-text-muted mb-4">
+            Datasets are designed to be written by agents and read at runtime by
+            hosted apps or raw HTML artifacts. The public `.json` URL is the
+            integration point.
+          </p>
+
+          <h3 className="text-lg font-semibold text-site-text mb-3">
+            Hosted app example
+          </h3>
+          <TrackedCodeBlock
+            copyText={`const data = await fetch("${API_BASE}/d/ws_123/inventory.json").then((r) => r.json());`}
+            eventProperties={{ endpoint: "dataset-runtime", method: "FETCH" }}
+          >
+            {`const data = await fetch("${API_BASE}/d/ws_123/inventory.json").then((r) => r.json());`}
+          </TrackedCodeBlock>
+
+          <h3 className="text-lg font-semibold text-site-text mt-6 mb-3">
+            HTML artifact example
+          </h3>
+          <TrackedCodeBlock
+            copyText={`<script>
+async function main() {
+  const data = await fetch("${API_BASE}/d/ws_123/inventory.json").then((r) => r.json());
+  document.getElementById("app").textContent = JSON.stringify(data, null, 2);
+}
+main();
+</script>`}
+            eventProperties={{ endpoint: "dataset-artifact", method: "FETCH" }}
+          >
+            {`<script>
+async function main() {
+  const data = await fetch("${API_BASE}/d/ws_123/inventory.json").then((r) => r.json());
+  document.getElementById("app").textContent = JSON.stringify(data, null, 2);
+}
+main();
+</script>`}
+          </TrackedCodeBlock>
+        </section>
 
         <hr className="border-site-border my-12" />
 
