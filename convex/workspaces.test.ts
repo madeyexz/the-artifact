@@ -40,6 +40,7 @@ describe("workspace bootstrap flow", () => {
       plan: "sandbox",
     });
     expect(whoami.allowedOps).not.toContain("apps:create");
+    expect(whoami.allowedOps).not.toContain("csv-files:create");
 
     const usageResponse = await t.fetch("/v1/usage", {
       method: "GET",
@@ -51,6 +52,7 @@ describe("workspace bootstrap flow", () => {
       activeArtifacts: 0,
       activeApps: 0,
       activeImages: 0,
+      activeCsvFiles: 0,
     });
     expect(usage.limits.activeArtifactsAndAppsLimit).toBe(3);
 
@@ -113,6 +115,7 @@ describe("workspace bootstrap flow", () => {
     const whoami = await whoamiResponse.json();
     expect(whoami.workspaceStatus).toBe("active");
     expect(whoami.allowedOps).toContain("apps:create");
+    expect(whoami.allowedOps).toContain("csv-files:create");
 
     const appsResponse = await t.fetch("/v1/apps", {
       method: "GET",

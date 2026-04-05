@@ -182,3 +182,106 @@ describe("GET /c/:id", () => {
     expect(deleted.status).toBe(404);
   });
 });
+
+describe("PUT /v1/csv-files/:id and DELETE /v1/csv-files/:id", () => {
+  it("replaces CSV content, soft deletes it, and removes it from reads", async () => {
+    const t = convexTest(schema, modules);
+    const { apiKey } = await seedUser(t);
+
+    const create = await createCsvFile(t, apiKey, "sku,stock\nabc,12\n", "Original CSV");
+    expect(create.status).toBe(201);
+    const created = await create.json();
+
+    const update = await t.fetch(`/v1/csv-files/${created.id}`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "text/csv; charset=utf-8",
+        "X-CSV-Title": "Updated CSV",
+      },
+      body: "sku,stock\nxyz,9\n",
+    });
+    expect(update.status).toBe(200);
+    expect(await update.json()).toEqual({
+      id: created.id,
+      url: created.url,
+      contentType: "text/csv",
+      size: new TextEncoder().encode("sku,stock\nxyz,9\n").byteLength,
+      updated: true,
+    });
+
+    const stored = await t.run(async (ctx) => {
+      return await ctx.db
+        .query("csvFiles")
+        .withIndex("by_csvFileId", (q) => q.eq("csvFileId", created.id))
+        .unique();
+    });
+    expect(stored?.title).toBe("Updated CSV");
+    expect(stored?.content).toBe("sku,stock\nxyz,9\n");
+
+    const remove = await t.fetch(`/v1/csv-files/${created.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    expect(remove.status).toBe(200);
+    expect(await remove.json()).toEqual({ id: created.id, deleted: true });
+
+    const list = await t.fetch("/v1/csv-files", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual([]);
+
+    const publicRead = await t.fetch(created.url);
+    expect(publicRead.status).toBe(404);
+  });
+
+  it("returns 403 for cross-workspace mutations and 404 for missing files", async () => {
+    const t = convexTest(schema, modules);
+    const owner = await seedUser(t, {
+      email: "csv-owner@example.com",
+      apiKey: `artifact_${"a".repeat(64)}`,
+    });
+    const other = await seedUser(t, {
+      email: "csv-other@example.com",
+      apiKey: `artifact_${"b".repeat(64)}`,
+    });
+
+    const create = await createCsvFile(t, owner.apiKey, "sku,stock\nabc,12\n");
+    expect(create.status).toBe(201);
+    const created = await create.json();
+
+    const forbiddenUpdate = await t.fetch(`/v1/csv-files/${created.id}`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${other.apiKey}`,
+        "Content-Type": "text/csv",
+      },
+      body: "sku,stock\nnope,0\n",
+    });
+    expect(forbiddenUpdate.status).toBe(403);
+
+    const forbiddenDelete = await t.fetch(`/v1/csv-files/${created.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${other.apiKey}` },
+    });
+    expect(forbiddenDelete.status).toBe(403);
+
+    const missingUpdate = await t.fetch("/v1/csv-files/missing123", {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${owner.apiKey}`,
+        "Content-Type": "text/csv",
+      },
+      body: "sku,stock\nnone,0\n",
+    });
+    expect(missingUpdate.status).toBe(404);
+
+    const missingDelete = await t.fetch("/v1/csv-files/missing123", {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${owner.apiKey}` },
+    });
+    expect(missingDelete.status).toBe(404);
+  });
+});

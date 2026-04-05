@@ -111,7 +111,7 @@ async function getWorkspaceUsageSnapshot(
   workspaceId: Id<"workspaces">,
 ) {
   const now = Date.now();
-  const [artifacts, apps, datasets, images] = await Promise.all([
+  const [artifacts, apps, datasets, images, csvFiles] = await Promise.all([
     ctx.db
       .query("artifacts")
       .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
@@ -128,6 +128,10 @@ async function getWorkspaceUsageSnapshot(
       .query("images")
       .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
       .collect(),
+    ctx.db
+      .query("csvFiles")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+      .collect(),
   ]);
 
   return {
@@ -140,6 +144,7 @@ async function getWorkspaceUsageSnapshot(
     ).length,
     activeDatasets: datasets.filter((dataset) => !dataset.deletedAt).length,
     activeImages: images.filter((image) => !image.deletedAt).length,
+    activeCsvFiles: csvFiles.filter((file) => !file.deletedAt).length,
   };
 }
 

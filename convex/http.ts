@@ -445,6 +445,10 @@ function getAllowedOps(auth: AuthContext) {
 
   if (auth.workspaceStatus === "active") {
     allowedOps.push(
+      "csv-files:create",
+      "csv-files:list",
+      "csv-files:update",
+      "csv-files:delete",
       "apps:create",
       "apps:list",
       "apps:update",
@@ -1906,6 +1910,212 @@ app.get("/v1/csv-files", async (c: AppContext) => {
     statusCode: response.status,
     auth,
     metadata: { csv_file_count: files.length },
+  });
+  return response;
+});
+
+// --- PUT /v1/csv-files/:id ---
+app.put("/v1/csv-files/:id", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/csv-files/:id";
+  const csvFileId = c.req.param("id") as string;
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
+  const contentType = c.req.header("Content-Type");
+  if (!isCsvContentType(contentType)) {
+    return jsonError(c, 415, "Content-Type must be text/csv");
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  const rawText = await c.req.text();
+  if (!rawText || rawText.trim().length === 0) {
+    return jsonError(c, 400, "Request body must not be empty");
+  }
+
+  const byteSize = new TextEncoder().encode(rawText).byteLength;
+  if (byteSize > MAX_CSV_FILE_SIZE) {
+    return jsonError(
+      c,
+      413,
+      `CSV payload too large. Maximum size is ${MAX_CSV_FILE_SIZE} bytes`,
+    );
+  }
+
+  const title = c.req.header("X-CSV-Title") || undefined;
+
+  try {
+    await c.env.runMutation(internal.csvFiles.updateCsvFileInWorkspace, {
+      csvFileId,
+      workspaceId: auth.workspaceDbId,
+      title,
+      content: rawText,
+      byteSize,
+    });
+  } catch (error) {
+    const code = getConvexErrorCode(error);
+    if (code === "NOT_FOUND") {
+      await trackHttpEvent(c, {
+        type: "csv_file_update_failed",
+        route,
+        requestId,
+        auth,
+        artifactId: csvFileId,
+        metadata: {
+          failure_reason: "not_found",
+          status_code: 404,
+        },
+      });
+      return jsonError(c, 404, "CSV file not found");
+    }
+    if (code === "FORBIDDEN") {
+      await trackHttpEvent(c, {
+        type: "csv_file_update_failed",
+        route,
+        requestId,
+        auth,
+        artifactId: csvFileId,
+        metadata: {
+          failure_reason: "forbidden",
+          status_code: 403,
+        },
+      });
+      return jsonError(c, 403, "Forbidden");
+    }
+    throw error;
+  }
+
+  await trackHttpEvent(c, {
+    type: "csv_file_updated",
+    route,
+    requestId,
+    auth,
+    artifactId: csvFileId,
+    metadata: {
+      content_type: "text/csv",
+      request_bytes: byteSize,
+    },
+  });
+
+  const response = c.json(
+    {
+      id: csvFileId,
+      url: csvFileUrl(process.env.CONVEX_SITE_URL || "", csvFileId),
+      contentType: "text/csv",
+      size: byteSize,
+      updated: true,
+    },
+    200,
+  );
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    artifactId: csvFileId,
+    metadata: { request_bytes: byteSize },
+  });
+  return response;
+});
+
+// --- DELETE /v1/csv-files/:id ---
+app.delete("/v1/csv-files/:id", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/csv-files/:id";
+  const csvFileId = c.req.param("id") as string;
+
+  const auth = await authenticateBearer(c);
+  if (!auth) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+
+  if (auth.workspaceStatus !== "active") {
+    await trackHttpEvent(c, {
+      type: "claim_required_blocked",
+      route,
+      requestId,
+      auth,
+      forwardToPostHog: false,
+    });
+    return claimRequiredResponse(c);
+  }
+
+  const rateLimited = await checkApiKeyRateLimit(c, auth.apiKeyHash, auth.plan);
+  if (rateLimited) return rateLimited;
+
+  try {
+    await c.env.runMutation(internal.csvFiles.softDeleteCsvFileInWorkspace, {
+      csvFileId,
+      workspaceId: auth.workspaceDbId,
+    });
+  } catch (error) {
+    const code = getConvexErrorCode(error);
+    if (code === "NOT_FOUND") {
+      await trackHttpEvent(c, {
+        type: "csv_file_delete_failed",
+        route,
+        requestId,
+        auth,
+        artifactId: csvFileId,
+        metadata: {
+          failure_reason: "not_found",
+          status_code: 404,
+        },
+      });
+      return jsonError(c, 404, "CSV file not found");
+    }
+    if (code === "FORBIDDEN") {
+      await trackHttpEvent(c, {
+        type: "csv_file_delete_failed",
+        route,
+        requestId,
+        auth,
+        artifactId: csvFileId,
+        metadata: {
+          failure_reason: "forbidden",
+          status_code: 403,
+        },
+      });
+      return jsonError(c, 403, "Forbidden");
+    }
+    throw error;
+  }
+
+  await trackHttpEvent(c, {
+    type: "csv_file_deleted",
+    route,
+    requestId,
+    auth,
+    artifactId: csvFileId,
+  });
+
+  const response = c.json({ id: csvFileId, deleted: true }, 200);
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+    auth,
+    artifactId: csvFileId,
   });
   return response;
 });

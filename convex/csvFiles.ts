@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { mergeAnalyticsMetadata } from "./analytics";
@@ -99,6 +99,63 @@ export const recordCsvFileView = internalMutation({
         request_bytes: args.csvSizeBytes,
       }),
       timestamp: now,
+    });
+  },
+});
+
+export const updateCsvFileInWorkspace = internalMutation({
+  args: {
+    csvFileId: v.string(),
+    workspaceId: v.id("workspaces"),
+    title: v.optional(v.string()),
+    content: v.string(),
+    byteSize: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const file = await ctx.db
+      .query("csvFiles")
+      .withIndex("by_csvFileId", (q) => q.eq("csvFileId", args.csvFileId))
+      .unique();
+
+    if (!file || file.deletedAt) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "CSV file not found" });
+    }
+
+    if (file.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    await ctx.db.patch(file._id, {
+      title: args.title,
+      content: args.content,
+      byteSize: args.byteSize,
+      updatedAt: Date.now(),
+    });
+  },
+});
+
+export const softDeleteCsvFileInWorkspace = internalMutation({
+  args: {
+    csvFileId: v.string(),
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const file = await ctx.db
+      .query("csvFiles")
+      .withIndex("by_csvFileId", (q) => q.eq("csvFileId", args.csvFileId))
+      .unique();
+
+    if (!file || file.deletedAt) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "CSV file not found" });
+    }
+
+    if (file.workspaceId !== args.workspaceId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
+    }
+
+    await ctx.db.patch(file._id, {
+      deletedAt: Date.now(),
+      updatedAt: Date.now(),
     });
   },
 });
