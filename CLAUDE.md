@@ -84,6 +84,12 @@ When working on Convex code, **always read `convex/_generated/ai/guidelines.md` 
 Convex agent skills for common tasks can be installed by running `npx convex ai-files install`.
 <!-- convex-ai-end -->
 
+## Design System
+
+Always read `DESIGN.md` before making any visual or UI decision. All typography, colors, spacing, layout, motion, and component rules are defined there. Do not deviate without explicit user approval.
+
+When reviewing or generating UI code, flag anything that doesn't match `DESIGN.md` — especially: rounded corners (default is `0`), gradient buttons, blue/purple accents (we use signal orange only), Inter/Roboto fonts, glow/blur decoration, centered heroes.
+
 ## Skill routing
 
 When the user's request matches an available skill, ALWAYS invoke it using the Skill
