@@ -1,33 +1,35 @@
-import Image from "next/image";
 import Link from "next/link";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-site-border py-8 px-6">
-      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs text-site-text-dim">
-          <Image src="/favicon-4-deploy.svg" alt="my-site.io" width={18} height={18} />
-          <span className="text-site-blue">my-site.io</span>
-          <span className="mx-1">/</span>
-          {new Date().getFullYear()}
+    <footer className="border-t border-rule mt-auto">
+      <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="relative inline-block h-3.5 w-3.5 bg-signal"
+          >
+            <span className="absolute inset-[2.5px] bg-paper" />
+          </span>
+          <span className="text-meta">
+            my-site.io
+            <span className="text-ink ml-2">· Hosting API v1</span>
+            <span className="ml-2">· © {new Date().getFullYear()}</span>
+          </span>
         </div>
 
-        <div className="flex items-center gap-5 text-xs text-site-text-dim">
-          <Link href="/docs" className="hover:text-site-text transition-colors">
-            docs
+        <div className="flex items-center gap-6 text-meta">
+          <Link href="/docs" className="hover:text-ink transition-colors">
+            Docs
           </Link>
-          <Link href="/policy" className="hover:text-site-text transition-colors">
-            policy
+          <Link href="/policy" className="hover:text-ink transition-colors">
+            Policy
           </Link>
           <a
             href="mailto:ian.xiao0918@gmail.com"
-            className="inline-flex items-center gap-1.5 rounded-md border border-site-border px-3 py-1.5 hover:border-site-blue hover:text-site-blue transition-colors"
+            className="inline-flex items-center gap-2 border border-rule px-3 py-1.5 hover:border-ink hover:text-ink transition-colors"
           >
-            <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path d="M3 4a2 2 0 00-2 2v1.161l8.441 4.221a1.25 1.25 0 001.118 0L19 7.162V6a2 2 0 00-2-2H3z" />
-              <path d="M19 8.839l-7.556 3.778a2.75 2.75 0 01-2.888 0L1 8.839V14a2 2 0 002 2h14a2 2 0 002-2V8.839z" />
-            </svg>
-            contact developer
+            Contact →
           </a>
         </div>
       </div>

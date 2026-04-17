@@ -31,78 +31,65 @@ function formatDate(timestamp: number) {
 }
 
 function isExpired(expiresAt: number | undefined) {
-  if (!expiresAt) {
-    return false;
-  }
+  if (!expiresAt) return false;
   return expiresAt <= Date.now();
 }
 
 function SkeletonPulse({ className }: { className?: string }) {
-  return (
-    <div
-      className={`animate-pulse rounded bg-site-border/40 ${className ?? ""}`}
-    />
-  );
+  return <div className={`animate-pulse bg-rule/60 ${className ?? ""}`} />;
 }
 
 function DashboardSkeleton() {
   return (
-    <main className="max-w-6xl mx-auto px-6 py-8">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <SkeletonPulse className="h-7 w-40 mb-2" />
-          <SkeletonPulse className="h-4 w-56" />
-        </div>
-      </div>
+    <main className="max-w-6xl mx-auto px-6 py-10">
+      <SkeletonPulse className="h-3 w-48 mb-6" />
+      <SkeletonPulse className="h-10 w-56 mb-3" />
+      <SkeletonPulse className="h-4 w-40 mb-12" />
 
-      {/* Usage bar */}
-      <div className="mb-6">
-        <SkeletonPulse className="h-12 w-full rounded-lg" />
-      </div>
-
-      {/* Cards grid */}
-      <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* API Key card skeleton */}
-        <div className="bg-site-bg-card rounded-lg border border-site-border p-6">
-          <div className="flex items-center justify-between mb-4">
-            <SkeletonPulse className="h-5 w-20" />
-            <SkeletonPulse className="h-4 w-14" />
-          </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-0 border border-rule mb-10">
+        <div className="p-6 border-b md:border-b-0 md:border-r border-rule">
+          <SkeletonPulse className="h-3 w-24 mb-4" />
           <SkeletonPulse className="h-4 w-full mb-2" />
-          <SkeletonPulse className="h-4 w-3/4 mb-4" />
-          <div className="pt-4 border-t border-site-border-subtle">
-            <SkeletonPulse className="h-10 w-full rounded-lg" />
-          </div>
+          <SkeletonPulse className="h-4 w-3/4 mb-5" />
+          <SkeletonPulse className="h-10 w-full" />
         </div>
-
-        {/* Quick start card skeleton */}
-        <div className="bg-site-bg-card rounded-lg border border-site-border p-6 flex flex-col">
-          <SkeletonPulse className="h-5 w-28 mb-2" />
-          <SkeletonPulse className="h-4 w-full mb-4" />
-          <SkeletonPulse className="h-16 w-full rounded-md mb-3 mt-auto" />
-          <SkeletonPulse className="h-10 w-full rounded-md" />
+        <div className="p-6">
+          <SkeletonPulse className="h-3 w-24 mb-4" />
+          <SkeletonPulse className="h-16 w-full mb-3" />
+          <SkeletonPulse className="h-10 w-full" />
         </div>
       </div>
 
-      {/* Artifacts section */}
-      <div>
-        <SkeletonPulse className="h-5 w-32 mb-4" />
-        <div className="bg-site-bg-card rounded-lg border border-site-border overflow-hidden">
-          <div className="px-4 py-3 border-b border-site-border">
-            <SkeletonPulse className="h-3 w-full" />
+      <SkeletonPulse className="h-4 w-32 mb-4" />
+      <div className="border border-rule">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="px-4 py-4 border-b border-rule last:border-0">
+            <SkeletonPulse className="h-4 w-full" />
           </div>
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="px-4 py-3 border-b border-site-border-subtle last:border-0"
-            >
-              <SkeletonPulse className="h-4 w-full" />
-            </div>
-          ))}
-        </div>
+        ))}
       </div>
     </main>
+  );
+}
+
+function StatusPill({
+  kind,
+  children,
+}: {
+  kind: "live" | "expired" | "warning";
+  children: React.ReactNode;
+}) {
+  const color =
+    kind === "live"
+      ? "bg-success"
+      : kind === "warning"
+        ? "bg-warning"
+        : "bg-error";
+  return (
+    <span className="inline-flex items-center gap-2 text-[12.5px] tabular-nums">
+      <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 ${color}`} />
+      <span>{children}</span>
+    </span>
   );
 }
 
@@ -150,20 +137,14 @@ export default function DashboardPage() {
     api.dashboardActions.createBillingPortalSession,
   );
 
-  // Only sync user record when profile indicates it's needed
   useEffect(() => {
-    if (!isAuthenticated || hasEnsuredUser || !profile?.needsSync) {
-      return;
-    }
-
+    if (!isAuthenticated || hasEnsuredUser || !profile?.needsSync) return;
     setHasEnsuredUser(true);
     void ensureCurrentUserMutation({});
   }, [ensureCurrentUserMutation, hasEnsuredUser, isAuthenticated, profile?.needsSync]);
 
   useEffect(() => {
-    if (!profile?.analyticsUserId) {
-      return;
-    }
+    if (!profile?.analyticsUserId) return;
 
     identifyAnalyticsUser(`user:${profile.analyticsUserId}`, {
       email: profile.email,
@@ -234,6 +215,7 @@ export default function DashboardPage() {
     const nameB = (b.title ?? b.artifactId).toLowerCase();
     return nameA.localeCompare(nameB) * dir;
   });
+
   const hasVisibleApiKey = newApiKey !== null;
   const hasStoredApiKey = profile.hasApiKey;
   const hasPersistedApiKey = hasStoredApiKey || hasVisibleApiKey;
@@ -269,36 +251,29 @@ export default function DashboardPage() {
       setCopiedId(artifactId);
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      // Ignore clipboard failures.
+      /* ignore */
     }
   }
 
   async function handleCopyKey() {
-    if (!newApiKey) {
-      return;
-    }
-
+    if (!newApiKey) return;
     try {
       await navigator.clipboard.writeText(newApiKey);
-      captureAnalyticsEvent("api_key_copied", {
-        source_surface: "dashboard",
-      });
+      captureAnalyticsEvent("api_key_copied", { source_surface: "dashboard" });
       setCopiedKey(true);
       setTimeout(() => setCopiedKey(false), 2000);
     } catch {
-      // Ignore clipboard failures.
+      /* ignore */
     }
   }
 
   async function handleGenerateKey() {
     setIsGeneratingKey(true);
     setShowRegenConfirm(false);
-
     try {
       const result = hasStoredApiKey
         ? await regenerateApiKeyMutation({})
         : await generateApiKeyMutation({});
-
       if (result.success && result.apiKey) {
         setNewApiKey(result.apiKey);
         setCopiedKey(false);
@@ -311,7 +286,6 @@ export default function DashboardPage() {
   async function handleUpgrade() {
     setIsUpgrading(true);
     setBillingError(null);
-
     try {
       captureAnalyticsEvent("upgrade_cta_clicked", {
         source_surface: "dashboard",
@@ -329,7 +303,6 @@ export default function DashboardPage() {
   async function handleManageBilling() {
     setIsManagingBilling(true);
     setBillingError(null);
-
     try {
       captureAnalyticsEvent("billing_portal_clicked", {
         source_surface: "dashboard",
@@ -344,167 +317,164 @@ export default function DashboardPage() {
     }
   }
 
+  const planTag =
+    currentPlan === "pro" ? (
+      <span className="text-meta border border-signal text-signal px-1.5 py-0.5">Pro</span>
+    ) : (
+      <span className="text-meta border border-rule px-1.5 py-0.5">Free</span>
+    );
+
   return (
     <>
       <PageHeader>
         {currentPlan === "free" ? (
           <button
-            onClick={() => {
-              void handleUpgrade();
-            }}
+            onClick={() => void handleUpgrade()}
             disabled={isUpgrading}
-            className="inline-flex items-center gap-1.5 text-xs bg-site-blue text-white px-4 py-1.5 rounded-md hover:bg-site-blue-bright hover:shadow-[0_0_20px_rgba(59,130,246,0.3)] disabled:opacity-50 transition-all duration-200 font-medium"
+            className="inline-flex items-center gap-2 bg-signal text-signal-ink px-3 py-1.5 text-[12.5px] font-semibold hover:bg-signal/90 disabled:opacity-40 transition-colors"
           >
-            <span className="bg-white/20 text-white text-[10px] px-1.5 py-0.5 rounded">Free</span>
-            {isUpgrading ? "Redirecting..." : "Upgrade to Pro"}
+            {isUpgrading ? "Redirecting…" : "Upgrade to Pro →"}
           </button>
         ) : (
           <button
-            onClick={() => {
-              void handleManageBilling();
-            }}
+            onClick={() => void handleManageBilling()}
             disabled={isManagingBilling}
-            className="inline-flex items-center gap-1.5 text-xs bg-purple-900/40 text-purple-400 border border-purple-800/50 px-4 py-1.5 rounded-md hover:bg-purple-900/60 disabled:opacity-50 transition-colors font-medium"
+            className="inline-flex items-center gap-2 border border-rule px-3 py-1.5 text-[12.5px] font-semibold text-ink hover:border-ink disabled:opacity-40 transition-colors"
           >
-            <span className="bg-purple-500 text-white text-[10px] px-1.5 py-0.5 rounded">Pro</span>
-            {isManagingBilling ? "Opening..." : "Manage Billing"}
+            {isManagingBilling ? "Opening…" : "Manage billing"}
           </button>
         )}
         <button
-          onClick={() => {
-            void handleSignOut();
-          }}
-          className="text-xs text-site-text-muted hover:text-site-text px-3 py-1.5 transition-colors"
+          onClick={() => void handleSignOut()}
+          className="text-meta hover:text-ink px-2 py-1.5 transition-colors"
         >
           Log out
         </button>
       </PageHeader>
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-site-text">Dashboard</h1>
-            <p className="text-site-text-dim mt-1">{profile.email}</p>
-            {profile.workspaceId && (
-              <p className="text-xs text-site-text-dim mt-1">
-                Workspace <span className="font-mono text-site-text">{profile.workspaceId}</span>
-                {profile.workspaceStatus ? ` · ${profile.workspaceStatus}` : ""}
-              </p>
-            )}
-          </div>
+      <main className="max-w-6xl mx-auto px-6 py-10">
+        {/* Metadata strip */}
+        <div className="flex flex-wrap gap-x-8 gap-y-2 text-meta mb-8 pb-4 border-b border-rule">
+          <span>
+            Workspace{" "}
+            <span className="text-ink ml-1.5 font-mono">
+              {profile.workspaceId ?? "—"}
+            </span>
+          </span>
+          <span className="flex items-center">
+            Plan <span className="ml-2">{planTag}</span>
+          </span>
+          <span>
+            Account <span className="text-ink ml-1.5">{profile.email}</span>
+          </span>
+          {profile.workspaceStatus && (
+            <span>
+              Status <span className="text-ink ml-1.5">{profile.workspaceStatus}</span>
+            </span>
+          )}
+        </div>
+
+        <div className="mb-10">
+          <div className="text-meta mb-3">§ Dashboard</div>
+          <h1 className="display-section text-[clamp(36px,5vw,56px)]">
+            Artifacts<br />&amp; workspace.
+          </h1>
         </div>
 
         {billingError && (
-          <div className="mb-6 bg-red-900/30 border border-red-800/50 rounded-lg p-4">
-            <p className="text-sm text-red-400">{billingError}</p>
+          <div className="mb-8 border-l-[3px] border-error bg-error/10 px-4 py-3 text-sm">
+            <span className="text-meta text-error mr-2">Error</span>
+            <span className="text-ink">{billingError}</span>
           </div>
         )}
 
         {currentPlan === "free" && (
-          <div className="mb-6 bg-site-bg-card rounded-lg border border-site-border p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-site-text-muted">
-                Active artifacts:{" "}
-                <span className="font-medium text-site-text">
-                  {activeCount} of {FREE_TIER_LIMIT}
-                </span>
+          <div className="mb-8 border-y border-rule py-3 flex items-center justify-between">
+            <span className="text-meta">
+              Active artifacts{" "}
+              <span className="text-ink ml-1.5 tabular-nums">
+                {activeCount} / {FREE_TIER_LIMIT}
               </span>
-            </div>
+            </span>
+            <span className="text-meta">
+              Expiry <span className="text-ink ml-1.5">24h</span>
+            </span>
           </div>
         )}
 
-        <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-site-bg-card rounded-lg border border-site-border p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-site-text">Workspace Key</h2>
+        {/* Workspace key + Quick start */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-0 border border-rule mb-12">
+          {/* Workspace key */}
+          <div className="p-6 border-b md:border-b-0 md:border-r border-rule">
+            <div className="flex items-center justify-between mb-5">
+              <span className="text-meta">Workspace key</span>
               {hasPersistedApiKey && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-site-green">
-                  <span className="w-1.5 h-1.5 rounded-full bg-site-green" />
-                  Active
-                </span>
+                <StatusPill kind="live">Active</StatusPill>
               )}
             </div>
 
             {hasVisibleApiKey ? (
-              <div className="space-y-3">
-                <div className="flex items-start gap-2.5 bg-site-amber/10 border border-site-amber/20 rounded-lg px-3.5 py-3">
-                  <svg className="w-4 h-4 text-site-amber mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <p className="text-sm text-site-amber leading-snug">
-                    <strong className="font-semibold">Copy this key now</strong> — it won&apos;t be shown again.
-                  </p>
+              <div className="space-y-4">
+                <div className="border-l-[3px] border-warning bg-warning/10 px-4 py-3 text-[13.5px]">
+                  <span className="text-meta text-warning mr-2">Warning</span>
+                  <span className="text-ink">
+                    Copy this key now — it won&apos;t be shown again.
+                  </span>
                 </div>
-                <div className="group relative bg-site-bg-elevated border border-site-border rounded-lg p-3">
-                  <code className="block text-sm font-mono text-site-text break-all pr-16 leading-relaxed">
+                <div className="relative border border-rule bg-surface-2 p-3.5">
+                  <code className="block text-[13px] font-mono text-ink break-all pr-20 leading-relaxed">
                     {newApiKey}
                   </code>
                   <button
-                    onClick={() => {
-                      void handleCopyKey();
-                    }}
-                    className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-site-bg-card border border-site-border text-site-text-muted hover:text-site-text hover:border-site-text-dim transition-colors"
+                    onClick={() => void handleCopyKey()}
+                    className="absolute top-2.5 right-2.5 text-meta hover:text-ink transition-colors"
                   >
-                    {copiedKey ? (
-                      <>
-                        <svg className="w-3.5 h-3.5 text-site-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                        Copy
-                      </>
-                    )}
+                    {copiedKey ? "copied" : "copy"}
                   </button>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-site-text-muted leading-relaxed">
+              <p className="text-[14px] text-graphite-strong leading-relaxed">
                 {hasPersistedApiKey
-                  ? "Your workspace key is stored securely. Regenerating will revoke the current key immediately, but your existing artifacts will remain live."
+                  ? "Your workspace key is stored securely. Regenerating revokes the current key immediately. Existing artifacts stay live."
                   : "Generate a workspace key to authenticate requests, or let agents bootstrap a sandbox workspace via POST /v1/workspaces."}
               </p>
             )}
 
-            <div className="mt-4 pt-4 border-t border-site-border-subtle">
+            <div className="mt-6 pt-5 border-t border-rule">
               {!hasStoredApiKey ? (
                 <button
-                  onClick={() => {
-                    void handleGenerateKey();
-                  }}
+                  onClick={() => void handleGenerateKey()}
                   disabled={isGeneratingKey}
-                  className="w-full text-sm bg-site-blue text-white px-4 py-2.5 rounded-lg hover:bg-site-blue-bright disabled:opacity-50 transition-colors font-medium"
+                  className="w-full bg-signal text-signal-ink px-4 py-2.5 text-sm font-semibold hover:bg-signal/90 disabled:opacity-40 transition-colors"
                 >
-                  {isGeneratingKey ? "Generating..." : "Generate API Key"}
+                  {isGeneratingKey ? "Generating…" : "Generate API key →"}
                 </button>
               ) : !showRegenConfirm ? (
                 <button
                   onClick={() => setShowRegenConfirm(true)}
                   disabled={isGeneratingKey}
-                  className="inline-flex items-center gap-1.5 text-sm text-site-text-dim hover:text-red-400 disabled:opacity-50 transition-colors"
+                  className="text-meta hover:text-error disabled:opacity-40 transition-colors"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                  Regenerate key
+                  ↻ Regenerate key
                 </button>
               ) : (
-                <div className="p-3.5 bg-red-950/40 border border-red-900/40 rounded-lg">
-                  <p className="text-sm text-red-400 mb-3">
-                    This will invalidate your current API key immediately.
+                <div className="border-l-[3px] border-error bg-error/10 px-4 py-3">
+                  <p className="text-[13.5px] text-ink mb-3">
+                    <span className="text-meta text-error mr-2">Warning</span>
+                    This invalidates your current API key immediately.
                   </p>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
                     <button
-                      onClick={() => {
-                        void handleGenerateKey();
-                      }}
+                      onClick={() => void handleGenerateKey()}
                       disabled={isGeneratingKey}
-                      className="text-sm bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-500 disabled:opacity-50 transition-colors font-medium"
+                      className="text-[13px] bg-error text-signal-ink px-3 py-1.5 font-semibold hover:bg-error/90 disabled:opacity-40 transition-colors"
                     >
-                      {isGeneratingKey ? "Regenerating..." : "Confirm"}
+                      {isGeneratingKey ? "Regenerating…" : "Confirm"}
                     </button>
                     <button
                       onClick={() => setShowRegenConfirm(false)}
-                      className="text-sm text-site-text-muted hover:text-site-text px-3 py-2 transition-colors"
+                      className="text-meta hover:text-ink transition-colors"
                     >
                       Cancel
                     </button>
@@ -514,17 +484,21 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="bg-site-bg-card rounded-lg border border-site-border p-6 flex flex-col">
-            <h2 className="text-lg font-semibold text-site-text mb-2">Quick start</h2>
-            <p className="text-sm text-site-text-muted mb-4">Agents can either create a sandbox workspace first or use this claimed workspace key directly.</p>
-            <div className="bg-site-bg-elevated rounded-md border border-site-border px-3 py-2 overflow-x-auto mt-auto">
-              <code className="text-xs font-mono text-site-text-muted whitespace-pre-wrap break-all">
-                curl -X POST {SITE_URL}/v1/artifacts -H &quot;Authorization: Bearer {newApiKey ? (
-                  <span className="relative inline text-site-blue-bright animate-key-shine">
-                    <span className="relative z-10">{newApiKey}</span>
-                    <span className="absolute inset-0 rounded bg-site-blue/15 blur-sm animate-glow-pulse" />
-                  </span>
-                ) : "your_artifact_api_key"}&quot; -H &quot;Content-Type: text/html&quot; -d &apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;
+          {/* Quick start */}
+          <div className="p-6 flex flex-col">
+            <div className="text-meta mb-3">Quick start</div>
+            <p className="text-[14px] text-graphite-strong leading-relaxed mb-4">
+              Send HTML, get a live URL. Agents can call this directly.
+            </p>
+            <div className="border border-rule bg-surface-2 px-3.5 py-3 overflow-x-auto mt-auto">
+              <code className="block text-[12px] font-mono text-ink whitespace-pre-wrap break-all leading-relaxed">
+                curl -X POST {SITE_URL}/v1/artifacts -H &quot;Authorization: Bearer{" "}
+                {newApiKey ? (
+                  <span className="text-signal">{newApiKey}</span>
+                ) : (
+                  <span className="text-graphite">your_artifact_api_key</span>
+                )}
+                &quot; -H &quot;Content-Type: text/html&quot; -d &apos;&lt;h1&gt;Hello!&lt;/h1&gt;&apos;
               </code>
             </div>
             <button
@@ -556,235 +530,254 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
                   setTimeout(() => setCopiedCmd(false), 2000);
                 });
               }}
-              className="mt-3 w-full text-sm px-3 py-2 bg-site-blue text-white rounded-md hover:bg-site-blue-bright transition-colors font-medium"
+              className="mt-3 w-full border border-rule text-ink px-4 py-2.5 text-sm font-semibold hover:border-ink transition-colors"
             >
-              {copiedCmd ? "Copied!" : "Copy prompt"}
+              {copiedCmd ? "Copied →" : "Copy prompt"}
             </button>
           </div>
         </div>
 
+        {/* Artifacts table */}
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-site-text">
-              Your Artifacts
-            </h2>
+          <div className="flex items-center justify-between mb-5 gap-4">
+            <div className="flex items-baseline gap-5">
+              <h2 className="font-display text-[22px] font-extrabold uppercase tracking-tight">
+                Your Artifacts
+              </h2>
+              <span className="text-meta">
+                Count <span className="text-ink ml-1.5 tabular-nums">{allArtifacts.length}</span>
+              </span>
+            </div>
             {allArtifacts.length > 0 && (
               <input
                 type="text"
-                placeholder="Search artifacts..."
+                placeholder="Search artifacts…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="text-sm px-3 py-1.5 bg-site-bg-elevated border border-site-border rounded-md text-site-text placeholder:text-site-text-dim focus:outline-none focus:border-site-blue w-56"
+                className="text-[13.5px] px-3 py-2 bg-paper border border-rule text-ink placeholder:text-graphite focus:outline-none focus:border-signal w-56 font-sans"
               />
             )}
           </div>
 
           {allArtifacts.length === 0 ? (
-            <div className="bg-site-bg-card rounded-lg border border-site-border p-8 text-center">
-              <h3 className="text-lg font-medium text-site-text mb-2">
-                No artifacts yet
+            <div className="border border-rule p-10 text-center">
+              <h3 className="font-display text-[22px] font-extrabold uppercase tracking-tight mb-3">
+                No artifacts yet.
               </h3>
-              <p className="text-site-text-muted mb-4">
-                Deploy your first artifact using the API. Send HTML in a single
-                request and get a live public URL.
+              <p className="text-graphite-strong text-[14.5px] leading-relaxed mb-5 max-w-md mx-auto">
+                Deploy your first artifact via the API. Send HTML in a single
+                request and get back a live public URL.
               </p>
               <a
                 href="/docs"
-                className="inline-flex items-center text-site-blue hover:text-site-blue-bright font-medium"
+                className="inline-block text-sm font-semibold text-ink border-b border-ink hover:text-signal hover:border-signal transition-colors pb-0.5"
               >
-                Get started with the docs
+                Read the docs →
               </a>
             </div>
           ) : (
             <>
-            {/* Table view for larger screens */}
-            <div className="hidden md:block bg-site-bg-card rounded-lg border border-site-border overflow-x-auto">
-              <table className="w-full table-fixed">
-                <colgroup>
-                  <col className="w-[18%]" />
-                  <col className="w-[46%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[14%]" />
-                  <col className="w-[12%]" />
-                </colgroup>
-                <thead>
-                  <tr className="border-b border-site-border text-left text-xs text-site-text-dim uppercase tracking-wider">
-                    <th className="px-4 py-3 font-medium">
-                      <button onClick={() => toggleSort("name")} className="hover:text-site-text transition-colors">
-                        Name {sortBy === "name" ? (sortDir === "asc" ? "↑" : "↓") : ""}
-                      </button>
-                    </th>
-                    <th className="px-4 py-3 font-medium">URL</th>
-                    <th className="px-4 py-3 font-medium">
-                      <button onClick={() => toggleSort("views")} className="hover:text-site-text transition-colors">
-                        Views {sortBy === "views" ? (sortDir === "asc" ? "↑" : "↓") : ""}
-                      </button>
-                    </th>
-                    <th className="px-4 py-3 font-medium">
-                      <button onClick={() => toggleSort("created")} className="hover:text-site-text transition-colors">
-                        Created {sortBy === "created" ? (sortDir === "asc" ? "↑" : "↓") : ""}
-                      </button>
-                    </th>
-                    <th className="px-4 py-3 font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-site-border-subtle">
-                  {sortedArtifacts.map((artifact) => {
-                    const expired = isExpired(artifact.expiresAt);
-                    return (
-                      <tr key={artifact.artifactId} className={expired ? "opacity-60" : ""}>
-                        <td className="px-4 py-3 text-sm text-site-text">
+              {/* Table view — desktop */}
+              <div className="hidden md:block border border-rule overflow-x-auto">
+                <table className="w-full table-fixed">
+                  <colgroup>
+                    <col className="w-[22%]" />
+                    <col className="w-[38%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[10%]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b border-rule text-left">
+                      <th className="px-4 py-3">
+                        <button
+                          onClick={() => toggleSort("name")}
+                          className="text-meta hover:text-ink transition-colors"
+                        >
+                          Name {sortBy === "name" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                        </button>
+                      </th>
+                      <th className="px-4 py-3 text-meta">URL</th>
+                      <th className="px-4 py-3">
+                        <button
+                          onClick={() => toggleSort("views")}
+                          className="text-meta hover:text-ink transition-colors"
+                        >
+                          Views {sortBy === "views" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                        </button>
+                      </th>
+                      <th className="px-4 py-3">
+                        <button
+                          onClick={() => toggleSort("created")}
+                          className="text-meta hover:text-ink transition-colors"
+                        >
+                          Created {sortBy === "created" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                        </button>
+                      </th>
+                      <th className="px-4 py-3 text-meta">Status</th>
+                      <th className="px-4 py-3 text-meta text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="tabular-nums">
+                    {sortedArtifacts.map((artifact) => {
+                      const expired = isExpired(artifact.expiresAt);
+                      return (
+                        <tr
+                          key={artifact.artifactId}
+                          className={`border-b border-rule last:border-0 hover:bg-surface transition-colors ${expired ? "opacity-60" : ""}`}
+                        >
+                          <td className="px-4 py-4 text-[14px] text-ink">
+                            {artifact.title ? (
+                              <span className="font-medium">{artifact.title}</span>
+                            ) : (
+                              <span className="font-mono text-graphite-strong text-[13px]">
+                                {artifact.artifactId}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-4 overflow-hidden">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <button
+                                onClick={() => void handleCopyUrl(artifact.url, artifact.artifactId)}
+                                className="flex-shrink-0 text-meta hover:text-ink transition-colors"
+                              >
+                                {copiedId === artifact.artifactId ? "copied" : "copy"}
+                              </button>
+                              <a
+                                href={artifact.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[13.5px] text-ink truncate underline decoration-dotted underline-offset-4 hover:text-signal block min-w-0"
+                                title={artifact.url}
+                              >
+                                {artifact.url}
+                              </a>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 text-[13.5px] text-graphite-strong">
+                            {artifact.viewCount ?? 0}
+                          </td>
+                          <td className="px-4 py-4 text-[12.5px] text-graphite">
+                            {formatDate(artifact.createdAt)}
+                          </td>
+                          <td className="px-4 py-4">
+                            {expired ? (
+                              <StatusPill kind="expired">Expired</StatusPill>
+                            ) : (
+                              <StatusPill kind="live">Live</StatusPill>
+                            )}
+                          </td>
+                          <td className="px-4 py-4 text-right">
+                            {deleteConfirmId === artifact.artifactId ? (
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  onClick={() => void handleDelete(artifact.artifactId)}
+                                  disabled={isDeleting}
+                                  className="text-[12px] bg-error text-signal-ink px-2 py-1 font-semibold hover:bg-error/90 disabled:opacity-40"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  onClick={() => setDeleteConfirmId(null)}
+                                  className="text-meta hover:text-ink"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => setDeleteConfirmId(artifact.artifactId)}
+                                className="text-meta text-error hover:text-error/80"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Card view — mobile */}
+              <div className="md:hidden space-y-0 border border-rule divide-y divide-rule">
+                {sortedArtifacts.map((artifact) => {
+                  const expired = isExpired(artifact.expiresAt);
+                  return (
+                    <div
+                      key={artifact.artifactId}
+                      className={`p-4 space-y-3 ${expired ? "opacity-60" : ""}`}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[14px] text-ink truncate">
                           {artifact.title ? (
                             <span className="font-medium">{artifact.title}</span>
                           ) : (
-                            <span className="font-mono text-site-text-muted">{artifact.artifactId}</span>
+                            <span className="font-mono text-graphite-strong text-[13px]">
+                              {artifact.artifactId}
+                            </span>
                           )}
-                        </td>
-                        <td className="px-4 py-3 overflow-hidden">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <button
-                              onClick={() => {
-                                void handleCopyUrl(artifact.url, artifact.artifactId);
-                              }}
-                              className="flex-shrink-0 text-xs px-2 py-1 bg-site-bg-elevated border border-site-border rounded hover:bg-site-border transition-colors whitespace-nowrap text-site-text-muted"
-                            >
-                              {copiedId === artifact.artifactId ? "Copied!" : "Copy"}
-                            </button>
-                            <a
-                              href={artifact.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm text-site-blue truncate hover:underline block min-w-0"
-                              title={artifact.url}
-                            >
-                              {artifact.url}
-                            </a>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-sm text-site-text-muted">
-                          {artifact.viewCount ?? 0}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-site-text-dim">
-                          {formatDate(artifact.createdAt)}
-                        </td>
-                        <td className="px-4 py-3">
-                          {deleteConfirmId === artifact.artifactId ? (
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs text-red-400">Are you sure?</span>
-                              <button
-                                onClick={() => {
-                                  void handleDelete(artifact.artifactId);
-                                }}
-                                disabled={isDeleting}
-                                className="text-xs text-white bg-red-600 px-2 py-1 rounded hover:bg-red-700 disabled:opacity-50"
-                              >
-                                Confirm
-                              </button>
-                              <button
-                                onClick={() => setDeleteConfirmId(null)}
-                                className="text-xs text-site-text-muted hover:text-site-text"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setDeleteConfirmId(artifact.artifactId)}
-                              className="text-xs text-red-400 hover:text-red-300"
-                            >
-                              Delete
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Card view for small screens */}
-            <div className="md:hidden space-y-3">
-              {allArtifacts.map((artifact) => {
-                const expired = isExpired(artifact.expiresAt);
-                return (
-                  <div
-                    key={artifact.artifactId}
-                    className={`bg-site-bg-card rounded-lg border border-site-border p-4 space-y-3 ${expired ? "opacity-60" : ""}`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-site-text">
-                        {artifact.title ? (
-                          <span className="font-medium">{artifact.title}</span>
+                        </span>
+                        {expired ? (
+                          <StatusPill kind="expired">Expired</StatusPill>
                         ) : (
-                          <span className="font-mono text-site-text-muted">{artifact.artifactId}</span>
+                          <StatusPill kind="live">Live</StatusPill>
                         )}
-                      </span>
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                          expired
-                            ? "bg-orange-900/30 text-orange-400"
-                            : "bg-green-900/30 text-site-green"
-                        }`}
-                      >
-                        {expired ? "Expired" : "Active"}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 min-w-0">
-                      <a
-                        href={artifact.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm text-site-blue truncate hover:underline"
-                      >
-                        {artifact.url}
-                      </a>
-                      <button
-                        onClick={() => {
-                          void handleCopyUrl(artifact.url, artifact.artifactId);
-                        }}
-                        className="flex-shrink-0 text-xs px-2 py-1 bg-site-bg-elevated border border-site-border rounded hover:bg-site-border transition-colors whitespace-nowrap text-site-text-muted"
-                      >
-                        {copiedId === artifact.artifactId ? "Copied!" : "Copy"}
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-site-text-dim">
-                      <div className="flex items-center gap-4">
-                        <span>{artifact.viewCount ?? 0} views</span>
-                        <span>{formatDate(artifact.createdAt)}</span>
                       </div>
-                      {deleteConfirmId === artifact.artifactId ? (
-                        <div className="flex items-center gap-2">
-                          <span className="text-red-400">Sure?</span>
-                          <button
-                            onClick={() => {
-                              void handleDelete(artifact.artifactId);
-                            }}
-                            disabled={isDeleting}
-                            className="text-xs text-white bg-red-600 px-2 py-1 rounded hover:bg-red-700 disabled:opacity-50"
-                          >
-                            Confirm
-                          </button>
-                          <button
-                            onClick={() => setDeleteConfirmId(null)}
-                            className="text-site-text-muted hover:text-site-text"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => setDeleteConfirmId(artifact.artifactId)}
-                          className="text-red-400 hover:text-red-300"
+                      <div className="flex items-center gap-3 min-w-0">
+                        <a
+                          href={artifact.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[13px] text-ink truncate underline decoration-dotted underline-offset-4 hover:text-signal"
                         >
-                          Delete
+                          {artifact.url}
+                        </a>
+                        <button
+                          onClick={() => void handleCopyUrl(artifact.url, artifact.artifactId)}
+                          className="flex-shrink-0 text-meta hover:text-ink transition-colors"
+                        >
+                          {copiedId === artifact.artifactId ? "copied" : "copy"}
                         </button>
-                      )}
+                      </div>
+                      <div className="flex items-center justify-between text-meta">
+                        <div className="flex items-center gap-4">
+                          <span>
+                            Views <span className="text-ink ml-1 tabular-nums">{artifact.viewCount ?? 0}</span>
+                          </span>
+                          <span className="text-graphite">{formatDate(artifact.createdAt)}</span>
+                        </div>
+                        {deleteConfirmId === artifact.artifactId ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => void handleDelete(artifact.artifactId)}
+                              disabled={isDeleting}
+                              className="text-[12px] bg-error text-signal-ink px-2 py-1 font-semibold"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              onClick={() => setDeleteConfirmId(null)}
+                              className="hover:text-ink"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setDeleteConfirmId(artifact.artifactId)}
+                            className="text-error hover:text-error/80"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
             </>
           )}
         </div>

@@ -7,10 +7,12 @@ export function TrackedCodeBlock({
   children,
   copyText,
   eventProperties,
+  label,
 }: {
   children: ReactNode;
   copyText: string;
   eventProperties?: Record<string, unknown>;
+  label?: string;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -29,19 +31,33 @@ export function TrackedCodeBlock({
   }
 
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => {
-          void handleCopy();
-        }}
-        className="absolute right-3 top-3 rounded border border-site-border bg-site-bg-card px-2 py-1 text-xs text-site-text-muted transition-colors hover:bg-site-border hover:text-site-text"
-      >
-        {copied ? "Copied!" : "Copy"}
-      </button>
-      <pre className="bg-site-bg-elevated border border-site-border rounded-lg p-4 overflow-x-auto text-sm leading-relaxed text-site-text">
-        <code>{children}</code>
-      </pre>
+    <div className="border border-rule bg-surface">
+      {label && (
+        <div className="flex items-center justify-between border-b border-rule px-4 py-2.5">
+          <span className="text-meta">{label}</span>
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className="text-meta hover:text-ink transition-colors"
+          >
+            {copied ? "copied" : "copy"}
+          </button>
+        </div>
+      )}
+      <div className="relative">
+        {!label && (
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className="absolute right-3 top-3 text-meta hover:text-ink transition-colors"
+          >
+            {copied ? "copied" : "copy"}
+          </button>
+        )}
+        <pre className="px-5 py-4 overflow-x-auto font-mono text-[12.5px] leading-[1.75] text-ink">
+          <code>{children}</code>
+        </pre>
+      </div>
     </div>
   );
 }

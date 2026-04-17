@@ -2,29 +2,181 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+/* ────────────────────────────────────────────────────────────────
+   Design System — "Industrial Archive"
+   See DESIGN.md for rationale, scales, and decision log.
+   ──────────────────────────────────────────────────────────────── */
+
+:root,
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --background: 240 10% 4%;
-  --foreground: 0 0% 98%;
-  --card: 240 6% 7%;
-  --card-foreground: 0 0% 98%;
-  --popover: 240 6% 7%;
-  --popover-foreground: 0 0% 98%;
-  --primary: 217 91% 60%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 240 4% 16%;
-  --secondary-foreground: 0 0% 98%;
-  --muted: 240 4% 16%;
-  --muted-foreground: 240 5% 65%;
-  --accent: 240 4% 16%;
-  --accent-foreground: 0 0% 98%;
-  --destructive: 0 72% 51%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 240 4% 16%;
-  --input: 240 4% 16%;
-  --ring: 217 91% 60%;
-  --radius: 0.75rem;
+
+  /* Core surfaces (dark mode, default) */
+  --paper: 42 18% 5%;         /* #0E0E0C warm near-black */
+  --ink: 42 41% 94%;          /* #F6F2E9 warm off-white */
+  --graphite: 40 6% 51%;      /* #8A857B */
+  --graphite-strong: 40 8% 63%; /* #A8A298 */
+  --rule: 42 10% 13%;         /* #24231F hairline */
+  --surface: 42 10% 9%;       /* #161613 cards, code blocks */
+  --surface-2: 42 10% 10%;    /* #1C1B18 elevated */
+
+  /* Signal (orange) */
+  --signal: 19 80% 52%;       /* #E85D1F Bauhaus red-orange */
+  --signal-ink: 22 100% 96%;  /* #FFF4EC text on signal */
+
+  /* Semantic (muted, never candy) */
+  --success: 133 21% 54%;     /* #6FA378 */
+  --warning: 38 62% 57%;      /* #D8A44B */
+  --error:   10 55% 60%;      /* #D2715F */
+  --info:    210 32% 57%;     /* #6B8FB6 */
+
+  /* Shadcn / legacy token mapping — everything maps to the archive palette */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--signal);
+  --primary-foreground: var(--signal-ink);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--ink);
+  --muted: var(--surface);
+  --muted-foreground: var(--graphite);
+  --accent: var(--surface-2);
+  --accent-foreground: var(--ink);
+  --destructive: var(--error);
+  --destructive-foreground: var(--signal-ink);
+  --border: var(--rule);
+  --input: var(--rule);
+  --ring: var(--signal);
+  --radius: 0;
 }
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --paper: 42 45% 94%;        /* #F6F2E9 warm off-white */
+  --ink: 42 18% 5%;           /* #0E0E0C warm near-black */
+  --graphite: 40 3% 36%;      /* #5C5C58 */
+  --graphite-strong: 40 4% 22%; /* #3A3A36 */
+  --rule: 42 27% 85%;         /* #E5DFD2 hairline */
+  --surface: 43 34% 90%;      /* #EFEADC */
+  --surface-2: 43 34% 86%;    /* #E8E2D0 */
+
+  --signal: 19 80% 44%;       /* #C94A15 slightly deeper for AA on paper */
+  --signal-ink: 22 100% 96%;
+
+  --success: 133 47% 33%;
+  --warning: 37 77% 34%;
+  --error:   7 61% 43%;
+  --info:    213 62% 33%;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Base surface
+   ────────────────────────────────────────────────────────────── */
+
+body {
+  background: hsl(var(--paper));
+  color: hsl(var(--ink));
+  font-feature-settings: "ss01", "cv11";
+  position: relative;
+  min-height: 100vh;
+}
+
+/* Paper grain — subtle, fixed */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  mix-blend-mode: screen;
+}
+
+:root[data-theme="light"] body::before {
+  opacity: 0.055;
+  mix-blend-mode: multiply;
+}
+
+/* Ensure content sits above the grain */
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Links — quiet, with dotted underline on hover via ::selection style */
+::selection {
+  background: hsl(var(--signal) / 0.28);
+  color: hsl(var(--ink));
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: hsl(var(--paper)); }
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--rule));
+  border-radius: 0;
+}
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--graphite)); }
+
+/* ──────────────────────────────────────────────────────────────
+   Typography utilities
+   ────────────────────────────────────────────────────────────── */
+
+.font-display {
+  font-family: "Cabinet Grotesk", var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+}
+
+.text-meta {
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: hsl(var(--graphite));
+  font-weight: 500;
+}
+
+.text-meta-strong {
+  color: hsl(var(--graphite-strong));
+}
+
+/* Tabular numerals for data */
+.tabular-nums,
+.font-mono,
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Display hero & section headings (uppercase stencil) */
+.display-hero {
+  font-family: "Cabinet Grotesk", var(--font-archivo), ui-sans-serif, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 0.88;
+  text-transform: uppercase;
+}
+
+.display-section {
+  font-family: "Cabinet Grotesk", var(--font-archivo), ui-sans-serif, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* Hairline rule helper (component-level) */
+.rule-t { border-top: 1px solid hsl(var(--rule)); }
+.rule-b { border-bottom: 1px solid hsl(var(--rule)); }
+
+/* ──────────────────────────────────────────────────────────────
+   Hosted app page
+   Rendered HTML artifacts set their own theme via per-route vars.
+   Kept as-is — this is user content, not our UI surface.
+   ────────────────────────────────────────────────────────────── */
 
 .hosted-app-page {
   position: relative;
@@ -32,12 +184,12 @@
   min-height: 100%;
   padding: 2rem 1rem 4rem;
   font-family:
-    var(--app-font-sans, var(--font-inter)),
+    var(--app-font-sans, var(--font-geist)),
     ui-sans-serif,
     system-ui,
     sans-serif;
-  --hero-glow: rgba(96, 165, 250, 0.22);
-  --hero-glow-2: rgba(255, 255, 255, 0.08);
+  --hero-glow: rgba(232, 93, 31, 0.18);
+  --hero-glow-2: rgba(255, 255, 255, 0.06);
 }
 
 .hosted-app-page::before,
@@ -122,7 +274,7 @@
 .hosted-app-page h1 {
   max-width: 14ch;
   font-family:
-    var(--app-font-display, var(--app-font-sans, var(--font-inter))),
+    var(--app-font-display, var(--app-font-sans, var(--font-geist))),
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -133,7 +285,7 @@
 
 .hosted-app-page h2 {
   font-family:
-    var(--app-font-display, var(--app-font-sans, var(--font-inter))),
+    var(--app-font-display, var(--app-font-sans, var(--font-geist))),
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -145,7 +297,7 @@
 .hosted-app-page h3,
 .hosted-app-page h4 {
   font-family:
-    var(--app-font-display, var(--app-font-sans, var(--font-inter))),
+    var(--app-font-display, var(--app-font-sans, var(--font-geist))),
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -155,7 +307,7 @@
 .hosted-app-page code,
 .hosted-app-page pre {
   font-family:
-    var(--app-font-mono, ui-monospace),
+    var(--app-font-mono, var(--font-jetbrains-mono)),
     ui-monospace,
     SFMono-Regular,
     "SF Mono",
@@ -164,9 +316,7 @@
     monospace;
 }
 
-.hosted-app-page p {
-  max-width: 68ch;
-}
+.hosted-app-page p { max-width: 68ch; }
 
 .hosted-app-page .text-xl {
   font-size: clamp(1.15rem, 2vw, 1.55rem);
@@ -214,33 +364,4 @@
   .hosted-app-page {
     padding: 3.5rem 2rem 5.5rem;
   }
-
-  .hosted-app-page [data-slot="card"] {
-    border-radius: 1.75rem;
-  }
-}
-
-body {
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
-}
-
-::selection {
-  background: rgba(59, 130, 246, 0.3);
-  color: #fff;
-}
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #09090b;
-}
-::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #71717a;
 }

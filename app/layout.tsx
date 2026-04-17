@@ -1,15 +1,59 @@
 import type { Metadata } from "next";
 import { ConvexAuthNextjsServerProvider } from "@convex-dev/auth/nextjs/server";
-import { Inter } from "next/font/google";
+import { Archivo, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { AnalyticsProvider } from "@/components/AnalyticsProvider";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StructuredData } from "@/components/StructuredData";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+/* Display — wide industrial grotesk. Cabinet Grotesk targeted in the
+   font-family chain; Archivo ships from Google Fonts as the guaranteed
+   fallback and carries the freight-stencil feel. */
+const archivo = Archivo({
+  variable: "--font-archivo",
   subsets: ["latin"],
+  weight: ["500", "600", "700", "800", "900"],
+  display: "swap",
+});
+
+/* Body / UI — Geist. Sans-serif with tabular figures, developer-friendly
+   without the Inter ubiquity. Loaded locally to avoid the Google Fonts
+   dependency (Geist hasn't always been there). */
+const geist = localFont({
+  variable: "--font-geist",
+  src: [
+    {
+      path: "../node_modules/geist/dist/fonts/geist-sans/Geist-Regular.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../node_modules/geist/dist/fonts/geist-sans/Geist-Medium.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../node_modules/geist/dist/fonts/geist-sans/Geist-SemiBold.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../node_modules/geist/dist/fonts/geist-sans/Geist-Bold.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
+  display: "swap",
+});
+
+/* Mono — JetBrains Mono for code, metadata tags, and eyebrows. */
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
 });
 
 
@@ -80,9 +124,10 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} antialiased`}
+      data-theme="dark"
+      className={`${archivo.variable} ${geist.variable} ${jetbrainsMono.variable} antialiased`}
     >
-      <body className="min-h-screen flex flex-col font-sans bg-site-bg text-site-text">
+      <body className="min-h-screen flex flex-col font-sans bg-paper text-ink">
         <StructuredData
           data={{
             "@context": "https://schema.org",

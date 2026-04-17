@@ -1,12 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export function PageHeader({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
-
   const isAuthenticated = pathname === "/dashboard";
 
   const navLinks = [
@@ -17,29 +15,32 @@ export function PageHeader({ children }: { children?: React.ReactNode }) {
   ];
 
   return (
-    <header className="sticky top-0 z-50 border-b border-site-border bg-site-bg/80 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-rule bg-paper/85 backdrop-blur-md backdrop-saturate-150">
       <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Link href="/" className="flex items-center gap-2">
-            <Image src="/favicon-4-deploy.svg" alt="my-site.io" width={24} height={24} />
-            <span className="font-sans font-bold text-sm text-site-text">
-              my-site.io
-            </span>
-          </Link>
-          <span className="text-[10px] font-sans text-site-text-dim ml-1 px-1.5 py-0.5 border border-site-border rounded">
+        <Link href="/" className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="relative inline-block h-4 w-4 bg-signal"
+          >
+            <span className="absolute inset-[3px] bg-paper" />
+          </span>
+          <span className="font-display text-sm font-extrabold tracking-tight text-ink uppercase">
+            my-site.io
+          </span>
+          <span className="hidden sm:inline text-meta ml-1 px-1.5 py-0.5 border border-rule">
             beta
           </span>
-        </div>
+        </Link>
         <div className="flex items-center gap-6">
-          <nav className="hidden md:flex items-center gap-6 text-xs font-sans text-site-text-muted">
+          <nav className="hidden md:flex items-center gap-6 text-meta">
             {navLinks.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
                 className={
                   pathname === href
-                    ? "text-site-text"
-                    : "hover:text-site-text transition-colors"
+                    ? "text-ink"
+                    : "text-graphite hover:text-ink transition-colors"
                 }
               >
                 {label}
