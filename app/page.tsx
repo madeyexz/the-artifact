@@ -230,49 +230,49 @@ export default function LandingPage() {
               <div className="flex items-center gap-2 mb-8">
                 <span aria-hidden="true" className="inline-block h-1.5 w-1.5 bg-signal" />
                 <span className="text-meta text-graphite-strong">
-                  Hosting API · v1 · GA
+                  For consultants · analysts · founders · v1
                 </span>
               </div>
 
-              <h1 className="display-hero text-[clamp(56px,11.5vw,180px)] mb-8">
-                The<br />Artifact<br />Layer.
+              <h1 className="display-hero text-[clamp(40px,8vw,120px)] mb-8">
+                Publish<br />what your AI<br />wrote.
               </h1>
 
-              <p className="text-[clamp(17px,1.6vw,22px)] leading-[1.45] text-graphite-strong max-w-[42ch] mb-10">
-                One API call. Any artifact. A public URL. The shipping layer
-                for AI-generated content, built for agents and the humans who
-                review their work.
+              <p className="text-[clamp(17px,1.6vw,22px)] leading-[1.45] text-graphite-strong max-w-[44ch] mb-10">
+                Send a link. Look professional. No dev required.
+                Claude or ChatGPT writes the report. my-site.io gives you
+                the URL to share with your client.
               </p>
 
               <div className="flex flex-wrap items-center gap-5">
                 <Link
-                  href="/auth"
+                  href="/auth?redirectTo=%2Fdashboard%3Fnext%3Dlaunch-claude"
                   onClick={() =>
                     captureAnalyticsEvent("landing_cta_clicked", {
                       source_surface: "landing",
                       cta_location: "hero_primary",
-                      destination: "auth",
+                      destination: "launch-claude",
                     })
                   }
                   className="group inline-flex items-center gap-2.5 bg-signal text-signal-ink px-5 py-3.5 text-sm font-semibold hover:bg-signal/90 transition-colors"
                 >
-                  Get an API key
+                  Launch in Claude
                   <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
                     →
                   </span>
                 </Link>
                 <Link
-                  href="/docs"
+                  href="/auth"
                   onClick={() =>
                     captureAnalyticsEvent("landing_cta_clicked", {
                       source_surface: "landing",
                       cta_location: "hero_secondary",
-                      destination: "docs",
+                      destination: "auth",
                     })
                   }
                   className="text-sm font-semibold text-ink border-b border-ink hover:text-signal hover:border-signal transition-colors pb-0.5"
                 >
-                  Read the docs
+                  Sign in with GitHub
                 </Link>
               </div>
 
@@ -332,14 +332,14 @@ export default function LandingPage() {
                 <Eyebrow n="01" label="How it works" />
               </div>
               <h2 className="display-section text-[clamp(32px,5vw,64px)]">
-                One POST.<br />One live URL.
+                Paste report.<br />Get URL.<br />Send link.
               </h2>
             </div>
             <p className="text-[17px] leading-[1.55] text-graphite-strong max-w-[52ch]">
-              Built for AI agents, CI workflows, and developer tools. Upload an
-              image, publish raw HTML, or ship a routed multi-page app spec,
-              all on the same REST surface. No git push. No build step. No deploy
-              pipeline.
+              Your AI drafts a proposal, analysis, or report in HTML. Your
+              agent calls my-site.io. A stable public URL comes back. You
+              paste it into Slack, email, or your client deck. No deploy
+              pipeline. No Vercel. No Google Doc.
             </p>
           </div>
 
@@ -794,28 +794,28 @@ export default function LandingPage() {
           <div className="grid md:grid-cols-[1fr_auto] gap-10 md:gap-16 items-end">
             <div>
               <div className="mb-5">
-                <Eyebrow n="07" label="Ready to ship" />
+                <Eyebrow n="07" label="Ready to send" />
               </div>
               <h2 className="display-section text-[clamp(40px,7vw,96px)]">
-                Publish the<br />first artifact.
+                Publish your<br />first report.
               </h2>
             </div>
             <div className="flex flex-col gap-3">
               <Link
-                href="/auth"
+                href="/auth?redirectTo=%2Fdashboard%3Fnext%3Dlaunch-claude"
                 onClick={() =>
                   captureAnalyticsEvent("landing_cta_clicked", {
                     source_surface: "landing",
                     cta_location: "bottom_cta",
-                    destination: "auth",
+                    destination: "launch-claude",
                   })
                 }
                 className="inline-flex items-center gap-2.5 bg-signal text-signal-ink px-6 py-4 text-sm font-semibold hover:bg-signal/90 transition-colors"
               >
-                Get started free
+                Launch in Claude
                 <span aria-hidden="true">→</span>
               </Link>
-              <span className="text-meta">No credit card required</span>
+              <span className="text-meta">Free · No credit card · 3 min setup</span>
             </div>
           </div>
         </div>
