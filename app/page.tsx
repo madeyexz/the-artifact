@@ -382,25 +382,39 @@ export default function LandingPage() {
                 desc: "Named workspace datasets. Fetchable from apps and artifacts.",
               },
             ].map((row) => (
-              <div
-                key={row.id}
-                className="grid grid-cols-[64px_96px_1fr] md:grid-cols-[64px_96px_280px_1fr] gap-4 md:gap-6 py-5 border-b border-rule items-baseline"
-              >
-                <div className="text-meta">{row.id}</div>
-                <div className="text-meta text-signal">{row.method}</div>
-                <div className="font-mono text-[13.5px] text-ink">
-                  {row.path}
-                  <div className="text-meta mt-1 md:hidden">
-                    {row.body}
+              <div key={row.id} className="border-b border-rule">
+                {/* Desktop: single 5-column row */}
+                <div className="hidden md:grid md:grid-cols-[56px_72px_200px_220px_1fr] gap-x-6 py-5 items-baseline">
+                  <div className="text-meta">{row.id}</div>
+                  <div className="text-meta text-signal">{row.method}</div>
+                  <div className="font-mono text-[13.5px] text-ink">{row.path}</div>
+                  <div>
+                    <div className="text-meta mb-1">Accepts</div>
+                    <div className="text-[13.5px] text-graphite-strong">{row.body}</div>
+                  </div>
+                  <div>
+                    <div className="text-meta mb-1">Purpose</div>
+                    <div className="text-[13.5px] text-graphite-strong leading-relaxed">
+                      {row.desc}
+                    </div>
                   </div>
                 </div>
-                <div className="hidden md:block text-[14px] text-graphite-strong leading-relaxed">
-                  <div className="text-meta mb-1">Accepts</div>
-                  <div className="text-ink">{row.body}</div>
-                </div>
-                <div className="col-span-3 md:col-span-1 text-[14px] text-graphite-strong leading-relaxed pt-2 md:pt-0 md:-ml-2">
-                  <div className="hidden md:block text-meta mb-1">Purpose</div>
-                  {row.desc}
+
+                {/* Mobile: stacked */}
+                <div className="md:hidden py-5 space-y-3">
+                  <div className="flex items-baseline gap-3 flex-wrap">
+                    <span className="text-meta">{row.id}</span>
+                    <span className="text-meta text-signal">{row.method}</span>
+                    <span className="font-mono text-[13.5px] text-ink break-all">
+                      {row.path}
+                    </span>
+                  </div>
+                  <div className="text-[14px] text-graphite-strong leading-relaxed">
+                    {row.desc}
+                  </div>
+                  <div className="text-meta">
+                    Accepts <span className="text-ink ml-1">{row.body}</span>
+                  </div>
                 </div>
               </div>
             ))}
