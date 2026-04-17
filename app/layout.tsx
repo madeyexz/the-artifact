@@ -82,7 +82,13 @@ export const metadata: Metadata = {
   authors: [{ name: "my-site.io" }],
   creator: "my-site.io",
   icons: {
-    icon: "/favicon-4-deploy.svg",
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: { url: "/apple-icon.png", sizes: "180x180" },
   },
   openGraph: {
     type: "website",
@@ -159,7 +165,7 @@ export default async function RootLayout({
             "@type": "Organization",
             name: "my-site.io",
             url: "https://my-site.io",
-            logo: "https://my-site.io/favicon-4-deploy.svg",
+            logo: "https://my-site.io/icon-512.png",
             sameAs: [
               "https://x.com/ian_hsiao_tw",
             ],
