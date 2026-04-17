@@ -124,7 +124,6 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="dark"
       className={`${archivo.variable} ${geist.variable} ${jetbrainsMono.variable} antialiased`}
     >
       <body className="min-h-screen flex flex-col font-sans bg-paper text-ink">

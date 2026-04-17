@@ -7,11 +7,18 @@
    See DESIGN.md for rationale, scales, and decision log.
    ──────────────────────────────────────────────────────────────── */
 
-:root,
-:root[data-theme="dark"] {
+/* ──────────────────────────────────────────────────────────────
+   Theme strategy:
+   - Default = DARK tokens on :root.
+   - System preference = light → light tokens via @media override,
+     unless the user explicitly forced dark via data-theme="dark".
+   - Explicit data-theme="light" / "dark" always wins.
+   ────────────────────────────────────────────────────────────── */
+
+:root {
   color-scheme: dark;
 
-  /* Core surfaces (dark mode, default) */
+  /* Core surfaces (dark) */
   --paper: 42 18% 5%;         /* #0E0E0C warm near-black */
   --ink: 42 41% 94%;          /* #F6F2E9 warm off-white */
   --graphite: 40 6% 51%;      /* #8A857B */
@@ -53,6 +60,7 @@
   --radius: 0;
 }
 
+/* LIGHT tokens — shared between explicit override and system preference */
 :root[data-theme="light"] {
   color-scheme: light;
 
@@ -64,13 +72,36 @@
   --surface: 43 34% 90%;      /* #EFEADC */
   --surface-2: 43 34% 86%;    /* #E8E2D0 */
 
-  --signal: 19 80% 44%;       /* #C94A15 slightly deeper for AA on paper */
+  --signal: 19 80% 44%;       /* #C94A15 deeper for AA contrast on paper */
   --signal-ink: 22 100% 96%;
 
   --success: 133 47% 33%;
   --warning: 37 77% 34%;
   --error:   7 61% 43%;
   --info:    213 62% 33%;
+}
+
+/* Follow the OS preference when the user hasn't pinned the theme. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+
+    --paper: 42 45% 94%;
+    --ink: 42 18% 5%;
+    --graphite: 40 3% 36%;
+    --graphite-strong: 40 4% 22%;
+    --rule: 42 27% 85%;
+    --surface: 43 34% 90%;
+    --surface-2: 43 34% 86%;
+
+    --signal: 19 80% 44%;
+    --signal-ink: 22 100% 96%;
+
+    --success: 133 47% 33%;
+    --warning: 37 77% 34%;
+    --error:   7 61% 43%;
+    --info:    213 62% 33%;
+  }
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -100,6 +131,13 @@ body::before {
 :root[data-theme="light"] body::before {
   opacity: 0.055;
   mix-blend-mode: multiply;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body::before {
+    opacity: 0.055;
+    mix-blend-mode: multiply;
+  }
 }
 
 /* Ensure content sits above the grain */
