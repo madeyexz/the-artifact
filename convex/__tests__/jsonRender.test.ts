@@ -215,7 +215,7 @@ describe("renderSpec — props / attributes", () => {
     expect(html).toContain('style="color: red;"');
   });
 
-  it("renders style as object (camelCase to kebab-case)", () => {
+  it("renders style object as a generated class + head stylesheet rule (camelCase to kebab-case)", () => {
     const html = renderSpec({
       root: "r",
       elements: {
@@ -227,12 +227,79 @@ describe("renderSpec — props / attributes", () => {
         },
       },
     });
-    const match = html.match(/style="([^"]*)"/);
-    expect(match).not.toBeNull();
-    const styleStr = match![1];
-    expect(styleStr).toContain("color: red");
-    expect(styleStr).toContain("font-size: 16px");
-    expect(styleStr).toContain("background-color: #fff");
+    // No inline style attribute — the rule lives in the head.
+    expect(html).not.toMatch(/style="[^"]*color: red/);
+    // Element has a generated class of the form `_s<n>`.
+    const classMatch = html.match(/class="(_s\d+)"/);
+    expect(classMatch).not.toBeNull();
+    const className = classMatch![1];
+    // The head stylesheet contains the rule for that class.
+    const rule = html.match(
+      new RegExp(`\\.${className}\\s*\\{([^}]*)\\}`),
+    );
+    expect(rule).not.toBeNull();
+    const cssBody = rule![1];
+    expect(cssBody).toContain("color: red");
+    expect(cssBody).toContain("font-size: 16px");
+    expect(cssBody).toContain("background-color: #fff");
+  });
+
+  it("dedupes identical style objects to a single generated class", () => {
+    const html = renderSpec({
+      root: "root",
+      elements: {
+        root: { type: "div", children: ["a", "b", "c"] },
+        a: { type: "span", props: { style: { color: "blue" } }, text: "A" },
+        b: { type: "span", props: { style: { color: "blue" } }, text: "B" },
+        c: { type: "span", props: { style: { color: "blue" } }, text: "C" },
+      },
+    });
+    // Exactly one rule in the stylesheet even though three elements used it.
+    const ruleMatches = html.match(/\._s\d+\{[^}]*\}/g) ?? [];
+    expect(ruleMatches).toHaveLength(1);
+    // All three spans reference the same class.
+    const classMatches = html.match(/class="_s\d+"/g) ?? [];
+    expect(classMatches).toHaveLength(3);
+    expect(new Set(classMatches).size).toBe(1);
+  });
+
+  it("merges generated class with an author-supplied className", () => {
+    const html = renderSpec({
+      root: "r",
+      elements: {
+        r: {
+          type: "div",
+          props: {
+            className: "card featured",
+            style: { padding: "1rem" },
+          },
+        },
+      },
+    });
+    // One class attribute, containing both author classes + the generated class.
+    const classMatch = html.match(/class="([^"]*)"/);
+    expect(classMatch).not.toBeNull();
+    const classes = classMatch![1].split(/\s+/);
+    expect(classes).toContain("card");
+    expect(classes).toContain("featured");
+    expect(classes.some((c) => /^_s\d+$/.test(c))).toBe(true);
+  });
+
+  it("emits meta.style AFTER generated rules so author CSS wins the cascade without !important", () => {
+    const html = renderSpec({
+      root: "r",
+      elements: {
+        r: { type: "div", props: { style: { padding: "1rem" } } },
+      },
+      meta: { style: "div { padding: 2rem }" },
+    });
+    const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+    expect(styleMatch).not.toBeNull();
+    const combined = styleMatch![1];
+    const generatedIndex = combined.indexOf("padding: 1rem");
+    const metaIndex = combined.indexOf("padding: 2rem");
+    expect(generatedIndex).toBeGreaterThanOrEqual(0);
+    expect(metaIndex).toBeGreaterThan(generatedIndex);
   });
 
   it("renders boolean attribute (disabled)", () => {

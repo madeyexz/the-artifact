@@ -354,9 +354,13 @@ const updatePage: McpToolDefinition = {
     "URL and pageId stay the same across updates — any link already shared " +
     "with the user keeps working. Prefer this over re-publishing for any " +
     "iteration on the same content. Same CSP/inline rules as publish_page. " +
-    "Errors as isError:\"Page not found\" when the page is deleted, expired, " +
-    "or in another workspace; \"html is empty\" for empty input; JSON-RPC " +
-    "INVALID_PARAMS for oversize html (>5MB).",
+    "This tool accepts raw HTML only; if the page was published via " +
+    "publish_json_page and you want to keep editing as a spec, either render " +
+    "your new spec to HTML locally and pass that here, or call " +
+    "update_json_page with the replacement spec. Errors as isError:\"Page " +
+    "not found\" when the page is deleted, expired, or in another workspace; " +
+    "\"html is empty\" for empty input; JSON-RPC INVALID_PARAMS for oversize " +
+    "html (>5MB).",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -423,6 +427,121 @@ const updatePage: McpToolDefinition = {
           type: "text",
           text:
             `Updated.\n` +
+            `pageId: ${pageId}\n` +
+            `url:    ${url}\n` +
+            `The URL is unchanged — any link you already shared still works.`,
+        },
+      ],
+      structuredContent: {
+        pageId,
+        url,
+        updatedAt: new Date().toISOString(),
+        byteSize: bodyBytes.byteLength,
+      },
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// update_json_page
+// ---------------------------------------------------------------------------
+
+const updateJsonPage: McpToolDefinition = {
+  name: "update_json_page",
+  description:
+    "Replace an existing page's content from a JSON render spec, preserving " +
+    "the public URL and pageId. Spec-native counterpart to update_page — " +
+    "applies the same validation publish_json_page does (event handlers and " +
+    "dangerous URLs cause the call to fail). Use this to iterate on pages " +
+    "originally published via publish_json_page without leaving the safety-" +
+    "by-construction path. Errors as isError on invalid spec shape, " +
+    "rejected attributes, quota issues, or a missing / cross-workspace page.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      pageId: {
+        type: "string",
+        description: "The page's public id (returned from publish_page or publish_json_page).",
+        minLength: 1,
+        maxLength: 128,
+      },
+      spec: {
+        type: "object",
+        description:
+          "Replacement JSON render spec — same shape as publish_json_page.spec. " +
+          "See get_guide() for the full grammar.",
+        properties: {
+          root: { type: "string" },
+          elements: { type: "object" },
+          meta: { type: "object" },
+        },
+        required: ["root", "elements"],
+      },
+      title: {
+        type: "string",
+        description: "Optional new title.",
+        maxLength: 200,
+      },
+    },
+    required: ["pageId", "spec"],
+  },
+  annotations: {
+    title: "Update a page (JSON spec)",
+    destructiveHint: false,
+    idempotentHint: true,
+  },
+  handler: async (ctx, auth, args) => {
+    const input = requireObject(args);
+    const pageId = requireString(input.pageId, "pageId", 128);
+    const title = optionalString(input.title, "title", 200);
+
+    if (typeof input.spec !== "object" || input.spec === null) {
+      return toolError("`spec` must be an object matching the render spec shape.");
+    }
+
+    let html: string;
+    try {
+      html = renderSpec(input.spec);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Spec validation failed";
+      return toolError(`Invalid JSON render spec: ${message}`);
+    }
+    if (html.length > MAX_PAYLOAD_SIZE) {
+      return toolError(
+        `Rendered HTML exceeds the 5 MB limit (${formatByteSize(html.length)}). Simplify the spec.`,
+      );
+    }
+
+    const bodyBytes = new TextEncoder().encode(html);
+    const blob = new Blob([bodyBytes], { type: "text/html" });
+    const newStorageId = await ctx.storage.store(blob);
+
+    try {
+      await ctx.runMutation(internal.artifacts.updateArtifactInWorkspace, {
+        artifactId: pageId,
+        workspaceId: auth.workspaceDbId,
+        newStorageId,
+        title,
+        byteSize: bodyBytes.byteLength,
+      });
+    } catch (err) {
+      await ctx.storage.delete(newStorageId);
+      const code = convexErrorCode(err);
+      if (code === "NOT_FOUND" || code === "FORBIDDEN") {
+        return toolError(`Page not found: ${pageId}`);
+      }
+      throw err;
+    }
+
+    const url = artifactUrl(getSiteUrl(), pageId, title);
+    return {
+      content: [
+        {
+          type: "text",
+          text:
+            `Updated from JSON spec.\n` +
             `pageId: ${pageId}\n` +
             `url:    ${url}\n` +
             `The URL is unchanged — any link you already shared still works.`,
@@ -754,8 +873,9 @@ const publishJsonPage: McpToolDefinition = {
             `url:    ${url}\n` +
             expiresLine +
             `\nTo edit this page later without changing the URL, call ` +
-            `update_page with pageId="${artifactId}" (pass replacement raw HTML, ` +
-            `or a newly rendered spec).`,
+            `update_page with pageId="${artifactId}" (render your updated ` +
+            `spec to HTML locally and pass the HTML), or update_json_page ` +
+            `with the replacement spec if you prefer the spec-native path.`,
         },
       ],
       structuredContent: {
@@ -811,6 +931,7 @@ export const TOOLS: McpToolDefinition[] = [
   publishJsonPage,
   getPage,
   updatePage,
+  updateJsonPage,
   deletePage,
   listPages,
   getGuide,

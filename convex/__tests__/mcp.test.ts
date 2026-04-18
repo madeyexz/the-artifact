@@ -245,6 +245,7 @@ describe("MCP transport", () => {
         "list_pages",
         "publish_json_page",
         "publish_page",
+        "update_json_page",
         "update_page",
       ]);
     });
@@ -894,6 +895,122 @@ describe("MCP transport", () => {
       };
       expect(body.result.isError).toBe(true);
       expect(body.result.content[0].text).toMatch(/Invalid JSON render spec/);
+    });
+
+    it("update_json_page replaces stored content with a re-rendered spec", async () => {
+      const t = convexTest(schema, modules);
+      const { tokenPlain, workspaceId } = await seedWorkspaceAndToken(t, {
+        plan: "pro",
+      });
+
+      // Seed a spec-published-style artifact manually.
+      const artifactId = "json_update_target";
+      const initialStorageId = await t.run(async (ctx) => {
+        const s = await ctx.storage.store(
+          new Blob(["<p>old body</p>"], { type: "text/html" }),
+        );
+        await ctx.db.insert("artifacts", {
+          artifactId,
+          workspaceId,
+          storageId: s,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          viewCount: 0,
+        });
+        return s;
+      });
+
+      const res = await mcpFetch(
+        t,
+        {
+          jsonrpc: "2.0",
+          id: 74,
+          method: "tools/call",
+          params: {
+            name: "update_json_page",
+            arguments: {
+              pageId: artifactId,
+              spec: {
+                root: "root",
+                elements: {
+                  root: { type: "div", children: ["h"] },
+                  h: { type: "h1", text: "Updated via spec" },
+                },
+                meta: { title: "Updated" },
+              },
+              title: "Updated",
+            },
+          },
+        },
+        `Bearer ${tokenPlain}`,
+      );
+      const body = (await res.json()) as { result: { isError?: boolean } };
+      expect(body.result.isError).toBeUndefined();
+
+      const row = await t.run(async (ctx) => {
+        return await ctx.db
+          .query("artifacts")
+          .withIndex("by_artifactId", (q) => q.eq("artifactId", artifactId))
+          .unique();
+      });
+      expect(row?.storageId).not.toBe(initialStorageId);
+      const stored = await t.run(async (ctx) => {
+        const blob = await ctx.storage.get(row!.storageId);
+        return blob ? await blob.text() : "";
+      });
+      expect(stored).toContain("Updated via spec");
+    });
+
+    it("update_json_page refuses a page in another workspace (isError)", async () => {
+      const t = convexTest(schema, modules);
+      const { tokenPlain } = await seedWorkspaceAndToken(t, { plan: "pro" });
+
+      const otherArtifactId = "other_ws_target";
+      await t.run(async (ctx) => {
+        const otherWs = await ctx.db.insert("workspaces", {
+          workspaceId: "ws_other_update",
+          status: "active",
+          plan: "free",
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+        const s = await ctx.storage.store(
+          new Blob(["<p>x</p>"], { type: "text/html" }),
+        );
+        await ctx.db.insert("artifacts", {
+          artifactId: otherArtifactId,
+          workspaceId: otherWs,
+          storageId: s,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          viewCount: 0,
+        });
+      });
+
+      const res = await mcpFetch(
+        t,
+        {
+          jsonrpc: "2.0",
+          id: 75,
+          method: "tools/call",
+          params: {
+            name: "update_json_page",
+            arguments: {
+              pageId: otherArtifactId,
+              spec: {
+                root: "r",
+                elements: { r: { type: "div", text: "should fail" } },
+              },
+            },
+          },
+        },
+        `Bearer ${tokenPlain}`,
+      );
+      const body = (await res.json()) as {
+        result: { isError: boolean; content: Array<{ text: string }> };
+      };
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toMatch(/not found/i);
     });
 
     it("publish_json_page rejects event handlers in props (isError with reason)", async () => {

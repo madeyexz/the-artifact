@@ -33,7 +33,10 @@ view.
 - \`publish_json_page(spec, title?)\` — publish a sanitised JSON render
   spec when you prefer structured output over raw HTML strings.
 - \`get_page(pageId)\` — fetch the stored HTML + metadata.
-- \`update_page(pageId, html, title?)\` — replace content; URL is stable.
+- \`update_page(pageId, html, title?)\` — replace content with raw HTML;
+  URL is stable.
+- \`update_json_page(pageId, spec, title?)\` — same as update_page, but
+  takes a render spec (the spec-native counterpart to publish_json_page).
 - \`delete_page(pageId)\` — soft-delete (destructive; client will confirm).
 - \`list_pages(limit?)\` — enumerate the connected workspace's pages.
 - \`get_guide()\` — return this guide's full body for deeper reference.
@@ -208,23 +211,35 @@ Constraints:
 
 If validation fails, the tool returns \`isError: true\` with the reason.
 
-**Styling notes — use \`meta.style\` for anything per-element \`props.style\`
-cannot express:**
+**Styling: how \`props.style\` + \`meta.style\` compose (no \`!important\`
+needed).**
 
-- \`props.style\` (per-element object) is great for static layout + colour:
-  \`{ display: "flex", padding: "2rem", color: "#333" }\`.
-- It cannot express \`:hover\`, \`@media\`, \`@keyframes\`, pseudo-elements,
-  or CSS custom properties.
-- For those, put CSS text into \`meta.style\`. It's emitted verbatim into
-  a single \`<style>\` block in the document head, so anything valid CSS
-  works — media queries, hover states, animations, \`:root\` custom
-  properties, the lot.
-- Reach for class selectors to target your elements (set them via
-  \`props.class\`). Example: \`{ "type": "a", "props": { "class": "cta" } }\`
-  paired with \`"meta": { "style": ".cta:hover { opacity: 0.8 }" }\`.
-- This is the RIGHT way to close the gap vs raw HTML for interactive /
-  responsive pages — JSON spec + meta.style gets you ~95% of what
-  publish_page offers with the safety-by-construction wins intact.
+\`props.style\` objects are interned into auto-generated classes emitted
+into the document's head stylesheet — NOT as inline \`style="..."\`
+attributes. Two consequences that matter for authors:
+
+1. **Identical \`props.style\` objects share one class.** Ten elements
+   with the same styling cost 1× the CSS on the wire, not 10×.
+2. **\`meta.style\` rules follow the generated rules in source order,
+   so author CSS wins the cascade by position — no \`!important\`
+   needed** to override a base \`props.style\` from within \`meta.style\`.
+
+Split by what each layer can express:
+
+- \`props.style\` (per-element object) — static layout, colour, spacing,
+  flex/grid: \`{ display: "flex", padding: "2rem", color: "#333" }\`.
+- \`meta.style\` (raw CSS text, single head \`<style>\` block) — anything
+  inline can't do: \`:hover\`, \`@media\`, \`@keyframes\`, pseudo-elements,
+  CSS custom properties, \`:root\` variables.
+- Reach for class selectors to target elements in \`meta.style\` (set
+  them via \`props.class\` or \`props.className\`). Example:
+  \`{ "type": "a", "props": { "class": "cta" } }\` paired with
+  \`"meta": { "style": "@media (max-width: 640px) { .cta { width: 100% } }" }\`.
+
+Combined, JSON-spec + \`meta.style\` is genuinely peer with raw HTML for
+"nice" interactive / responsive pages — and keeps the safety-by-
+construction wins (event handlers, dangerous URLs, unescaped content)
+intact.
 
 ### get_page(pageId) → { html, title, createdAt, url, viewCount, ... }
 
@@ -233,12 +248,28 @@ deleted, expired, or belongs to another workspace.
 
 ### update_page(pageId, html, title?) → { url, updatedAt }
 
-Replaces the stored HTML. URL is stable across updates. Use this to
-iterate on a page without breaking any link already shared.
+Replaces the stored HTML with the raw HTML you pass in. URL is stable
+across updates — use this to iterate on a page without breaking any
+link already shared.
 
 The URL slug is regenerated from the new title if provided, but the
 canonical URL \`/a/{pageId}\` still works — browsers hitting the old
 slugged URL get the new content.
+
+For pages originally published via \`publish_json_page\`, prefer
+\`update_json_page\` below so you stay on the safety-by-construction
+path; or render the new spec to HTML locally and call this.
+
+### update_json_page(pageId, spec, title?) → { url, updatedAt }
+
+Spec-native counterpart to \`update_page\`. Same contract (URL stable,
+workspace-scoped), same spec grammar as \`publish_json_page\`. The
+server re-runs the full spec validation on the replacement, so event
+handlers and dangerous URLs still get rejected on the way in.
+
+Errors: \`isError:"Page not found"\` when the page is deleted, expired,
+or in another workspace; \`isError\` with the validator reason on
+invalid specs.
 
 ### delete_page(pageId) → { deleted: true }
 
@@ -355,6 +386,24 @@ update_page({ pageId, html: "<h1>Draft v2</h1>" });
 // URL is still the same. Share confusion avoided.
 \`\`\`
 
+### Example 2b — iterate on a spec-published page
+
+If you originally used \`publish_json_page\`, you have two update paths.
+Both keep the same URL / pageId:
+
+\`\`\`
+// Option A — stay spec-native (recommended):
+update_json_page({ pageId, spec: { ...updatedSpec, meta: { ...newMeta } } })
+
+// Option B — render the new spec to HTML locally and use update_page:
+update_page({ pageId, html: renderMySpecToHtmlLocally(updatedSpec) })
+\`\`\`
+
+\`update_page\` always works (the stored artifact is HTML under the
+hood), but \`update_json_page\` preserves the safety-by-construction
+properties — event handlers and dangerous URLs still get rejected on
+the way in.
+
 ### Example 3 — publish via JSON render spec
 
 \`\`\`
@@ -362,15 +411,37 @@ publish_json_page({
   spec: {
     root: "root",
     elements: {
-      root: { type: "div", props: { style: { fontFamily: "system-ui", padding: "2rem" } }, children: ["h", "p"] },
-      h:    { type: "h1", text: "Monthly report" },
-      p:    { type: "p",  text: "Sales are up 12% MoM." }
+      root: {
+        type: "div",
+        props: { style: { fontFamily: "system-ui", padding: "2rem", maxWidth: "640px", margin: "0 auto" } },
+        children: ["h", "p", "cta"],
+      },
+      h:   { type: "h1", text: "Monthly report" },
+      p:   { type: "p",  text: "Sales are up 12% MoM." },
+      cta: {
+        type: "a",
+        props: {
+          class: "cta",
+          href: "#details",
+          style: { display: "inline-block", padding: "0.75rem 1.5rem", background: "#d97706", color: "#fff", borderRadius: "6px" },
+        },
+        text: "See details →",
+      },
     },
-    meta: { title: "Monthly report", viewport: "width=device-width, initial-scale=1" }
+    meta: {
+      title: "Monthly report",
+      viewport: "width=device-width, initial-scale=1",
+      style: ".cta:hover { transform: translateY(-1px) } @media (max-width: 640px) { .cta { display: block } }",
+    },
   },
-  title: "Monthly report"
+  title: "Monthly report",
 })
 \`\`\`
+
+Notice how \`props.style\` carries the static per-element styling while
+\`meta.style\` carries the \`:hover\` state and mobile breakpoint — and the
+\`meta.style\` rules work without \`!important\` because they follow the
+generated \`props.style\` rules in cascade order.
 
 ### Example 4 — cleanup at the end of a long session
 
@@ -393,9 +464,11 @@ for (const p of stalePages) {
 | publish_page | sandbox workspace limit | \`isError\` "claim this workspace" |
 | publish_json_page | invalid spec shape | \`isError\` with validator reason |
 | publish_json_page | element not in catalog | \`isError\` with unknown type |
+| publish_json_page | event handler in props / dangerous URL | \`isError\` "Disallowed attribute" |
 | get_page | page not found / deleted / expired | \`isError\` "Page not found" |
 | get_page | page in another workspace | \`isError\` "Page not found" |
 | update_page | page not found / workspace mismatch | \`isError\` "Page not found" |
+| update_json_page | same as publish_json_page + page-not-found | \`isError\` |
 | delete_page | page not found | \`isError\` "Page not found" |
 | list_pages | invalid limit | JSON-RPC -32602 invalid params |
 
