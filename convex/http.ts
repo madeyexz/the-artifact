@@ -42,6 +42,11 @@ import {
   SANDBOX_ACTIVE_PUBLISHABLE_LIMIT,
   UNCLAIMED_WORKSPACE_TTL_MS,
 } from "./workspaces";
+import {
+  handleMcpGet,
+  handleMcpOptions,
+  handleMcpPost,
+} from "./mcp/server";
 
 /** Helper: build a 429 JSON response with Retry-After header */
 function rateLimitResponse(retryAfterMs: number): Response {
@@ -3802,6 +3807,12 @@ app.post("/admin/abuse-report", async (c: AppContext) => {
 
   return c.json({ success: true }, 200);
 });
+
+// --- MCP (Model Context Protocol) remote server ---
+// See convex/mcp/server.ts and docs/MCP.md.
+app.post("/mcp", async (c: AppContext) => handleMcpPost(c));
+app.get("/mcp", async (c: AppContext) => handleMcpGet(c));
+app.options("/mcp", (c: AppContext) => handleMcpOptions(c));
 
 const http = new HttpRouterWithHono(app);
 auth.addHttpRoutes(http);
