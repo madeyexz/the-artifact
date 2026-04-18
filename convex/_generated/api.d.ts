@@ -8,16 +8,19 @@
  * @module
  */
 
+import type * as _lib_analytics from "../_lib/analytics.js";
+import type * as _lib_apiKeyUtils from "../_lib/apiKeyUtils.js";
+import type * as _lib_catalog from "../_lib/catalog.js";
+import type * as _lib_jsonRender from "../_lib/jsonRender.js";
+import type * as _lib_mcpTokenUtils from "../_lib/mcpTokenUtils.js";
+import type * as _lib_urlUtils from "../_lib/urlUtils.js";
 import type * as abuse from "../abuse.js";
-import type * as analytics from "../analytics.js";
-import type * as apiKeyUtils from "../apiKeyUtils.js";
 import type * as apiKeys from "../apiKeys.js";
 import type * as apps from "../apps.js";
 import type * as artifacts from "../artifacts.js";
 import type * as auth from "../auth.js";
 import type * as billing from "../billing.js";
 import type * as billingActions from "../billingActions.js";
-import type * as catalog from "../catalog.js";
 import type * as crons from "../crons.js";
 import type * as csvFiles from "../csvFiles.js";
 import type * as dashboard from "../dashboard.js";
@@ -28,11 +31,19 @@ import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as idempotency from "../idempotency.js";
 import type * as images from "../images.js";
-import type * as jsonRender from "../jsonRender.js";
+import type * as mcp_analytics from "../mcp/analytics.js";
+import type * as mcp_auth from "../mcp/auth.js";
+import type * as mcp_authorize from "../mcp/authorize.js";
+import type * as mcp_guide from "../mcp/guide.js";
+import type * as mcp_jsonRpc from "../mcp/jsonRpc.js";
+import type * as mcp_oauth from "../mcp/oauth.js";
+import type * as mcp_server from "../mcp/server.js";
+import type * as mcp_session from "../mcp/session.js";
+import type * as mcp_testing from "../mcp/testing.js";
+import type * as mcp_tokens from "../mcp/tokens.js";
+import type * as mcp_tools from "../mcp/tools.js";
 import type * as posthog from "../posthog.js";
 import type * as rateLimit from "../rateLimit.js";
-import type * as skillPrompt from "../skillPrompt.js";
-import type * as urlUtils from "../urlUtils.js";
 import type * as users from "../users.js";
 import type * as workspaces from "../workspaces.js";
 
@@ -43,16 +54,19 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "_lib/analytics": typeof _lib_analytics;
+  "_lib/apiKeyUtils": typeof _lib_apiKeyUtils;
+  "_lib/catalog": typeof _lib_catalog;
+  "_lib/jsonRender": typeof _lib_jsonRender;
+  "_lib/mcpTokenUtils": typeof _lib_mcpTokenUtils;
+  "_lib/urlUtils": typeof _lib_urlUtils;
   abuse: typeof abuse;
-  analytics: typeof analytics;
-  apiKeyUtils: typeof apiKeyUtils;
   apiKeys: typeof apiKeys;
   apps: typeof apps;
   artifacts: typeof artifacts;
   auth: typeof auth;
   billing: typeof billing;
   billingActions: typeof billingActions;
-  catalog: typeof catalog;
   crons: typeof crons;
   csvFiles: typeof csvFiles;
   dashboard: typeof dashboard;
@@ -63,11 +77,19 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   idempotency: typeof idempotency;
   images: typeof images;
-  jsonRender: typeof jsonRender;
+  "mcp/analytics": typeof mcp_analytics;
+  "mcp/auth": typeof mcp_auth;
+  "mcp/authorize": typeof mcp_authorize;
+  "mcp/guide": typeof mcp_guide;
+  "mcp/jsonRpc": typeof mcp_jsonRpc;
+  "mcp/oauth": typeof mcp_oauth;
+  "mcp/server": typeof mcp_server;
+  "mcp/session": typeof mcp_session;
+  "mcp/testing": typeof mcp_testing;
+  "mcp/tokens": typeof mcp_tokens;
+  "mcp/tools": typeof mcp_tools;
   posthog: typeof posthog;
   rateLimit: typeof rateLimit;
-  skillPrompt: typeof skillPrompt;
-  urlUtils: typeof urlUtils;
   users: typeof users;
   workspaces: typeof workspaces;
 }>;
