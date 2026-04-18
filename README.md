@@ -139,6 +139,8 @@ bunx convex env set CONVEX_SITE_URL https://<your-deployment>.convex.site
 bunx convex env set SITE_URL http://localhost:3001
 bunx convex env set AUTH_GITHUB_ID <github-oauth-client-id>
 bunx convex env set AUTH_GITHUB_SECRET <github-oauth-client-secret>
+bunx convex env set AUTH_GOOGLE_ID <google-oauth-client-id>
+bunx convex env set AUTH_GOOGLE_SECRET <google-oauth-client-secret>
 bunx convex env set STRIPE_SECRET_KEY sk_test_...
 bunx convex env set STRIPE_WEBHOOK_SECRET whsec_...
 bunx convex env set STRIPE_PRO_PRICE_ID price_...
@@ -158,6 +160,8 @@ What these are for:
 - `SITE_URL`: app origin Convex Auth redirects back to after OAuth
 - `AUTH_GITHUB_ID`: GitHub OAuth app client ID
 - `AUTH_GITHUB_SECRET`: GitHub OAuth app client secret
+- `AUTH_GOOGLE_ID`: Google OAuth 2.0 client ID (Cloud Console → APIs & Services → Credentials). Authorized redirect URI: `https://<deployment>.convex.site/api/auth/callback/google`
+- `AUTH_GOOGLE_SECRET`: Google OAuth 2.0 client secret
 - `STRIPE_SECRET_KEY`: Stripe API access for Checkout + billing portal
 - `STRIPE_WEBHOOK_SECRET`: verifies webhook signatures for `/stripe/webhook`
 - `STRIPE_PRO_PRICE_ID`: recurring Stripe price for the Pro subscription
