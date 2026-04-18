@@ -47,6 +47,13 @@ import {
   handleMcpOptions,
   handleMcpPost,
 } from "./mcp/server";
+import {
+  handleAuthorizationServerMetadata,
+  handleClientRegistration,
+  handleProtectedResourceMetadata,
+  handleRevokeEndpoint,
+  handleTokenEndpoint,
+} from "./mcp/oauth";
 
 /** Helper: build a 429 JSON response with Retry-After header */
 function rateLimitResponse(retryAfterMs: number): Response {
@@ -3813,6 +3820,32 @@ app.post("/admin/abuse-report", async (c: AppContext) => {
 app.post("/mcp", async (c: AppContext) => handleMcpPost(c));
 app.get("/mcp", async (c: AppContext) => handleMcpGet(c));
 app.options("/mcp", (c: AppContext) => handleMcpOptions(c));
+
+// --- MCP OAuth 2.1 adapter ---
+// Metadata (RFC 9728 protected-resource, RFC 8414 auth-server).
+app.get("/.well-known/oauth-protected-resource", (c: AppContext) =>
+  handleProtectedResourceMetadata(c),
+);
+app.get("/.well-known/oauth-authorization-server", (c: AppContext) =>
+  handleAuthorizationServerMetadata(c),
+);
+// RFC 7591 Dynamic Client Registration.
+app.post("/oauth/register", (c: AppContext) => handleClientRegistration(c));
+// Token + revocation endpoints.
+app.post("/oauth/token", (c: AppContext) => handleTokenEndpoint(c));
+app.post("/oauth/revoke", (c: AppContext) => handleRevokeEndpoint(c));
+// CORS preflight for the browser-initiated ones (DCR, token).
+app.options("/oauth/*", (c: AppContext) => {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Access-Control-Max-Age": "86400",
+    },
+  });
+});
 
 const http = new HttpRouterWithHono(app);
 auth.addHttpRoutes(http);
