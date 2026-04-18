@@ -42,6 +42,18 @@ import {
   SANDBOX_ACTIVE_PUBLISHABLE_LIMIT,
   UNCLAIMED_WORKSPACE_TTL_MS,
 } from "./workspaces";
+import {
+  handleMcpGet,
+  handleMcpOptions,
+  handleMcpPost,
+} from "./mcp/server";
+import {
+  handleAuthorizationServerMetadata,
+  handleClientRegistration,
+  handleProtectedResourceMetadata,
+  handleRevokeEndpoint,
+  handleTokenEndpoint,
+} from "./mcp/oauth";
 
 /** Helper: build a 429 JSON response with Retry-After header */
 function rateLimitResponse(retryAfterMs: number): Response {
@@ -3801,6 +3813,74 @@ app.post("/admin/abuse-report", async (c: AppContext) => {
   });
 
   return c.json({ success: true }, 200);
+});
+
+// --- MCP (Model Context Protocol) remote server ---
+// See convex/mcp/server.ts and docs/MCP.md.
+app.post("/mcp", async (c: AppContext) => handleMcpPost(c));
+app.get("/mcp", async (c: AppContext) => handleMcpGet(c));
+app.options("/mcp", (c: AppContext) => handleMcpOptions(c));
+
+// --- MCP OAuth 2.1 adapter ---
+// Metadata (RFC 9728 protected-resource, RFC 8414 auth-server).
+app.get("/.well-known/oauth-protected-resource", (c: AppContext) =>
+  handleProtectedResourceMetadata(c),
+);
+app.get("/.well-known/oauth-authorization-server", (c: AppContext) =>
+  handleAuthorizationServerMetadata(c),
+);
+// RFC 7591 Dynamic Client Registration.
+app.post("/oauth/register", (c: AppContext) => handleClientRegistration(c));
+// Token + revocation endpoints.
+app.post("/oauth/token", (c: AppContext) => handleTokenEndpoint(c));
+app.post("/oauth/revoke", (c: AppContext) => handleRevokeEndpoint(c));
+// CORS preflight for the browser-initiated ones (DCR, token).
+app.options("/oauth/*", (c: AppContext) => {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Access-Control-Max-Age": "86400",
+    },
+  });
+});
+
+// --- POST /admin/mcp/seed-test-token — mint a disposable MCP bearer for E2E ---
+// Gated by ADMIN_SECRET. The plaintext token is returned once and never
+// stored in the clear. See docs/mcp-testing.md.
+app.post("/admin/mcp/seed-test-token", async (c: AppContext) => {
+  if (!validateAdminSecret(c)) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json();
+  } catch {
+    return jsonError(c, 400, "Request body must be JSON");
+  }
+  const email =
+    typeof body.email === "string" ? body.email : "e2e@my-site.io";
+  const clientName =
+    typeof body.client_name === "string" ? body.client_name : undefined;
+  const plan = body.plan === "free" ? "free" : "pro";
+
+  const audience = `${process.env.CONVEX_SITE_URL ?? ""}/mcp`;
+  const result = await c.env.runMutation(
+    internal.mcp.testing.seedTestToken,
+    { email, clientName, plan, audience },
+  );
+  return c.json(
+    {
+      access_token: result.accessToken,
+      user_id: result.userId,
+      workspace_id: result.workspaceId,
+      client_id: result.clientId,
+      mcp_url: audience,
+    },
+    200,
+  );
 });
 
 const http = new HttpRouterWithHono(app);

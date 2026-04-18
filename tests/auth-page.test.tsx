@@ -45,18 +45,23 @@ describe("AuthPage", () => {
     cleanup();
   });
 
-  it("renders a GitHub sign-in CTA instead of the email form", () => {
+  it("renders GitHub and Google sign-in CTAs instead of the email form", () => {
     render(<AuthPage />);
 
-    expect(screen.getByText("Sign in")).toBeDefined();
+    expect(
+      screen.getByRole("heading", { name: /sign in/i }),
+    ).toBeDefined();
     expect(
       screen.getByRole("button", { name: /continue with github/i }),
+    ).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: /continue with google/i }),
     ).toBeDefined();
     expect(screen.queryByLabelText(/email address/i)).toBeNull();
     expect(screen.queryByText(/send magic link/i)).toBeNull();
   });
 
-  it("starts GitHub OAuth when the CTA is clicked", async () => {
+  it("starts GitHub OAuth when the GitHub CTA is clicked", async () => {
     const user = userEvent.setup();
 
     render(<AuthPage />);
@@ -65,7 +70,25 @@ describe("AuthPage", () => {
       screen.getByRole("button", { name: /continue with github/i }),
     );
 
-    expect(mockSignIn).toHaveBeenCalled();
+    expect(mockSignIn).toHaveBeenCalledWith(
+      "github",
+      expect.objectContaining({ redirectTo: "/dashboard" }),
+    );
+  });
+
+  it("starts Google OAuth when the Google CTA is clicked", async () => {
+    const user = userEvent.setup();
+
+    render(<AuthPage />);
+
+    await user.click(
+      screen.getByRole("button", { name: /continue with google/i }),
+    );
+
+    expect(mockSignIn).toHaveBeenCalledWith(
+      "google",
+      expect.objectContaining({ redirectTo: "/dashboard" }),
+    );
   });
 
   it("redirects authenticated users to the dashboard", () => {
