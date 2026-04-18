@@ -188,7 +188,7 @@ describe("MCP transport", () => {
   });
 
   describe("JSON-RPC dispatch", () => {
-    it("initialize returns protocol version, serverInfo, and Mcp-Session-Id header", async () => {
+    it("initialize returns protocol version, serverInfo, capabilities, Mcp-Session-Id, and rich instructions", async () => {
       const t = convexTest(schema, modules);
       const { tokenPlain } = await seedWorkspaceAndToken(t);
       const res = await mcpFetch(
@@ -202,16 +202,25 @@ describe("MCP transport", () => {
       const body = (await res.json()) as {
         result: {
           protocolVersion: string;
-          capabilities: { tools: { listChanged: boolean } };
+          capabilities: {
+            tools: { listChanged: boolean };
+            resources: { listChanged: boolean; subscribe: boolean };
+          };
           serverInfo: { name: string; version: string };
+          instructions: string;
         };
       };
       expect(body.result.protocolVersion).toBe("2025-11-25");
       expect(body.result.serverInfo.name).toBe("my-site.io");
       expect(body.result.capabilities.tools).toBeDefined();
+      expect(body.result.capabilities.resources).toBeDefined();
+      // Guide pointers should be reachable from the condensed instructions.
+      expect(body.result.instructions).toMatch(/publish_page/);
+      expect(body.result.instructions).toMatch(/get_guide/);
+      expect(body.result.instructions.length).toBeGreaterThan(500);
     });
 
-    it("tools/list returns the 5 v0 tools with schemas", async () => {
+    it("tools/list returns all v0 tools with schemas", async () => {
       const t = convexTest(schema, modules);
       const { tokenPlain } = await seedWorkspaceAndToken(t);
       const res = await mcpFetch(
@@ -231,8 +240,10 @@ describe("MCP transport", () => {
       const names = body.result.tools.map((t) => t.name).sort();
       expect(names).toEqual([
         "delete_page",
+        "get_guide",
         "get_page",
         "list_pages",
+        "publish_json_page",
         "publish_page",
         "update_page",
       ]);
@@ -714,6 +725,210 @@ describe("MCP transport", () => {
       expect((mcpEvents[0].metadata as Record<string, unknown>).tool).toBe(
         "publish_page",
       );
+    });
+  });
+
+  describe("resources", () => {
+    it("resources/list returns mysite://guide", async () => {
+      const t = convexTest(schema, modules);
+      const { tokenPlain } = await seedWorkspaceAndToken(t);
+      const res = await mcpFetch(
+        t,
+        { jsonrpc: "2.0", id: 60, method: "resources/list" },
+        `Bearer ${tokenPlain}`,
+      );
+      const body = (await res.json()) as {
+        result: {
+          resources: Array<{ uri: string; name: string; mimeType: string }>;
+        };
+      };
+      expect(body.result.resources).toHaveLength(1);
+      expect(body.result.resources[0].uri).toBe("mysite://guide");
+      expect(body.result.resources[0].mimeType).toBe("text/markdown");
+    });
+
+    it("resources/read returns the full guide text", async () => {
+      const t = convexTest(schema, modules);
+      const { tokenPlain } = await seedWorkspaceAndToken(t);
+      const res = await mcpFetch(
+        t,
+        {
+          jsonrpc: "2.0",
+          id: 61,
+          method: "resources/read",
+          params: { uri: "mysite://guide" },
+        },
+        `Bearer ${tokenPlain}`,
+      );
+      const body = (await res.json()) as {
+        result: {
+          contents: Array<{ uri: string; mimeType: string; text: string }>;
+        };
+      };
+      expect(body.result.contents).toHaveLength(1);
+      expect(body.result.contents[0].uri).toBe("mysite://guide");
+      expect(body.result.contents[0].mimeType).toBe("text/markdown");
+      // Guide must be substantial and cover the critical HTML conventions.
+      expect(body.result.contents[0].text.length).toBeGreaterThan(2000);
+      expect(body.result.contents[0].text).toMatch(/External scripts/i);
+      expect(body.result.contents[0].text).toMatch(/publish_json_page/);
+    });
+
+    it("resources/read rejects an unknown URI", async () => {
+      const t = convexTest(schema, modules);
+      const { tokenPlain } = await seedWorkspaceAndToken(t);
+      const res = await mcpFetch(
+        t,
+        {
+          jsonrpc: "2.0",
+          id: 62,
+          method: "resources/read",
+          params: { uri: "mysite://doesnotexist" },
+        },
+        `Bearer ${tokenPlain}`,
+      );
+      const body = (await res.json()) as { error: { code: number } };
+      expect(body.error.code).toBe(-32602);
+    });
+  });
+
+  describe("tools/call get_guide + publish_json_page", () => {
+    it("get_guide returns the full guide text", async () => {
+      const t = convexTest(schema, modules);
+      const { tokenPlain } = await seedWorkspaceAndToken(t);
+      const res = await mcpFetch(
+        t,
+        {
+          jsonrpc: "2.0",
+          id: 70,
+          method: "tools/call",
+          params: { name: "get_guide", arguments: {} },
+        },
+        `Bearer ${tokenPlain}`,
+      );
+      const body = (await res.json()) as {
+        result: { content: Array<{ text: string }>; isError?: boolean };
+      };
+      expect(body.result.isError).toBeUndefined();
+      expect(body.result.content[0].text.length).toBeGreaterThan(2000);
+      expect(body.result.content[0].text).toMatch(/publish_json_page/);
+    });
+
+    it("publish_json_page renders a spec and creates an artifact", async () => {
+      const t = convexTest(schema, modules);
+      const { tokenPlain, workspaceId } = await seedWorkspaceAndToken(t, {
+        plan: "pro",
+      });
+
+      const spec = {
+        root: "root",
+        elements: {
+          root: { type: "div", children: ["h", "p"] },
+          h: { type: "h1", text: "Hello from JSON" },
+          p: { type: "p", text: "Rendered server-side." },
+        },
+        meta: { title: "JSON demo" },
+      };
+
+      const res = await mcpFetch(
+        t,
+        {
+          jsonrpc: "2.0",
+          id: 71,
+          method: "tools/call",
+          params: {
+            name: "publish_json_page",
+            arguments: { spec, title: "JSON Demo" },
+          },
+        },
+        `Bearer ${tokenPlain}`,
+      );
+      const body = (await res.json()) as {
+        result: {
+          isError?: boolean;
+          structuredContent: { pageId: string; url: string };
+        };
+      };
+      expect(body.result.isError).toBeUndefined();
+      expect(body.result.structuredContent.pageId).toMatch(/.+/);
+      expect(body.result.structuredContent.url).toMatch(/\/a\//);
+
+      // Verify the artifact was created AND the stored HTML contains the
+      // rendered content.
+      const rows = await t.run(async (ctx) => {
+        return await ctx.db
+          .query("artifacts")
+          .withIndex("by_workspaceId", (q) =>
+            q.eq("workspaceId", workspaceId),
+          )
+          .collect();
+      });
+      expect(rows).toHaveLength(1);
+      const stored = await t.run(async (ctx) => {
+        const blob = await ctx.storage.get(rows[0].storageId);
+        return blob ? await blob.text() : null;
+      });
+      expect(stored).toContain("Hello from JSON");
+      expect(stored).toContain("<h1>");
+    });
+
+    it("publish_json_page returns isError on invalid spec shape", async () => {
+      const t = convexTest(schema, modules);
+      const { tokenPlain } = await seedWorkspaceAndToken(t, { plan: "pro" });
+
+      const res = await mcpFetch(
+        t,
+        {
+          jsonrpc: "2.0",
+          id: 72,
+          method: "tools/call",
+          params: {
+            name: "publish_json_page",
+            arguments: { spec: { elements: {} } }, // missing root
+          },
+        },
+        `Bearer ${tokenPlain}`,
+      );
+      const body = (await res.json()) as {
+        result: { isError: boolean; content: Array<{ text: string }> };
+      };
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toMatch(/Invalid JSON render spec/);
+    });
+
+    it("publish_json_page rejects event handlers in props (isError with reason)", async () => {
+      const t = convexTest(schema, modules);
+      const { tokenPlain } = await seedWorkspaceAndToken(t, { plan: "pro" });
+
+      const res = await mcpFetch(
+        t,
+        {
+          jsonrpc: "2.0",
+          id: 73,
+          method: "tools/call",
+          params: {
+            name: "publish_json_page",
+            arguments: {
+              spec: {
+                root: "b",
+                elements: {
+                  b: {
+                    type: "button",
+                    props: { onclick: "alert('xss')" },
+                    text: "Click",
+                  },
+                },
+              },
+            },
+          },
+        },
+        `Bearer ${tokenPlain}`,
+      );
+      const body = (await res.json()) as {
+        result: { isError: boolean; content: Array<{ text: string }> };
+      };
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toMatch(/Disallowed attribute/i);
     });
   });
 

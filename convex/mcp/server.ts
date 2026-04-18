@@ -21,6 +21,14 @@ import {
   type McpAuthContext,
 } from "./auth";
 import { getTool, listTools } from "./tools";
+import {
+  MCP_GUIDE,
+  MCP_GUIDE_DESCRIPTION,
+  MCP_GUIDE_MIME,
+  MCP_GUIDE_NAME,
+  MCP_GUIDE_URI,
+  MCP_INSTRUCTIONS,
+} from "./guide";
 
 /**
  * MCP Streamable HTTP transport for my-site.io (v0).
@@ -45,10 +53,8 @@ export const MCP_SERVER_INFO = {
   version: "0.1.0",
 } as const;
 
-export const MCP_SERVER_INSTRUCTIONS =
-  "Use publish_page to publish HTML to a public URL. The user can view it " +
-  "in their dashboard at my-site.io. Pages belong to one workspace per token; " +
-  "get_page/update_page/delete_page operate on that workspace.";
+/** Backwards-compat alias — see convex/mcp/guide.ts for the source. */
+export const MCP_SERVER_INSTRUCTIONS = MCP_INSTRUCTIONS;
 
 function resourceMetadataUrl(): string {
   const base = process.env.CONVEX_SITE_URL || "";
@@ -115,9 +121,10 @@ async function dispatch(
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: {
             tools: { listChanged: false },
+            resources: { listChanged: false, subscribe: false },
           },
           serverInfo: MCP_SERVER_INFO,
-          instructions: MCP_SERVER_INSTRUCTIONS,
+          instructions: MCP_INSTRUCTIONS,
         });
 
       case "ping":
@@ -125,6 +132,38 @@ async function dispatch(
 
       case "tools/list":
         return successResponse(id, { tools: listTools() });
+
+      case "resources/list":
+        return successResponse(id, {
+          resources: [
+            {
+              uri: MCP_GUIDE_URI,
+              name: MCP_GUIDE_NAME,
+              description: MCP_GUIDE_DESCRIPTION,
+              mimeType: MCP_GUIDE_MIME,
+            },
+          ],
+        });
+
+      case "resources/read": {
+        const params = (req.params ?? {}) as Record<string, unknown>;
+        if (params.uri !== MCP_GUIDE_URI) {
+          return errorResponse(
+            id,
+            JSONRPC_ERRORS.INVALID_PARAMS,
+            `Unknown resource URI: ${String(params.uri)}`,
+          );
+        }
+        return successResponse(id, {
+          contents: [
+            {
+              uri: MCP_GUIDE_URI,
+              mimeType: MCP_GUIDE_MIME,
+              text: MCP_GUIDE,
+            },
+          ],
+        });
+      }
 
       case "tools/call": {
         const params = (req.params ?? {}) as Record<string, unknown>;
