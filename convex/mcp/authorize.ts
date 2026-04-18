@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { mutation } from "../_generated/server";
+import { mutation, query } from "../_generated/server";
 import {
   generateAuthorizationCode,
   hashToken,
@@ -19,6 +19,82 @@ import { getAuthUserId } from "@convex-dev/auth/server";
  *
  * Spec: docs/MCP.md §5.5 step 2.
  */
+/**
+ * Consent-screen query: returns everything the Next.js /oauth/authorize
+ * page needs to render — caller's auth state, their workspace, and the
+ * registered client metadata. Called once on page load; the actual code
+ * mint happens in createAuthorizationCode on the Approve click.
+ */
+export const getConsentInfo = query({
+  args: { clientId: v.string() },
+  returns: v.union(
+    v.object({
+      signedIn: v.literal(false),
+    }),
+    v.object({
+      signedIn: v.literal(true),
+      user: v.object({
+        email: v.optional(v.string()),
+        name: v.optional(v.string()),
+      }),
+      workspace: v.union(
+        v.object({
+          workspaceId: v.string(),
+          name: v.optional(v.string()),
+          plan: v.string(),
+        }),
+        v.null(),
+      ),
+      client: v.union(
+        v.object({
+          clientId: v.string(),
+          clientName: v.optional(v.string()),
+          redirectUris: v.array(v.string()),
+        }),
+        v.null(),
+      ),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return { signedIn: false as const };
+
+    const user = await ctx.db.get(userId);
+    if (!user) return { signedIn: false as const };
+
+    const workspace = user.defaultWorkspaceId
+      ? await ctx.db.get(user.defaultWorkspaceId)
+      : null;
+
+    const client = await ctx.db
+      .query("oauthClients")
+      .withIndex("by_clientId", (q) => q.eq("clientId", args.clientId))
+      .unique();
+
+    return {
+      signedIn: true as const,
+      user: {
+        email: user.email,
+        name: user.name,
+      },
+      workspace: workspace
+        ? {
+            workspaceId: workspace.workspaceId,
+            name: workspace.name,
+            plan: workspace.plan,
+          }
+        : null,
+      client: client
+        ? {
+            clientId: client.clientId,
+            clientName: client.clientName,
+            redirectUris: client.redirectUris,
+          }
+        : null,
+    };
+  },
+});
+
 export const createAuthorizationCode = mutation({
   args: {
     clientId: v.string(),
