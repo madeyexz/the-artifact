@@ -3847,6 +3847,42 @@ app.options("/oauth/*", (c: AppContext) => {
   });
 });
 
+// --- POST /admin/mcp/seed-test-token — mint a disposable MCP bearer for E2E ---
+// Gated by ADMIN_SECRET. The plaintext token is returned once and never
+// stored in the clear. See docs/mcp-testing.md.
+app.post("/admin/mcp/seed-test-token", async (c: AppContext) => {
+  if (!validateAdminSecret(c)) {
+    return jsonError(c, 401, "Unauthorized");
+  }
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json();
+  } catch {
+    return jsonError(c, 400, "Request body must be JSON");
+  }
+  const email =
+    typeof body.email === "string" ? body.email : "e2e@my-site.io";
+  const clientName =
+    typeof body.client_name === "string" ? body.client_name : undefined;
+  const plan = body.plan === "free" ? "free" : "pro";
+
+  const audience = `${process.env.CONVEX_SITE_URL ?? ""}/mcp`;
+  const result = await c.env.runMutation(
+    internal.mcp.testing.seedTestToken,
+    { email, clientName, plan, audience },
+  );
+  return c.json(
+    {
+      access_token: result.accessToken,
+      user_id: result.userId,
+      workspace_id: result.workspaceId,
+      client_id: result.clientId,
+      mcp_url: audience,
+    },
+    200,
+  );
+});
+
 const http = new HttpRouterWithHono(app);
 auth.addHttpRoutes(http);
 

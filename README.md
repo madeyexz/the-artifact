@@ -15,7 +15,8 @@ One-request hosting for agents, apps, images, CSV files, and datasets.
 - **Spreadsheet-friendly composition**: host raw CSV once, then fetch the returned `/c/:id` URLs from hosted apps and HTML artifacts
 - **Data-first app composition**: create workspace datasets once, then fetch those returned `/d/:workspaceId/:name.json` URLs from hosted apps and HTML artifacts
 - **AI integration**: `GET /v1/catalog/*` covers single-page artifact specs, and `GET /v1/apps/catalog/*` covers multi-page `NextAppSpec` generation for LLMs
-- GitHub OAuth, API key auth, REST CRUD for artifacts, apps, images, CSV files, and datasets
+- **MCP server**: `POST /mcp` exposes 5 page tools (`publish_page`, `get_page`, `update_page`, `delete_page`, `list_pages`) as a remote MCP connector for Claude.ai and ChatGPT, with OAuth 2.1 sign-in (Google/GitHub). See `docs/MCP.md`.
+- GitHub + Google OAuth, API key auth, REST CRUD for artifacts, apps, images, CSV files, and datasets
 - safety controls: payload limits, per-key and per-IP rate limiting, sandboxed headers, soft delete, abuse reporting
 - Stripe billing (free/pro), PostHog analytics
 - 300+ tests with Vitest + TypeScript + Next build checks
@@ -35,7 +36,7 @@ One-request hosting for agents, apps, images, CSV files, and datasets.
 
 ### Auth and dashboard
 
-- Users sign in with GitHub OAuth.
+- Users sign in with GitHub or Google OAuth.
 - API keys are generated from the dashboard, shown once, and can be regenerated later.
 - The dashboard shows current plan, artifact list, copyable URLs, and Stripe billing actions.
 

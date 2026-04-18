@@ -668,7 +668,7 @@ describe("dashboard token management", () => {
     const result = await asUser.query(api.mcp.authorize.listMyTokens, {});
     expect(result).toHaveLength(2);
     expect(result[0].createdAt).toBeGreaterThan(result[1].createdAt);
-    expect(result.every((r) => r.clientName === "Alpha")).toBe(true);
+    expect(result.every((r: { clientName?: string }) => r.clientName === "Alpha")).toBe(true);
   });
 
   it("revokeMyToken revokes a token the caller owns", async () => {
@@ -721,6 +721,62 @@ describe("dashboard token management", () => {
         tokenId: otherUserTokenId,
       }),
     ).rejects.toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /admin/mcp/seed-test-token (E2E smoke helper)
+// ---------------------------------------------------------------------------
+
+describe("POST /admin/mcp/seed-test-token", () => {
+  beforeEach(() => {
+    process.env.ADMIN_SECRET = "test-admin-secret";
+  });
+  afterEach(() => {
+    delete process.env.ADMIN_SECRET;
+  });
+
+  it("returns 401 without the admin secret", async () => {
+    const t = convexTest(schema, modules);
+    const res = await t.fetch("/admin/mcp/seed-test-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("mints a token that works against /mcp", async () => {
+    const t = convexTest(schema, modules);
+    const seed = await t.fetch("/admin/mcp/seed-test-token", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Secret": "test-admin-secret",
+      },
+      body: JSON.stringify({
+        email: "smoke@e2e.test",
+        plan: "pro",
+        client_name: "Smoke",
+      }),
+    });
+    expect(seed.status).toBe(200);
+    const body = (await seed.json()) as {
+      access_token: string;
+      mcp_url: string;
+    };
+    expect(body.access_token).toMatch(/^mcp_tok_[0-9a-f]{64}$/);
+    expect(body.mcp_url).toBe(AUDIENCE);
+
+    const res = await t.fetch("/mcp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${body.access_token}`,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+    });
+    expect(res.status).toBe(200);
   });
 });
 
