@@ -627,11 +627,41 @@ const publishJsonPage: McpToolDefinition = {
       spec: {
         type: "object",
         description:
-          "JSON render spec. Required keys: root (string id), elements (map of id → element). Optional: meta.",
+          "Flat-tree JSON render spec. `root` is the id of the top-level element; " +
+          "`elements` maps each id to an element ({type, props?, children?, text?}). " +
+          "`meta.style` is raw CSS text emitted verbatim into a <style> block in the " +
+          "document head — use it for :hover, @media, @keyframes, CSS custom " +
+          "properties, and anything else per-element `props.style` cannot express. " +
+          "See get_guide() for the full grammar + worked examples.",
         properties: {
-          root: { type: "string" },
-          elements: { type: "object" },
-          meta: { type: "object" },
+          root: {
+            type: "string",
+            description: "The id of the root element (must be a key in `elements`).",
+          },
+          elements: {
+            type: "object",
+            description:
+              "Map of element id → element object. Each element has {type, props?, children?, text?}. " +
+              "Event handlers (onclick, onload, etc.) are REJECTED; javascript:/non-image data: URLs are REJECTED. " +
+              "Max 500 elements total, max 50 levels of nesting.",
+          },
+          meta: {
+            type: "object",
+            description:
+              "Optional document-level metadata.",
+            properties: {
+              title: { type: "string" },
+              style: {
+                type: "string",
+                description:
+                  "Raw CSS text emitted verbatim into a <style> block in the document head. " +
+                  "Use this for @media, :hover, @keyframes, CSS custom properties — anything per-element style objects can't express. " +
+                  "Target elements via class selectors (set them via props.class on each element).",
+              },
+              viewport: { type: "string" },
+              charset: { type: "string" },
+            },
+          },
         },
         required: ["root", "elements"],
       },
