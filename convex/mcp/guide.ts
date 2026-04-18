@@ -91,6 +91,12 @@ Use \`publish_json_page\` (JSON spec) when:
   cause the call to fail loudly rather than silently succeeding).
 - Your page is a tree of simple elements (divs, headings, tables, lists).
 
+**For per-element layout, put a \`style\` object in each element's
+\`props\`. For \`:hover\`, \`@media\`, \`@keyframes\`, or CSS custom
+properties, put raw CSS text in \`meta.style\` — it is emitted verbatim
+into a \`<style>\` block in the document head, so all normal CSS
+features work (use class selectors to target elements).**
+
 ## Error semantics per tool
 
 Errors surface as \`isError: true\` in the response \`content\`, not as
@@ -182,7 +188,11 @@ Spec shape:
     "heading": { "type": "h1", "text": "Hello" },
     "para":    { "type": "p",  "text": "First paragraph." }
   },
-  "meta": { "title": "Example", "viewport": "width=device-width" }
+  "meta": {
+    "title": "Example",
+    "viewport": "width=device-width",
+    "style": "body { font-family: system-ui } .cta:hover { transform: translateY(-1px) } @media (max-width: 600px) { .cta { width: 100% } }"
+  }
 }
 \`\`\`
 
@@ -197,6 +207,24 @@ Constraints:
 - Max 500 elements, max 50 levels of nesting.
 
 If validation fails, the tool returns \`isError: true\` with the reason.
+
+**Styling notes — use \`meta.style\` for anything per-element \`props.style\`
+cannot express:**
+
+- \`props.style\` (per-element object) is great for static layout + colour:
+  \`{ display: "flex", padding: "2rem", color: "#333" }\`.
+- It cannot express \`:hover\`, \`@media\`, \`@keyframes\`, pseudo-elements,
+  or CSS custom properties.
+- For those, put CSS text into \`meta.style\`. It's emitted verbatim into
+  a single \`<style>\` block in the document head, so anything valid CSS
+  works — media queries, hover states, animations, \`:root\` custom
+  properties, the lot.
+- Reach for class selectors to target your elements (set them via
+  \`props.class\`). Example: \`{ "type": "a", "props": { "class": "cta" } }\`
+  paired with \`"meta": { "style": ".cta:hover { opacity: 0.8 }" }\`.
+- This is the RIGHT way to close the gap vs raw HTML for interactive /
+  responsive pages — JSON spec + meta.style gets you ~95% of what
+  publish_page offers with the safety-by-construction wins intact.
 
 ### get_page(pageId) → { html, title, createdAt, url, viewCount, ... }
 
