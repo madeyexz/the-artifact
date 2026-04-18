@@ -609,6 +609,121 @@ describe("POST /oauth/token", () => {
 // POST /oauth/revoke
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Dashboard token management (listMyTokens + revokeMyToken)
+// ---------------------------------------------------------------------------
+
+describe("dashboard token management", () => {
+  it("listMyTokens returns only the caller's tokens, newest first", async () => {
+    const t = convexTest(schema, modules);
+    const { asUser, userId } = await seedUserWithWorkspace(t);
+    // Seed two tokens for our user + one for a stranger.
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      const ws = (await ctx.db.query("workspaces").take(1))[0]._id;
+      await ctx.db.insert("oauthClients", {
+        clientId: "mcp_client_aaa",
+        clientName: "Alpha",
+        redirectUris: ["https://claude.ai/oauth/callback"],
+        createdAt: now,
+      });
+      await ctx.db.insert("mcpTokens", {
+        tokenHash: "h1",
+        userId,
+        workspaceId: ws,
+        clientId: "mcp_client_aaa",
+        scopes: ["artifacts:rw"],
+        audience: AUDIENCE,
+        createdAt: now - 1000,
+        expiresAt: now + 100000,
+      });
+      await ctx.db.insert("mcpTokens", {
+        tokenHash: "h2",
+        userId,
+        workspaceId: ws,
+        clientId: "mcp_client_aaa",
+        scopes: ["artifacts:rw"],
+        audience: AUDIENCE,
+        createdAt: now,
+        expiresAt: now + 100000,
+      });
+      // Stranger.
+      const otherUser = await ctx.db.insert("users", {
+        plan: "free",
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ctx.db.insert("mcpTokens", {
+        tokenHash: "h3",
+        userId: otherUser,
+        workspaceId: ws,
+        clientId: "mcp_client_aaa",
+        scopes: ["artifacts:rw"],
+        audience: AUDIENCE,
+        createdAt: now,
+        expiresAt: now + 100000,
+      });
+    });
+
+    const result = await asUser.query(api.mcp.authorize.listMyTokens, {});
+    expect(result).toHaveLength(2);
+    expect(result[0].createdAt).toBeGreaterThan(result[1].createdAt);
+    expect(result.every((r) => r.clientName === "Alpha")).toBe(true);
+  });
+
+  it("revokeMyToken revokes a token the caller owns", async () => {
+    const t = convexTest(schema, modules);
+    const { asUser, userId } = await seedUserWithWorkspace(t);
+    const tokenId = await t.run(async (ctx) => {
+      const ws = (await ctx.db.query("workspaces").take(1))[0]._id;
+      return await ctx.db.insert("mcpTokens", {
+        tokenHash: "hrev",
+        userId,
+        workspaceId: ws,
+        clientId: "mcp_client_rev",
+        scopes: ["artifacts:rw"],
+        audience: AUDIENCE,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 100000,
+      });
+    });
+
+    await asUser.mutation(api.mcp.authorize.revokeMyToken, { tokenId });
+
+    const row = await t.run(async (ctx) => await ctx.db.get(tokenId));
+    expect(row?.revokedAt).toBeTypeOf("number");
+  });
+
+  it("revokeMyToken refuses tokens owned by a different user", async () => {
+    const t = convexTest(schema, modules);
+    const { asUser } = await seedUserWithWorkspace(t);
+    const otherUserTokenId = await t.run(async (ctx) => {
+      const ws = (await ctx.db.query("workspaces").take(1))[0]._id;
+      const other = await ctx.db.insert("users", {
+        plan: "free",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+      return await ctx.db.insert("mcpTokens", {
+        tokenHash: "hother",
+        userId: other,
+        workspaceId: ws,
+        clientId: "mcp_client_rev",
+        scopes: ["artifacts:rw"],
+        audience: AUDIENCE,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 100000,
+      });
+    });
+
+    await expect(
+      asUser.mutation(api.mcp.authorize.revokeMyToken, {
+        tokenId: otherUserTokenId,
+      }),
+    ).rejects.toThrow();
+  });
+});
+
 describe("POST /oauth/revoke", () => {
   it("revokes an issued token and subsequent /mcp calls fail with 401", async () => {
     const t = convexTest(schema, modules);

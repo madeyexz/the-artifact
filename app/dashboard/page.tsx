@@ -2,6 +2,7 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
@@ -1025,6 +1026,28 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
               </div>
             </>
           )}
+
+          {/* ─── MCP connectors pointer ─── */}
+          <div className="mt-14 border-t border-rule pt-8">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h3 className="display-section text-[20px] leading-tight mb-1">
+                  Connect an AI assistant.
+                </h3>
+                <p className="text-graphite-strong text-[14px] max-w-md">
+                  Add my-site.io as a custom connector in Claude or ChatGPT so
+                  it can publish to this workspace directly — no key pasting.
+                </p>
+              </div>
+              <Link
+                href="/dashboard/connectors"
+                className="inline-flex items-center gap-2 border border-rule bg-paper text-ink px-4 py-2.5 text-sm font-semibold hover:bg-surface transition-colors shrink-0"
+              >
+                Manage connectors
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
         </div>
       </main>
     </>

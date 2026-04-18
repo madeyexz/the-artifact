@@ -95,6 +95,92 @@ export const getConsentInfo = query({
   },
 });
 
+/**
+ * List the caller's MCP tokens (active + revoked) so the dashboard can
+ * show recent connections and let the user revoke them.
+ */
+export const listMyTokens = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      _id: v.id("mcpTokens"),
+      clientId: v.string(),
+      clientName: v.optional(v.string()),
+      scopes: v.array(v.string()),
+      createdAt: v.number(),
+      expiresAt: v.number(),
+      revokedAt: v.optional(v.number()),
+      lastUsedAt: v.optional(v.number()),
+    }),
+  ),
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    const tokens = await ctx.db
+      .query("mcpTokens")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .collect();
+    // Sort newest first.
+    tokens.sort((a, b) => b.createdAt - a.createdAt);
+
+    // Lookup clientName per token.
+    const results = [];
+    for (const t of tokens) {
+      const client = await ctx.db
+        .query("oauthClients")
+        .withIndex("by_clientId", (q) => q.eq("clientId", t.clientId))
+        .unique();
+      results.push({
+        _id: t._id,
+        clientId: t.clientId,
+        clientName: client?.clientName,
+        scopes: t.scopes,
+        createdAt: t.createdAt,
+        expiresAt: t.expiresAt,
+        revokedAt: t.revokedAt,
+        lastUsedAt: t.lastUsedAt,
+      });
+    }
+    return results;
+  },
+});
+
+/** Revoke one of the caller's own MCP tokens. */
+export const revokeMyToken = mutation({
+  args: { tokenId: v.id("mcpTokens") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError({
+        code: "UNAUTHENTICATED",
+        message: "Sign in to revoke tokens.",
+      });
+    }
+    const row = await ctx.db.get(args.tokenId);
+    if (!row) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Token not found" });
+    }
+    if (row.userId !== userId) {
+      throw new ConvexError({ code: "FORBIDDEN", message: "Not your token" });
+    }
+    if (row.revokedAt === undefined) {
+      await ctx.db.patch(args.tokenId, { revokedAt: Date.now() });
+      await ctx.db.insert("events", {
+        type: "mcp_token_revoked",
+        userId,
+        metadata: {
+          client_id: row.clientId,
+          workspace_id: row.workspaceId,
+          revoked_via: "dashboard",
+        },
+        timestamp: Date.now(),
+      });
+    }
+    return null;
+  },
+});
+
 export const createAuthorizationCode = mutation({
   args: {
     clientId: v.string(),
