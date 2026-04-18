@@ -198,14 +198,23 @@ export function validateSpec(input: unknown): JsonRenderSpec {
 
 export function renderSpec(input: JsonRenderSpec | unknown): string {
   const spec = validateSpec(input);
-  const bodyHtml = renderElement(spec, spec.root, 0);
-  return wrapDocument(bodyHtml, spec.meta);
+  // Content-addressed style interning. Every distinct per-element
+  // `props.style` object gets a generated classname (dedup across the
+  // tree so identical styles ship once), the rules land in the head
+  // <style> block, and the element gets the class appended. This
+  // eliminates the inline-style-vs-meta.style specificity cliff that
+  // would otherwise force authors to pepper meta.style with !important.
+  const styleMap = new Map<string, string>();
+  const bodyHtml = renderElement(spec, spec.root, 0, styleMap);
+  const generatedCss = buildGeneratedCss(styleMap);
+  return wrapDocument(bodyHtml, spec.meta, generatedCss);
 }
 
 function renderElement(
   spec: JsonRenderSpec,
   elementId: string,
   depth: number,
+  styleMap: Map<string, string>,
 ): string {
   if (depth >= MAX_DEPTH) {
     throw new Error(`Maximum nesting depth (${MAX_DEPTH}) exceeded`);
@@ -217,7 +226,7 @@ function renderElement(
   }
 
   const tag = el.type;
-  const attrs = renderAttributes(el.props);
+  const attrs = renderAttributes(el.props, styleMap);
   const isVoid = VOID_ELEMENTS.has(tag);
 
   if (isVoid) {
@@ -228,7 +237,7 @@ function renderElement(
   let inner = "";
   if (el.children && el.children.length > 0) {
     inner = el.children
-      .map((childId) => renderElement(spec, childId, depth + 1))
+      .map((childId) => renderElement(spec, childId, depth + 1, styleMap))
       .join("");
   } else if (el.text !== undefined) {
     inner = escapeHtml(el.text);
@@ -237,35 +246,105 @@ function renderElement(
   return `<${tag}${attrs}>${inner}</${tag}>`;
 }
 
-function renderAttributes(props: JsonRenderElement["props"]): string {
+/**
+ * Intern a style object: return the generated classname for it, creating
+ * a new one the first time we see this serialised shape. Serialisation
+ * key is JSON.stringify so distinct objects with identical content reuse
+ * the same class (n identical style objects = 1× the CSS on the wire).
+ */
+function internStyleObject(
+  styleObj: Record<string, string>,
+  styleMap: Map<string, string>,
+): string {
+  const key = JSON.stringify(styleObj);
+  const existing = styleMap.get(key);
+  if (existing !== undefined) return existing;
+  const className = `_s${styleMap.size + 1}`;
+  styleMap.set(key, className);
+  return className;
+}
+
+function buildGeneratedCss(styleMap: Map<string, string>): string {
+  if (styleMap.size === 0) return "";
+  const rules: string[] = [];
+  for (const [serialised, className] of styleMap) {
+    const styleObj = JSON.parse(serialised) as Record<string, string>;
+    const cssBody = styleObjectToString(styleObj);
+    rules.push(`.${className}{${cssBody}}`);
+  }
+  return rules.join("");
+}
+
+function renderAttributes(
+  props: JsonRenderElement["props"],
+  styleMap: Map<string, string>,
+): string {
   if (!props) return "";
 
-  const parts: string[] = [];
+  // Phase 1: walk props once. Intern object-form `style` into the
+  // style map (returning a generated className), collect existing
+  // class/className props, and keep everything else for emission.
+  const extraClasses: string[] = [];
+  const deferred: Array<[string, string | number | boolean]> = [];
   for (const [key, value] of Object.entries(props)) {
-    if (value === false || value === undefined || value === null) {
+    if (value === false || value === undefined || value === null) continue;
+    if (key === "style" && typeof value === "object") {
+      const generatedClass = internStyleObject(
+        value as Record<string, string>,
+        styleMap,
+      );
+      extraClasses.push(generatedClass);
+      continue;
+    }
+    deferred.push([key, value as string | number | boolean]);
+  }
+
+  // Phase 2: emit. When we hit an existing class/className attr, merge
+  // our generated class into it so the element ends up with a single
+  // `class=` attribute.
+  const parts: string[] = [];
+  let classEmitted = false;
+  for (const [key, value] of deferred) {
+    if ((key === "class" || key === "className") && typeof value === "string") {
+      const merged = [value, ...extraClasses].filter(Boolean).join(" ");
+      parts.push(` class="${escapeHtml(merged)}"`);
+      classEmitted = true;
       continue;
     }
     if (value === true) {
       parts.push(` ${escapeHtml(key)}`);
       continue;
     }
-    if (key === "style" && typeof value === "object") {
-      const cssStr = styleObjectToString(value as Record<string, string>);
-      parts.push(` style="${escapeHtml(cssStr)}"`);
+    if (key === "style" && typeof value === "string") {
+      // String-form style passes through — agents who want a raw
+      // inline style attribute can still use this (rare case).
+      parts.push(` style="${escapeHtml(value)}"`);
       continue;
     }
     parts.push(` ${escapeHtml(key)}="${escapeHtml(String(value))}"`);
   }
+  if (!classEmitted && extraClasses.length > 0) {
+    parts.push(` class="${escapeHtml(extraClasses.join(" "))}"`);
+  }
   return parts.join("");
 }
 
-function wrapDocument(bodyHtml: string, meta?: JsonRenderMeta): string {
+function wrapDocument(
+  bodyHtml: string,
+  meta: JsonRenderMeta | undefined,
+  generatedCss: string,
+): string {
   const charset = meta?.charset ?? "utf-8";
   const title = meta?.title ?? "";
   const viewportTag = meta?.viewport
     ? `<meta name="viewport" content="${escapeHtml(meta.viewport)}" />`
     : "";
-  const styleTag = meta?.style ? `<style>${meta.style}</style>` : "";
+  // Generated rules come FIRST so meta.style can override them without
+  // needing !important — author-supplied CSS wins the cascade by order.
+  const combinedCss = [generatedCss, meta?.style ?? ""]
+    .filter((s) => s.length > 0)
+    .join("");
+  const styleTag = combinedCss.length > 0 ? `<style>${combinedCss}</style>` : "";
 
   return `<!DOCTYPE html>
 <html lang="en">
