@@ -89,13 +89,27 @@ function optionalString(value: unknown, field: string, maxLength?: number): stri
   return requireString(value, field, maxLength);
 }
 
-function isQuotaExceededError(err: unknown): err is ConvexError<{ code: "QUOTA_EXCEEDED"; message: string }> {
-  return (
-    err instanceof ConvexError &&
-    typeof err.data === "object" &&
-    err.data !== null &&
-    (err.data as Record<string, unknown>).code === "QUOTA_EXCEEDED"
-  );
+/**
+ * Extract the `code` string from a thrown ConvexError. Robust against two
+ * known edge cases: ConvexError may not pass `instanceof` across module
+ * boundaries, and its `data` field is sometimes a serialized JSON string
+ * (see http.ts isQuotaExceededError comment for the rationale).
+ */
+function convexErrorCode(err: unknown): string | null {
+  if (!(err instanceof Error)) return null;
+  const data = (err as Error & { data?: unknown }).data;
+  if (data === undefined) return null;
+  let parsed: unknown = data;
+  if (typeof parsed === "string") {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const code = (parsed as Record<string, unknown>).code;
+  return typeof code === "string" ? code : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +185,7 @@ const publishPage: McpToolDefinition = {
     } catch (err) {
       // Clean up the orphaned blob on any failure.
       await ctx.storage.delete(storageId);
-      if (isQuotaExceededError(err)) {
+      if (convexErrorCode(err) === "QUOTA_EXCEEDED") {
         return toolError(
           "Free-tier limit reached (3 active pages). Upgrade to Pro at https://my-site.io/ or delete an existing page first.",
         );
@@ -355,18 +369,9 @@ const updatePage: McpToolDefinition = {
       });
     } catch (err) {
       await ctx.storage.delete(newStorageId);
-      if (
-        err instanceof ConvexError &&
-        typeof err.data === "object" &&
-        err.data !== null
-      ) {
-        const code = (err.data as Record<string, unknown>).code;
-        if (code === "NOT_FOUND") {
-          return toolError(`Page not found: ${pageId}`);
-        }
-        if (code === "FORBIDDEN") {
-          return toolError(`Page not found: ${pageId}`);
-        }
+      const code = convexErrorCode(err);
+      if (code === "NOT_FOUND" || code === "FORBIDDEN") {
+        return toolError(`Page not found: ${pageId}`);
       }
       throw err;
     }
@@ -428,11 +433,9 @@ const deletePage: McpToolDefinition = {
         },
       );
     } catch (err) {
-      if (err instanceof ConvexError && typeof err.data === "object" && err.data !== null) {
-        const code = (err.data as Record<string, unknown>).code;
-        if (code === "NOT_FOUND" || code === "FORBIDDEN") {
-          return toolError(`Page not found: ${pageId}`);
-        }
+      const code = convexErrorCode(err);
+      if (code === "NOT_FOUND" || code === "FORBIDDEN") {
+        return toolError(`Page not found: ${pageId}`);
       }
       throw err;
     }
