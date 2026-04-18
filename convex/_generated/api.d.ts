@@ -34,6 +34,7 @@ import type * as images from "../images.js";
 import type * as mcp_analytics from "../mcp/analytics.js";
 import type * as mcp_auth from "../mcp/auth.js";
 import type * as mcp_authorize from "../mcp/authorize.js";
+import type * as mcp_guide from "../mcp/guide.js";
 import type * as mcp_jsonRpc from "../mcp/jsonRpc.js";
 import type * as mcp_oauth from "../mcp/oauth.js";
 import type * as mcp_server from "../mcp/server.js";
@@ -79,6 +80,7 @@ declare const fullApi: ApiFromModules<{
   "mcp/analytics": typeof mcp_analytics;
   "mcp/auth": typeof mcp_auth;
   "mcp/authorize": typeof mcp_authorize;
+  "mcp/guide": typeof mcp_guide;
   "mcp/jsonRpc": typeof mcp_jsonRpc;
   "mcp/oauth": typeof mcp_oauth;
   "mcp/server": typeof mcp_server;

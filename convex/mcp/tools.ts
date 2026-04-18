@@ -7,8 +7,10 @@ import {
   generateArtifactId,
 } from "../artifacts";
 import { artifactUrl } from "../_lib/urlUtils";
+import { renderSpec } from "../_lib/jsonRender";
 import type { McpAuthContext } from "./auth";
 import { SANDBOX_ACTIVE_PUBLISHABLE_LIMIT } from "../workspaces";
+import { MCP_GUIDE } from "./guide";
 
 /**
  * MCP tool definitions for my-site.io (v0). See docs/MCP.md §6.
@@ -48,6 +50,16 @@ function toolError(message: string): McpToolContent {
     content: [{ type: "text", text: message }],
     isError: true,
   };
+}
+
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function shortDate(iso: string): string {
+  return iso.replace("T", " ").replace(/:\d{2}\.\d{3}Z$/, "Z");
 }
 
 function getSiteUrl(): string {
@@ -119,22 +131,33 @@ function convexErrorCode(err: unknown): string | null {
 const publishPage: McpToolDefinition = {
   name: "publish_page",
   description:
-    "Publish an HTML page to a public URL on my-site.io. Returns the URL. " +
-    "Free-tier pages expire after 24 hours; Pro plan pages are permanent. " +
-    "Pass the full HTML document as the `html` argument.",
+    "Publish a new static HTML page to a public URL on my-site.io. Returns " +
+    "{pageId, url, expiresAt}. Use this when you already have well-formed " +
+    "HTML; for structured-output tree specs, use publish_json_page instead. " +
+    "Pages are served under a sandbox CSP: inline scripts/styles work, " +
+    "external scripts/stylesheets are BLOCKED — inline everything. Free-tier " +
+    "pages expire after 24h (max 3 active), Pro pages are permanent. To " +
+    "edit a page after publishing, call update_page with the returned " +
+    "pageId — do not re-publish (URL stability matters). Errors surface as " +
+    "isError:true (empty html, 5MB max, free-tier quota). Call get_guide() " +
+    "for the full HTML authoring reference.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
     properties: {
       html: {
         type: "string",
-        description: "Full HTML document to publish (max 5 MB).",
+        description:
+          "Full HTML document to publish (max 5 MB). Start with <!doctype html>. " +
+          "CSP rules: inline <script> and <style> work; external <script src=...> " +
+          "and <link rel='stylesheet'> are BLOCKED; images/fonts/media/fetch() to " +
+          "any origin work; javascript: URLs are inert. See get_guide() for details.",
         maxLength: MAX_PAYLOAD_SIZE,
       },
       title: {
         type: "string",
         description:
-          "Optional human-readable title shown in the my-site.io dashboard. Also slugified into the URL.",
+          "Optional human-readable title. Shown in the dashboard and slugified into the URL path.",
         maxLength: 200,
       },
     },
@@ -195,20 +218,28 @@ const publishPage: McpToolDefinition = {
 
     const url = artifactUrl(getSiteUrl(), artifactId, title);
     const expiresLine = expiresAt
-      ? `\nExpires: ${new Date(expiresAt).toISOString()} (free tier)`
-      : "\nNever expires (Pro plan)";
+      ? `Expires: ${new Date(expiresAt).toISOString()} (free tier — call update_page before expiry if you need it to persist; upgrade to Pro for permanent hosting).`
+      : "Never expires (Pro plan).";
 
     return {
       content: [
         {
           type: "text",
-          text: `Published! URL: ${url}${expiresLine}`,
+          text:
+            `Published.\n` +
+            `pageId: ${artifactId}\n` +
+            `url:    ${url}\n` +
+            expiresLine +
+            `\nTo edit this page later without changing the URL, call ` +
+            `update_page with pageId="${artifactId}".`,
         },
       ],
       structuredContent: {
         pageId: artifactId,
         url,
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+        plan: auth.plan,
+        byteSize: bodyBytes.byteLength,
       },
     };
   },
@@ -234,8 +265,12 @@ async function isSandboxLimitReached(
 const getPage: McpToolDefinition = {
   name: "get_page",
   description:
-    "Fetch a page's HTML, title, and metadata by its pageId. Only pages in the " +
-    "connected workspace are accessible.",
+    "Fetch a page's HTML, title, and metadata by pageId. Use this to inspect " +
+    "what's currently published before an update, or to show the user what's " +
+    "at a given URL. Only pages in the token's workspace are visible — pages " +
+    "in other workspaces, deleted pages, and free-tier pages past their 24h " +
+    "expiry surface as isError:\"Page not found\" (identical messages avoid " +
+    "leaking existence).",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -315,8 +350,13 @@ const getPage: McpToolDefinition = {
 const updatePage: McpToolDefinition = {
   name: "update_page",
   description:
-    "Replace an existing page's HTML (and optionally its title). The URL stays " +
-    "the same. Only pages in the connected workspace can be updated.",
+    "Replace an existing page's HTML (and optionally its title). The public " +
+    "URL and pageId stay the same across updates — any link already shared " +
+    "with the user keeps working. Prefer this over re-publishing for any " +
+    "iteration on the same content. Same CSP/inline rules as publish_page. " +
+    "Errors as isError:\"Page not found\" when the page is deleted, expired, " +
+    "or in another workspace; \"html is empty\" for empty input; JSON-RPC " +
+    "INVALID_PARAMS for oversize html (>5MB).",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -381,13 +421,18 @@ const updatePage: McpToolDefinition = {
       content: [
         {
           type: "text",
-          text: `Updated. URL: ${url}`,
+          text:
+            `Updated.\n` +
+            `pageId: ${pageId}\n` +
+            `url:    ${url}\n` +
+            `The URL is unchanged — any link you already shared still works.`,
         },
       ],
       structuredContent: {
         pageId,
         url,
         updatedAt: new Date().toISOString(),
+        byteSize: bodyBytes.byteLength,
       },
     };
   },
@@ -400,8 +445,13 @@ const updatePage: McpToolDefinition = {
 const deletePage: McpToolDefinition = {
   name: "delete_page",
   description:
-    "Soft-delete a page by its pageId. The public URL will return 404 after " +
-    "deletion. Only pages in the connected workspace can be deleted.",
+    "Soft-delete a page by pageId. The public URL starts returning 404. " +
+    "Marked destructive so MCP clients prompt the user for confirmation " +
+    "before calling. Idempotent: deleting an already-deleted or never-existed " +
+    "pageId returns isError:\"Page not found\" rather than a protocol error. " +
+    "Only operates on pages in the token's workspace. Use for genuine " +
+    "cleanup — don't delete-then-re-publish as an iteration pattern " +
+    "(use update_page instead to keep URL stability).",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -462,8 +512,12 @@ const deletePage: McpToolDefinition = {
 const listPages: McpToolDefinition = {
   name: "list_pages",
   description:
-    "List active (non-deleted, non-expired) pages in the connected workspace. " +
-    "Returns most recently created first.",
+    "List active (non-deleted, non-expired) pages in the token's workspace. " +
+    "Sorted newest first. Returns pageId, url, title, createdAt, updatedAt, " +
+    "expiresAt, byteSize, and viewCount per page — use these to help the " +
+    "user decide which pages to update vs delete. Default limit 20, max 100. " +
+    "The text response is a numbered summary; richer per-page data is in " +
+    "structuredContent.pages.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -517,10 +571,19 @@ const listPages: McpToolDefinition = {
     const summary = pages.length === 0
       ? "No active pages in this workspace yet."
       : pages
-          .map(
-            (p, i) =>
-              `${i + 1}. ${p.pageId}${p.title ? ` — ${p.title}` : ""} (${p.url})`,
-          )
+          .map((p, i) => {
+            const bytes =
+              p.byteSize != null ? ` · ${formatByteSize(p.byteSize)}` : "";
+            const exp = p.expiresAt
+              ? ` · expires ${shortDate(p.expiresAt)}`
+              : " · permanent";
+            return (
+              `${i + 1}. ${p.pageId}` +
+              (p.title ? ` — ${p.title}` : "") +
+              `\n   ${p.url}\n` +
+              `   created ${shortDate(p.createdAt)}${bytes}${exp} · ${p.viewCount} view${p.viewCount === 1 ? "" : "s"}`
+            );
+          })
           .join("\n");
 
     return {
@@ -541,15 +604,186 @@ const listPages: McpToolDefinition = {
 };
 
 // ---------------------------------------------------------------------------
+// publish_json_page
+// ---------------------------------------------------------------------------
+
+const publishJsonPage: McpToolDefinition = {
+  name: "publish_json_page",
+  description:
+    "Publish a page from a structured JSON render spec instead of raw HTML. " +
+    "Preferable for structured-output models — HTML generation happens on " +
+    "the server so you can't produce broken tags or unescaped content. The " +
+    "server also strips event handlers (onclick, etc.) and dangerous URLs " +
+    "(javascript:, non-image data:). Spec shape: " +
+    "{ root: string, elements: {[id]: { type, props?, children?, text? } }, " +
+    "meta?: { title?, style?, viewport?, charset? } }. Max 500 elements, max " +
+    "50 levels of nesting. See get_guide() / mysite://guide for the full " +
+    "spec grammar and worked examples. Returns {pageId, url, expiresAt} " +
+    "like publish_page.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      spec: {
+        type: "object",
+        description:
+          "JSON render spec. Required keys: root (string id), elements (map of id → element). Optional: meta.",
+        properties: {
+          root: { type: "string" },
+          elements: { type: "object" },
+          meta: { type: "object" },
+        },
+        required: ["root", "elements"],
+      },
+      title: {
+        type: "string",
+        description:
+          "Optional human-readable title. Shown in the dashboard and slugified into the URL path.",
+        maxLength: 200,
+      },
+    },
+    required: ["spec"],
+  },
+  annotations: {
+    title: "Publish a page (JSON spec)",
+    destructiveHint: false,
+    idempotentHint: false,
+  },
+  handler: async (ctx, auth, args) => {
+    const input = requireObject(args);
+    if (typeof input.spec !== "object" || input.spec === null) {
+      return toolError("`spec` must be an object matching the render spec shape.");
+    }
+    const title = optionalString(input.title, "title", 200);
+
+    let html: string;
+    try {
+      html = renderSpec(input.spec);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Spec validation failed";
+      return toolError(`Invalid JSON render spec: ${message}`);
+    }
+
+    if (html.length > MAX_PAYLOAD_SIZE) {
+      return toolError(
+        `Rendered HTML exceeds the 5 MB limit (${formatByteSize(html.length)}). Simplify the spec.`,
+      );
+    }
+
+    if (
+      auth.workspaceStatus === "unclaimed" &&
+      (await isSandboxLimitReached(ctx, auth))
+    ) {
+      return toolError(
+        "Sandbox limit reached. Claim this workspace at my-site.io to keep publishing.",
+      );
+    }
+
+    const bodyBytes = new TextEncoder().encode(html);
+    const blob = new Blob([bodyBytes], { type: "text/html" });
+    const storageId = await ctx.storage.store(blob);
+
+    const artifactId = generateArtifactId();
+    const expiresAt =
+      auth.plan === "pro" ? undefined : Date.now() + FREE_TIER_TTL_MS;
+
+    try {
+      await ctx.runMutation(internal.artifacts.createArtifact, {
+        artifactId,
+        ownerId: auth.userId,
+        workspaceId: auth.workspaceDbId,
+        storageId,
+        title,
+        byteSize: bodyBytes.byteLength,
+        expiresAt,
+        plan: auth.plan,
+      });
+    } catch (err) {
+      await ctx.storage.delete(storageId);
+      if (convexErrorCode(err) === "QUOTA_EXCEEDED") {
+        return toolError(
+          "Free-tier limit reached (3 active pages). Upgrade to Pro at https://my-site.io/ or delete an existing page first.",
+        );
+      }
+      throw err;
+    }
+
+    const url = artifactUrl(getSiteUrl(), artifactId, title);
+    const expiresLine = expiresAt
+      ? `Expires: ${new Date(expiresAt).toISOString()} (free tier).`
+      : "Never expires (Pro plan).";
+
+    return {
+      content: [
+        {
+          type: "text",
+          text:
+            `Published from JSON spec.\n` +
+            `pageId: ${artifactId}\n` +
+            `url:    ${url}\n` +
+            expiresLine +
+            `\nTo edit this page later without changing the URL, call ` +
+            `update_page with pageId="${artifactId}" (pass replacement raw HTML, ` +
+            `or a newly rendered spec).`,
+        },
+      ],
+      structuredContent: {
+        pageId: artifactId,
+        url,
+        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+        plan: auth.plan,
+        byteSize: bodyBytes.byteLength,
+      },
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// get_guide
+// ---------------------------------------------------------------------------
+
+const getGuide: McpToolDefinition = {
+  name: "get_guide",
+  description:
+    "Return the full my-site.io agent guide (positioning, plans, HTML " +
+    "authoring rules, lifecycle patterns, error semantics, worked examples). " +
+    "Use this when the MCP client didn't surface the server `instructions` " +
+    "field or the `mysite://guide` resource — or when you want a refresher " +
+    "deeper than the condensed instructions block. No arguments.",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {},
+  },
+  annotations: {
+    title: "Get the my-site.io agent guide",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+  },
+  handler: async () => {
+    return {
+      content: [{ type: "text", text: MCP_GUIDE }],
+      structuredContent: {
+        guide: MCP_GUIDE,
+      },
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
 
 export const TOOLS: McpToolDefinition[] = [
   publishPage,
+  publishJsonPage,
   getPage,
   updatePage,
   deletePage,
   listPages,
+  getGuide,
 ];
 
 export function getTool(name: string): McpToolDefinition | undefined {
