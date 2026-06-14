@@ -71,8 +71,11 @@ TOOLS=$(curl -fsS -X POST "$MCP_URL" \
   -H "Authorization: Bearer $TOKEN" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}')
 TOOL_COUNT=$(printf '%s' "$TOOLS" | jq '.result.tools | length')
-if [[ "$TOOL_COUNT" != "5" ]]; then
-  fail "Expected 5 tools, got $TOOL_COUNT"
+# v0 shipped 5 tools; v0.1 added get_guide + publish_json_page; v0.2 added
+# update_json_page. Assert we have AT LEAST the v0 surface so the script
+# keeps working when we add tools in the future.
+if [[ "$TOOL_COUNT" -lt 5 ]]; then
+  fail "Expected at least 5 tools, got $TOOL_COUNT"
 fi
 say "Tools: $(printf '%s' "$TOOLS" | jq -r '.result.tools[].name' | tr '\n' ' ') ✓"
 
