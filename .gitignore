@@ -26,6 +26,7 @@ tsconfig.tsbuildinfo
 .vercel
 
 # AI IDE config files (created by Convex AI setup)
+.context/
 .agent/
 .agents/
 .claude/

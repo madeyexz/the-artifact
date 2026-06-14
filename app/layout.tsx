@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { ConvexAuthNextjsServerProvider } from "@convex-dev/auth/nextjs/server";
 import { Archivo, JetBrains_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { AnalyticsProvider } from "@/components/AnalyticsProvider";
-import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StructuredData } from "@/components/StructuredData";
 import "./globals.css";
@@ -58,6 +56,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 
 const SITE = "https://my-site.io";
+const OG_IMAGE = "/og-image.png";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -98,6 +97,14 @@ export const metadata: Metadata = {
     title: "my-site.io — Instant HTML Hosting for AI Agents",
     description:
       "One curl command to publish any HTML artifact to a public URL. Built for AI agents, CI pipelines, and developer tools.",
+    images: [
+      {
+        url: OG_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: "my-site.io — HTML in. Public URL out.",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
@@ -105,6 +112,7 @@ export const metadata: Metadata = {
     description:
       "One curl command to publish any HTML artifact to a public URL. Built for AI agents and developer tools.",
     creator: "@ian_hsiao_tw",
+    images: [OG_IMAGE],
   },
   alternates: {
     canonical: SITE,
@@ -122,7 +130,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -279,14 +287,10 @@ export default async function RootLayout({
             ],
           }}
         />
-        <ConvexAuthNextjsServerProvider>
-          <ConvexClientProvider>
-            <AnalyticsProvider>
-              <div className="flex-1">{children}</div>
-              <SiteFooter />
-            </AnalyticsProvider>
-          </ConvexClientProvider>
-        </ConvexAuthNextjsServerProvider>
+        <AnalyticsProvider>
+          <div className="flex-1">{children}</div>
+          <SiteFooter />
+        </AnalyticsProvider>
       </body>
     </html>
   );

@@ -1,8 +1,10 @@
 import { fetchQuery } from "convex/nextjs";
 import { createNextApp } from "@json-render/next/server";
+import { cache } from "react";
 import { api } from "@/convex/_generated/api";
 import { resolveAppRouteSegments } from "@/lib/jsonRender/appRoute";
 import { safeNormalizeAppTheme } from "@/lib/jsonRender/theme";
+import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AppPageClient } from "./client";
@@ -11,9 +13,15 @@ type PageProps = {
   params: Promise<{ appId: string; slug?: string[] }>;
 };
 
-async function getApp(appId: string) {
-  return await fetchQuery(api.apps.getAppSpec, { appId });
-}
+export const revalidate = 60;
+
+const getCachedApp = unstable_cache(
+  async (appId: string) => fetchQuery(api.apps.getAppSpec, { appId }),
+  ["hosted-app-spec"],
+  { revalidate: 60 },
+);
+
+const getApp = cache(getCachedApp);
 
 export default async function AppPage({ params }: PageProps) {
   const { appId, slug } = await params;
