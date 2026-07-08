@@ -41,7 +41,7 @@ describe("LandingPage", () => {
     render(<LandingPage />);
     const body = document.body.textContent ?? "";
     expect(body).toContain("Publish");
-    expect(body).toContain("Claude or ChatGPT");
+    expect(body).toContain("Claude Code or Codex");
     expect(body).toContain("images");
   });
 

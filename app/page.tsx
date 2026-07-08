@@ -107,9 +107,9 @@ export default function LandingPage() {
             Publish AI output as a page.
           </h1>
           <p className="mb-8 max-w-xl text-lg leading-8 text-graphite-strong">
-            Claude or ChatGPT can draft the report. {SITE_LABEL} hosts it with one
-            request, returns a public URL, and keeps the dashboard small enough
-            to understand in one sitting.
+            Claude Code or Codex can generate HTML for you, but hosted sharing is
+            often tied to team and enterprise plans. {SITE_LABEL} gives you the
+            same simple path on your own deployment.
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <a
@@ -236,10 +236,10 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-5xl flex-col gap-5 px-5 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="mb-2 text-2xl font-semibold text-ink">
-              Start with a free workspace key.
+              Create your workspace key.
             </h2>
             <p className="text-sm text-graphite-strong">
-              No account. No credit card. Copy a key and publish from any agent.
+              Use a key from your own deployment, then publish from any agent.
             </p>
           </div>
           <a
