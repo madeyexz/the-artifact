@@ -16,23 +16,19 @@ export function PageHeader({ children }: { children?: React.ReactNode }) {
 
   return (
     <header className="sticky top-0 z-50 border-b border-rule bg-paper/85 backdrop-blur-md backdrop-saturate-150">
-      <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5 sm:px-6">
         <Link href="/" className="flex items-center gap-3">
           <span
             aria-hidden="true"
-            className="relative inline-block h-4 w-4 bg-signal"
+            className="inline-block h-3 w-3 bg-signal"
           >
-            <span className="absolute inset-[3px] bg-paper" />
           </span>
-          <span className="font-display text-sm font-extrabold tracking-tight text-ink uppercase">
+          <span className="text-sm font-semibold text-ink">
             my-site.io
           </span>
-          <span className="hidden sm:inline text-meta ml-1 px-1.5 py-0.5 border border-rule">
-            beta
-          </span>
         </Link>
-        <div className="flex items-center gap-6">
-          <nav className="hidden md:flex items-center gap-6 text-meta">
+        <div className="flex items-center gap-5">
+          <nav className="hidden items-center gap-5 text-sm text-graphite md:flex">
             {navLinks.map(({ href, label }) => (
               <Link
                 key={href}
@@ -40,7 +36,7 @@ export function PageHeader({ children }: { children?: React.ReactNode }) {
                 className={
                   pathname === href
                     ? "text-ink"
-                    : "text-graphite hover:text-ink transition-colors"
+                    : "hover:text-ink transition-colors"
                 }
               >
                 {label}

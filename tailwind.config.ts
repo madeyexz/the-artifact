@@ -103,7 +103,7 @@ const config: Config = {
         full: "9999px",
       },
       letterSpacing: {
-        meta: "0.14em",
+        meta: "0",
       },
       keyframes: {
         blink: {

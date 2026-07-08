@@ -2,42 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ────────────────────────────────────────────────────────────────
-   Design System — "Industrial Archive"
-   See DESIGN.md for rationale, scales, and decision log.
-   ──────────────────────────────────────────────────────────────── */
-
-/* ──────────────────────────────────────────────────────────────
-   Theme strategy:
-   - Default = DARK tokens on :root.
-   - System preference = light → light tokens via @media override,
-     unless the user explicitly forced dark via data-theme="dark".
-   - Explicit data-theme="light" / "dark" always wins.
-   ────────────────────────────────────────────────────────────── */
-
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Core surfaces (dark) */
-  --paper: 42 18% 5%;         /* #0E0E0C warm near-black */
-  --ink: 42 41% 94%;          /* #F6F2E9 warm off-white */
-  --graphite: 40 6% 51%;      /* #8A857B */
-  --graphite-strong: 40 8% 63%; /* #A8A298 */
-  --rule: 42 10% 13%;         /* #24231F hairline */
-  --surface: 42 10% 9%;       /* #161613 cards, code blocks */
-  --surface-2: 42 10% 10%;    /* #1C1B18 elevated */
+  --paper: 220 24% 98%;
+  --ink: 224 16% 13%;
+  --graphite: 222 8% 42%;
+  --graphite-strong: 224 10% 25%;
+  --rule: 220 18% 88%;
+  --surface: 0 0% 100%;
+  --surface-2: 220 30% 96%;
 
-  /* Signal (orange) */
-  --signal: 19 80% 52%;       /* #E85D1F Bauhaus red-orange */
-  --signal-ink: 22 100% 96%;  /* #FFF4EC text on signal */
+  --signal: 224 73% 54%;
+  --signal-ink: 0 0% 100%;
 
-  /* Semantic (muted, never candy) */
-  --success: 133 21% 54%;     /* #6FA378 */
-  --warning: 38 62% 57%;      /* #D8A44B */
-  --error:   10 55% 60%;      /* #D2715F */
-  --info:    210 32% 57%;     /* #6B8FB6 */
+  --success: 158 54% 31%;
+  --warning: 36 78% 38%;
+  --error: 5 64% 46%;
+  --info: 206 62% 36%;
 
-  /* Shadcn / legacy token mapping — everything maps to the archive palette */
   --background: var(--paper);
   --foreground: var(--ink);
   --card: var(--surface);
@@ -60,48 +43,24 @@
   --radius: 0;
 }
 
-/* LIGHT tokens — shared between explicit override and system preference */
-:root[data-theme="light"] {
-  color-scheme: light;
+:root[data-theme="dark"] {
+  color-scheme: dark;
 
-  --paper: 42 45% 94%;        /* #F6F2E9 warm off-white */
-  --ink: 42 18% 5%;           /* #0E0E0C warm near-black */
-  --graphite: 40 3% 36%;      /* #5C5C58 */
-  --graphite-strong: 40 4% 22%; /* #3A3A36 */
-  --rule: 42 27% 85%;         /* #E5DFD2 hairline */
-  --surface: 43 34% 90%;      /* #EFEADC */
-  --surface-2: 43 34% 86%;    /* #E8E2D0 */
+  --paper: 224 18% 7%;
+  --ink: 220 24% 96%;
+  --graphite: 220 8% 60%;
+  --graphite-strong: 220 12% 78%;
+  --rule: 224 14% 18%;
+  --surface: 224 18% 10%;
+  --surface-2: 224 18% 13%;
 
-  --signal: 19 80% 44%;       /* #C94A15 deeper for AA contrast on paper */
-  --signal-ink: 22 100% 96%;
+  --signal: 219 87% 65%;
+  --signal-ink: 224 18% 7%;
 
-  --success: 133 47% 33%;
-  --warning: 37 77% 34%;
-  --error:   7 61% 43%;
-  --info:    213 62% 33%;
-}
-
-/* Follow the OS preference when the user hasn't pinned the theme. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-
-    --paper: 42 45% 94%;
-    --ink: 42 18% 5%;
-    --graphite: 40 3% 36%;
-    --graphite-strong: 40 4% 22%;
-    --rule: 42 27% 85%;
-    --surface: 43 34% 90%;
-    --surface-2: 43 34% 86%;
-
-    --signal: 19 80% 44%;
-    --signal-ink: 22 100% 96%;
-
-    --success: 133 47% 33%;
-    --warning: 37 77% 34%;
-    --error:   7 61% 43%;
-    --info:    213 62% 33%;
-  }
+  --success: 151 46% 58%;
+  --warning: 38 76% 60%;
+  --error: 5 70% 65%;
+  --info: 210 76% 66%;
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -111,44 +70,13 @@
 body {
   background: hsl(var(--paper));
   color: hsl(var(--ink));
-  font-feature-settings: "ss01", "cv11";
+  font-feature-settings: "ss01", "cv11", "tnum";
   position: relative;
   min-height: 100vh;
 }
 
-/* Paper grain — subtle, fixed */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  mix-blend-mode: screen;
-}
-
-:root[data-theme="light"] body::before {
-  opacity: 0.055;
-  mix-blend-mode: multiply;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) body::before {
-    opacity: 0.055;
-    mix-blend-mode: multiply;
-  }
-}
-
-/* Ensure content sits above the grain */
-body > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* Links — quiet, with dotted underline on hover via ::selection style */
 ::selection {
-  background: hsl(var(--signal) / 0.28);
+  background: hsl(var(--signal) / 0.16);
   color: hsl(var(--ink));
 }
 
@@ -171,9 +99,9 @@ body > * {
 
 .text-meta {
   font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
   color: hsl(var(--graphite));
   font-weight: 500;
 }
@@ -189,21 +117,20 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
-/* Display hero & section headings (uppercase stencil) */
 .display-hero {
-  font-family: "Cabinet Grotesk", var(--font-archivo), ui-sans-serif, sans-serif;
-  font-weight: 900;
-  letter-spacing: -0.045em;
-  line-height: 0.88;
-  text-transform: uppercase;
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.02;
+  text-transform: none;
 }
 
 .display-section {
-  font-family: "Cabinet Grotesk", var(--font-archivo), ui-sans-serif, sans-serif;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1;
-  text-transform: uppercase;
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.08;
+  text-transform: none;
 }
 
 /* Hairline rule helper (component-level) */
