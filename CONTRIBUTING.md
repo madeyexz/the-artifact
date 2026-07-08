@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve `mysite-artifact`.
+Thanks for helping improve `the-artifact`.
 
 ## Development Setup
 

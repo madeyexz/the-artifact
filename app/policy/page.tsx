@@ -98,10 +98,10 @@ const sections: Section[] = [
         If you encounter content hosted on {SITE_LABEL} that violates this policy,
         report it by emailing{" "}
         <a
-          href="mailto:abuse@my-site.io"
+          href="mailto:ian.xiao0918@gmail.com"
           className="text-signal hover:text-ink underline underline-offset-4 decoration-dotted"
         >
-          abuse@my-site.io
+          ian.xiao0918@gmail.com
         </a>
         . Include the artifact URL and a description of the violation.
       </p>
@@ -143,10 +143,10 @@ const sections: Section[] = [
       <p>
         Questions?{" "}
         <a
-          href="mailto:support@my-site.io"
+          href="mailto:ian.xiao0918@gmail.com"
           className="text-signal hover:text-ink underline underline-offset-4 decoration-dotted"
         >
-          support@my-site.io
+          ian.xiao0918@gmail.com
         </a>
       </p>
     ),

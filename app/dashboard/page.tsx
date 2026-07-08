@@ -1091,7 +1091,7 @@ curl -X POST ${SITE_URL}/v1/artifacts \\
                   Connect an AI assistant.
                 </h3>
                 <p className="text-graphite-strong text-[14px] max-w-md">
-                  Add my-site.io as a custom connector in Claude or ChatGPT so
+                  Add The Artifact as a custom connector in Claude or ChatGPT so
                   it can publish to this workspace directly — no key pasting.
                 </p>
               </div>

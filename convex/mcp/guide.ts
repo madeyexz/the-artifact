@@ -1,5 +1,5 @@
 /**
- * MCP guide content for my-site.io. Single source of truth for what the
+ * MCP guide content for The Artifact. Single source of truth for what the
  * agent sees about this service.
  *
  * Exports:
@@ -7,21 +7,21 @@
  *     `initialize` response so it loads at session start.
  *   - MCP_GUIDE_URI / MCP_GUIDE_MIME / MCP_GUIDE_NAME: resource metadata.
  *   - MCP_GUIDE: full (~2500 tokens) — served via both the `get_guide`
- *     tool and the `mysite://guide` MCP resource so agents can pull
+ *     tool and the `artifact://guide` MCP resource so agents can pull
  *     depth on demand.
  *
  * Updating this file updates agent-facing behaviour everywhere.
  */
 
-export const MCP_GUIDE_URI = "mysite://guide";
-export const MCP_GUIDE_NAME = "my-site.io agent guide";
+export const MCP_GUIDE_URI = "artifact://guide";
+export const MCP_GUIDE_NAME = "The Artifact agent guide";
 export const MCP_GUIDE_MIME = "text/markdown";
 export const MCP_GUIDE_DESCRIPTION =
   "Full agent guide: positioning, plans, HTML conventions, lifecycle, error semantics, examples.";
 
-export const MCP_INSTRUCTIONS = `# my-site.io — MCP server
+export const MCP_INSTRUCTIONS = `# The Artifact — MCP server
 
-You have access to my-site.io, an API-first static page host designed for
+You have access to The Artifact, an API-first static page host designed for
 AI agents. Use it when the user wants a shareable URL for HTML content you
 produced — landing pages, reports, demos, receipts, dashboards. All pages
 get a stable public URL that works in any browser, no auth required to
@@ -113,14 +113,14 @@ JSON-RPC errors, so the text tells the user what happened.
 - \`delete_page\`: page not found, workspace mismatch.
 - \`list_pages\`: invalid limit (non-integer or out of 1..100 range).
 
-Call \`get_guide()\` (or read \`mysite://guide\` resource) for the full
+Call \`get_guide()\` (or read \`artifact://guide\` resource) for the full
 reference with worked examples.`;
 
-export const MCP_GUIDE = `# my-site.io — Agent Guide (full)
+export const MCP_GUIDE = `# The Artifact — Agent Guide (full)
 
 ## What this is
 
-my-site.io is an API-first static page host. You (an AI agent) publish
+The Artifact is an API-first static page host. You (an AI agent) publish
 an HTML document, get back a stable public URL, and share it with the
 user. Pages are meant to be small, self-contained, and share-ready —
 landing pages, status reports, invoices, dashboards, one-page explainers,
@@ -143,7 +143,7 @@ not for human content editing.
 When a free-tier workspace hits the 3-page cap, \`publish_page\` and
 \`publish_json_page\` return an \`isError: true\` result with a pointer to
 upgrade. Tell the user the workspace is full, suggest deleting an old
-page with \`delete_page\` or upgrading to Pro at https://my-site.io/.
+page with \`delete_page\` or upgrading to Pro at https://artifact.ianhsiao.me/.
 
 ## Workspace model
 
@@ -173,7 +173,7 @@ publish_page({
 
 Example response text:
 \`\`\`
-Published pageId abc123 → https://my-site.io/a/abc123/q3-sales-report
+Published pageId abc123 → https://artifact.ianhsiao.me/a/abc123/q3-sales-report
 Expires 2026-04-19T12:00:00Z (free tier)
 \`\`\`
 
@@ -292,7 +292,7 @@ update vs which to delete.
 ### get_guide() → text/markdown
 
 Returns this document. Useful if the MCP client didn't surface the
-server \`instructions\` field or the \`mysite://guide\` resource.
+server \`instructions\` field or the \`artifact://guide\` resource.
 
 ## HTML authoring rules
 

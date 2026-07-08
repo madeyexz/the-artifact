@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish complete HTML files to my-site.io artifacts."""
+"""Publish complete HTML files to The Artifact."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ class ConfigError(SystemExit):
 def normalize_api_base(value: str | None) -> str:
     if not value:
         raise ConfigError(
-            "Set MYSITE_API_BASE or pass --api-base, for example: "
+            "Set ARTIFACT_API_BASE or pass --api-base, for example: "
             "https://<your-deployment>.convex.site"
         )
     api_base = value.rstrip("/")
@@ -104,7 +104,11 @@ def resolve_api_key(args: argparse.Namespace, api_base: str) -> tuple[str | None
     if args.create_key:
         created_key = create_key(api_base, args.workspace_name)
         return str(created_key["apiKey"]), created_key
-    explicit_key = args.api_key or os.environ.get("MYSITE_API_KEY")
+    explicit_key = (
+        args.api_key
+        or os.environ.get("ARTIFACT_API_KEY")
+        or os.environ.get("MYSITE_API_KEY")
+    )
     if explicit_key:
         return explicit_key, None
     return None, None
@@ -112,7 +116,7 @@ def resolve_api_key(args: argparse.Namespace, api_base: str) -> tuple[str | None
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Publish complete HTML files to a live my-site.io URL.",
+        description="Publish complete HTML files to a live The Artifact URL.",
         epilog=(
             "Examples:\n"
             "  python3 scripts/publish_html.py --create-key --api-base https://<deployment>.convex.site\n"
@@ -129,11 +133,21 @@ def main() -> int:
     parser.add_argument("--delete", metavar="ID", help="Delete an artifact by id.")
     parser.add_argument("--create-key", action="store_true", help="Create a no-login API key first.")
     parser.add_argument("--workspace-name", default="Personal workspace", help="Name for --create-key.")
-    parser.add_argument("--api-base", help="Convex HTTP API base. Defaults to MYSITE_API_BASE.")
-    parser.add_argument("--api-key", help="Artifact API key. Defaults to MYSITE_API_KEY.")
+    parser.add_argument(
+        "--api-base",
+        help="Convex HTTP API base. Defaults to ARTIFACT_API_BASE, then legacy MYSITE_API_BASE.",
+    )
+    parser.add_argument(
+        "--api-key",
+        help="Artifact API key. Defaults to ARTIFACT_API_KEY, then legacy MYSITE_API_KEY.",
+    )
     args = parser.parse_args()
 
-    api_base = normalize_api_base(args.api_base or os.environ.get("MYSITE_API_BASE"))
+    api_base = normalize_api_base(
+        args.api_base
+        or os.environ.get("ARTIFACT_API_BASE")
+        or os.environ.get("MYSITE_API_BASE")
+    )
     api_key, created_key = resolve_api_key(args, api_base)
 
     if args.create_key and not any([args.html_file, args.list, args.delete]):
@@ -142,7 +156,7 @@ def main() -> int:
 
     if not api_key:
         raise ConfigError(
-            "Set MYSITE_API_KEY, pass --api-key, or rerun with --create-key to create a free key."
+            "Set ARTIFACT_API_KEY, pass --api-key, or rerun with --create-key to create a free key."
         )
 
     if args.list:

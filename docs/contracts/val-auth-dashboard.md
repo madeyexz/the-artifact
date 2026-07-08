@@ -4,7 +4,7 @@
 > GitHub and Google OAuth, not the original email magic-link-only MVP flow.
 
 ### VAL-AUTH-001: Email signup form submission
-User visits `my-site.io`, enters a valid email address, and submits the signup form. The system accepts the input and displays a confirmation message (e.g., "Check your email for a magic link").
+User visits `The Artifact`, enters a valid email address, and submits the signup form. The system accepts the input and displays a confirmation message (e.g., "Check your email for a magic link").
 Pass: Form submission succeeds, confirmation UI is displayed, no console errors.
 Fail: Form errors, crashes, or shows no feedback after submission.
 Evidence: screenshot of confirmation state, network call to backend (mutation or action that triggers email), console-errors panel.

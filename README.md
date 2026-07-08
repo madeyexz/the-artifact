@@ -1,12 +1,12 @@
-# mysite-artifact
+# The Artifact
 
 One-request hosting for agents, apps, images, CSV files, and datasets.
 
-`mysite-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, host a raw CSV file, publish a routed app spec, or store a reusable JSON dataset in one request, get back a live public URL, and start with a no-login API key on your own deployment.
+`the-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, host a raw CSV file, publish a routed app spec, or store a reusable JSON dataset in one request, get back a live public URL, and start with a no-login API key on your own deployment.
 
 ## License
 
-`mysite-artifact` is open source under the [Apache License 2.0](./LICENSE).
+`the-artifact` is open source under the [Apache License 2.0](./LICENSE).
 Contributions are welcome under the same license; see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## Features
@@ -181,6 +181,7 @@ Optional analytics and admin tooling:
 
 ```bash
 bunx convex env set POSTHOG_API_KEY phc_...
+bunx convex env set RESEND_FROM_EMAIL "The Artifact <auth@artifact.ianhsiao.me>"
 bunx convex env set ADMIN_SECRET <secret-for-admin-routes>
 bunx convex env set DEV_MAGIC_LINK_TOKEN true
 ```
@@ -197,6 +198,7 @@ What these are for:
 - `STRIPE_WEBHOOK_SECRET`: optional webhook signing secret for `/stripe/webhook`
 - `STRIPE_PRO_PRICE_ID`: optional recurring Stripe price for the Pro subscription
 - `POSTHOG_API_KEY`: enables server-side analytics forwarding; if omitted, analytics becomes a no-op
+- `RESEND_FROM_EMAIL`: optional verified sender for magic-link emails when `RESEND_API_KEY` is set
 - `ADMIN_SECRET`: protects `/admin/takedown/:id` and `/admin/abuse-report`
 - `DEV_MAGIC_LINK_TOKEN`: returns the verification token in development responses for easier local testing
 
@@ -232,7 +234,7 @@ Then publish:
 curl -X POST https://<your-deployment>.convex.site/v1/artifacts \
   -H "Authorization: Bearer <api-key>" \
   -H "Content-Type: text/html" \
-  -d '<html><body><h1>Hello from mysite-artifact</h1></body></html>'
+  -d '<html><body><h1>Hello from The Artifact</h1></body></html>'
 ```
 
 The response includes a public `/a/:id` URL.
@@ -267,16 +269,16 @@ For local Stripe testing, you can use the Stripe CLI and forward events to your 
 ## Installable agent skill
 
 The repo includes a portable Agent Skill for publishing complete HTML pages
-through your deployed my-site.io API:
+through your deployed The Artifact API:
 
 ```bash
-npx skills add madeyexz/mysite-artifact --skill publish
+npx skills add madeyexz/the-artifact --skill publish
 ```
 
 The skill installs `skills/publish`, which includes a deterministic
 `scripts/publish_html.py` helper. It does not embed a private API key; set
-`MYSITE_API_BASE=https://<your-deployment>.convex.site` and either set
-`MYSITE_API_KEY=artifact_...` or let the script create a no-login key with
+`ARTIFACT_API_BASE=https://<your-deployment>.convex.site` and either set
+`ARTIFACT_API_KEY=artifact_...` or let the script create a no-login key with
 `--create-key`.
 
 ## Example API request

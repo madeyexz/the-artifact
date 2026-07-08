@@ -162,7 +162,7 @@ describe("POST /v1/apps", () => {
   });
 
   it("returns frontend-scoped app URLs without title slugs", async () => {
-    process.env.NEXT_PUBLIC_APP_URL = "https://dev.my-site.io";
+    process.env.NEXT_PUBLIC_APP_URL = "https://dev.artifact.ianhsiao.me";
 
     const t = convexTest(schema, modules);
     const { apiKey } = await seedUser(t);
@@ -178,7 +178,7 @@ describe("POST /v1/apps", () => {
 
     expect(createResponse.status).toBe(201);
     const created = await createResponse.json();
-    expect(created.url).toBe(`https://dev.my-site.io/app/${created.id}`);
+    expect(created.url).toBe(`https://dev.artifact.ianhsiao.me/app/${created.id}`);
 
     const listResponse = await t.fetch("/v1/apps", {
       method: "GET",
@@ -187,7 +187,7 @@ describe("POST /v1/apps", () => {
 
     expect(listResponse.status).toBe(200);
     const listed = await listResponse.json();
-    expect(listed[0].url).toBe(`https://dev.my-site.io/app/${created.id}`);
+    expect(listed[0].url).toBe(`https://dev.artifact.ianhsiao.me/app/${created.id}`);
 
     const updateResponse = await t.fetch(`/v1/apps/${created.id}`, {
       method: "PUT",
@@ -200,7 +200,7 @@ describe("POST /v1/apps", () => {
 
     expect(updateResponse.status).toBe(200);
     const updated = await updateResponse.json();
-    expect(updated.url).toBe(`https://dev.my-site.io/app/${created.id}`);
+    expect(updated.url).toBe(`https://dev.artifact.ianhsiao.me/app/${created.id}`);
   });
 
   it("accepts and normalizes shadcn-style app themes", async () => {

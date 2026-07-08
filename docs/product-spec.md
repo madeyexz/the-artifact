@@ -1,11 +1,11 @@
-# Product Spec: mysite-artifact MVP
+# Product Spec: the-artifact MVP
 
 > Historical MVP spec. The current implementation has grown beyond this
 > original plan; see `README.md` for the current product surface.
 
 ## Summary
 
-`mysite-artifact` is an API-first static hosting service for AI agents and automation workflows.
+`the-artifact` is an API-first static hosting service for AI agents and automation workflows.
 
 The core value proposition is simple:
 
@@ -25,7 +25,7 @@ One-request static hosting for agents.
 
 AI agents, code interpreters, and automation systems often generate HTML artifacts that need to be shared immediately. Existing options either require a full project workflow, a deploy toolchain, or a human-friendly dashboard flow.
 
-`mysite-artifact` removes that friction. A caller can upload HTML in one request and get back a public URL. That is the entire product.
+`the-artifact` removes that friction. A caller can upload HTML in one request and get back a public URL. That is the entire product.
 
 ## Problem
 
@@ -80,16 +80,16 @@ The viewer of a hosted artifact is not the customer. They simply open the result
 
 ### Create account
 
-1. User visits `my-site.io`.
+1. User visits `The Artifact`.
 2. User signs in with GitHub or Google.
 3. User generates an API key from the dashboard.
-5. User stores the key in an environment variable such as `MYSITE_KEY`.
+5. User stores the key in an environment variable such as `ARTIFACT_API_KEY`.
 
 ### Deploy artifact
 
 ```bash
 curl -s -X POST https://<deployment>.convex.site/v1/artifacts \
-  -H "Authorization: Bearer $MYSITE_KEY" \
+  -H "Authorization: Bearer $ARTIFACT_API_KEY" \
   -H "Content-Type: text/html; charset=utf-8" \
   --data-binary @index.html
 ```
@@ -107,7 +107,7 @@ Response:
 
 ```bash
 curl -s -X PUT https://<deployment>.convex.site/v1/artifacts/a8f3k2 \
-  -H "Authorization: Bearer $MYSITE_KEY" \
+  -H "Authorization: Bearer $ARTIFACT_API_KEY" \
   -H "Content-Type: text/html; charset=utf-8" \
   --data-binary @index.html
 ```

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this project is
 
-**my-site.io** — an API-first HTML hosting service for AI agents. Users POST raw HTML (or a JSON-render spec) via REST API and get back a public URL. Includes a Next.js dashboard for managing artifacts, API keys, and billing.
+**The Artifact** — an API-first HTML hosting service for AI agents. Users POST raw HTML (or a JSON-render spec) via REST API and get back a public URL. Includes a Next.js dashboard for managing artifacts, API keys, and billing.
 
 ## Commands
 

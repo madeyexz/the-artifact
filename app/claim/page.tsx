@@ -71,7 +71,7 @@ export default function ClaimPage() {
             <span aria-hidden="true" className="relative inline-block h-3 w-3 bg-signal">
               <span className="absolute inset-[2px] bg-paper" />
             </span>
-            <span>my-site.io</span>
+            <span>The Artifact</span>
           </Link>
           <span>§ Claim workspace</span>
         </div>

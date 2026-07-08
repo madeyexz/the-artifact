@@ -14,7 +14,7 @@ import { SANDBOX_ACTIVE_PUBLISHABLE_LIMIT } from "../workspaces";
 import { MCP_GUIDE } from "./guide";
 
 /**
- * MCP tool definitions for my-site.io (v0). See docs/MCP.md §6.
+ * MCP tool definitions for The Artifact (v0). See docs/MCP.md §6.
  *
  * User-facing names are page-centric (publish_page / get_page / ...) per
  * docs/MCP.md §10 decision #4 — internal IDs remain "artifact".
@@ -132,7 +132,7 @@ function convexErrorCode(err: unknown): string | null {
 const publishPage: McpToolDefinition = {
   name: "publish_page",
   description:
-    "Publish a new static HTML page to a public URL on my-site.io. Returns " +
+    "Publish a new static HTML page to a public URL on The Artifact. Returns " +
     "{pageId, url, expiresAt}. Use this when you already have well-formed " +
     "HTML; for structured-output tree specs, use publish_json_page instead. " +
     "Pages are served under a sandbox CSP: inline scripts/styles work, " +
@@ -183,7 +183,7 @@ const publishPage: McpToolDefinition = {
       (await isSandboxLimitReached(ctx, auth))
     ) {
       return toolError(
-        "Sandbox limit reached. Claim this workspace at my-site.io to keep publishing.",
+        "Sandbox limit reached. Claim this workspace at The Artifact to keep publishing.",
       );
     }
 
@@ -737,7 +737,7 @@ const publishJsonPage: McpToolDefinition = {
     "(javascript:, non-image data:). Spec shape: " +
     "{ root: string, elements: {[id]: { type, props?, children?, text? } }, " +
     "meta?: { title?, style?, viewport?, charset? } }. Max 500 elements, max " +
-    "50 levels of nesting. See get_guide() / mysite://guide for the full " +
+    "50 levels of nesting. See get_guide() / artifact://guide for the full " +
     "spec grammar and worked examples. Returns {pageId, url, expiresAt} " +
     "like publish_page.",
   inputSchema: {
@@ -826,7 +826,7 @@ const publishJsonPage: McpToolDefinition = {
       (await isSandboxLimitReached(ctx, auth))
     ) {
       return toolError(
-        "Sandbox limit reached. Claim this workspace at my-site.io to keep publishing.",
+        "Sandbox limit reached. Claim this workspace at The Artifact to keep publishing.",
       );
     }
 
@@ -897,10 +897,10 @@ const publishJsonPage: McpToolDefinition = {
 const getGuide: McpToolDefinition = {
   name: "get_guide",
   description:
-    "Return the full my-site.io agent guide (positioning, plans, HTML " +
+    "Return the full agent guide for The Artifact (positioning, plans, HTML " +
     "authoring rules, lifecycle patterns, error semantics, worked examples). " +
     "Use this when the MCP client didn't surface the server `instructions` " +
-    "field or the `mysite://guide` resource — or when you want a refresher " +
+    "field or the `artifact://guide` resource — or when you want a refresher " +
     "deeper than the condensed instructions block. No arguments.",
   inputSchema: {
     type: "object",
@@ -908,7 +908,7 @@ const getGuide: McpToolDefinition = {
     properties: {},
   },
   annotations: {
-    title: "Get the my-site.io agent guide",
+    title: "Get The Artifact agent guide",
     readOnlyHint: true,
     destructiveHint: false,
     idempotentHint: true,

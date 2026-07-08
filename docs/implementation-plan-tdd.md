@@ -324,7 +324,7 @@ Use end-to-end tests for:
 1. User signs up with email.
 2. User verifies email with magic link.
 3. User receives API key.
-4. User exports `MYSITE_KEY`.
+4. User exports `ARTIFACT_API_KEY`.
 5. User uploads `index.html` with curl.
 6. API returns artifact URL.
 7. Browser opens artifact URL successfully.

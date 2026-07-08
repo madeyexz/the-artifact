@@ -1,4 +1,4 @@
-# Design System — my-site.io · The Artifact Layer
+# Design System — The Artifact · The Artifact Layer
 
 Source of truth for visual, typographic, and interaction decisions across the marketing site, dashboard, docs, and any future surface. Read this before making any visual change. If you want to deviate, update this file first or get explicit user approval.
 

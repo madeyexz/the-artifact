@@ -1,4 +1,4 @@
 interface:
   display_name: "Publish"
   short_description: "Publish HTML pages as public URLs."
-  default_prompt: "Use $publish to publish this HTML page to my-site.io."
+  default_prompt: "Use $publish to publish this HTML page to The Artifact."

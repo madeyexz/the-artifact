@@ -222,8 +222,8 @@ export default function OauthAuthorizePage() {
           title="No workspace yet"
           body={
             <>
-              You need a my-site.io workspace before you can connect an MCP
-              client. Open the{" "}
+              You need a workspace in The Artifact before you can connect an
+              MCP client. Open the{" "}
               <Link href="/dashboard" className="underline text-ink">
                 dashboard
               </Link>{" "}
@@ -242,7 +242,7 @@ export default function OauthAuthorizePage() {
   return (
     <ConsentShell>
       <h1 className="display-section text-[36px] leading-none mb-2">
-        Connect to my-site.io.
+        Connect to The Artifact.
       </h1>
       <p className="text-graphite-strong text-[15px] leading-relaxed mb-6 max-w-md">
         <span className="text-ink">{clientName}</span> is requesting access to
@@ -327,7 +327,7 @@ function ConsentShell({ children }: { children: React.ReactNode }) {
             >
               <span className="absolute inset-[2px] bg-paper" />
             </span>
-            <span>my-site.io</span>
+            <span>The Artifact</span>
           </Link>
           <span>§ Authorize</span>
         </div>

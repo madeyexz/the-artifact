@@ -6,7 +6,7 @@
 ## Area: Marketing
 
 ### VAL-MKT-001: Landing page renders value proposition
-The landing page at `my-site.io` must display a clear value-proposition statement that communicates the core product concept: send HTML in one request, receive a live public URL immediately.
+The landing page at `The Artifact` must display a clear value-proposition statement that communicates the core product concept: send HTML in one request, receive a live public URL immediately.
 
 **Pass condition:** The rendered page contains text conveying "one-request static hosting for agents" or equivalent positioning copy visible without scrolling or interaction.
 **Fail condition:** The landing page loads but the value proposition is absent, truncated, or hidden behind an interaction.

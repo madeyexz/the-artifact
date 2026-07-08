@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Agent-facing guide for `mysite-artifact`.
+Agent-facing guide for `the-artifact`.
 
 ## Project Overview
 
-`mysite-artifact` is an API-first hosting service for five workspace asset types:
+`the-artifact` is an API-first hosting service for five workspace asset types:
 - HTML artifacts served at `/a/:id`
 - routed app specs served at `/app/:id`
 - uploaded images served at `/i/:id`

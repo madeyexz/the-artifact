@@ -145,7 +145,7 @@ describe("DocsPage", () => {
       .join("\n");
 
     expect(allCode).toContain(
-      "npx skills add madeyexz/mysite-artifact --skill publish",
+      "npx skills add madeyexz/the-artifact --skill publish",
     );
     expect(document.body.textContent ?? "").toContain("Installable publish skill");
   });

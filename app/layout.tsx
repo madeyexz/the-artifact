@@ -187,10 +187,10 @@ export default function RootLayout({
               // Product basics
               {
                 "@type": "Question",
-                name: "What is my-site.io?",
+                name: "What is The Artifact?",
                 acceptedAnswer: {
                   "@type": "Answer",
-                  text: "my-site.io is an instant HTML hosting service built for AI agents and developer tools. You send HTML via a single curl command and get back a public, shareable URL in under 50 milliseconds. No git, no build step, no deploy pipeline.",
+                  text: "The Artifact is an instant HTML hosting service built for AI agents and developer tools. You send HTML via a single curl command and get back a public, shareable URL in under 50 milliseconds. No git, no build step, no deploy pipeline.",
                 },
               },
               {
@@ -211,7 +211,7 @@ export default function RootLayout({
               },
               {
                 "@type": "Question",
-                name: "Is my-site.io free?",
+                name: "Is The Artifact free?",
                 acceptedAnswer: {
                   "@type": "Answer",
                   text: "Yes. The free tier includes 3 active artifacts with 24-hour expiry and 60 API requests per minute. The Pro plan at $9/month offers unlimited artifacts with no expiry and 120 requests per minute.",
@@ -220,32 +220,32 @@ export default function RootLayout({
               // Comparisons
               {
                 "@type": "Question",
-                name: "How is my-site.io different from GitHub Pages?",
+                name: "How is The Artifact different from GitHub Pages?",
                 acceptedAnswer: {
                   "@type": "Answer",
-                  text: "GitHub Pages requires a git repository, CLI setup, and a build/deploy step. my-site.io uses a single curl command — no git, no CLI installation, no build pipeline. It's designed for programmatic publishing by agents and scripts, not manual workflows.",
+                  text: "GitHub Pages requires a git repository, CLI setup, and a build/deploy step. The Artifact uses a single curl command — no git, no CLI installation, no build pipeline. It's designed for programmatic publishing by agents and scripts, not manual workflows.",
                 },
               },
               {
                 "@type": "Question",
-                name: "How does my-site.io compare to Vercel or Lovable?",
+                name: "How does The Artifact compare to Vercel or Lovable?",
                 acceptedAnswer: {
                   "@type": "Answer",
-                  text: "Vercel and Lovable are full app deployment platforms that require build pipelines, framework configuration, and heavier setup. my-site.io is purpose-built for publishing single HTML artifacts instantly — no Next.js app, no build step, no deploy pipeline. It's the lightest path from generated content to a public URL.",
+                  text: "Vercel and Lovable are full app deployment platforms that require build pipelines, framework configuration, and heavier setup. The Artifact is purpose-built for publishing single HTML artifacts instantly — no Next.js app, no build step, no deploy pipeline. It's the lightest path from generated content to a public URL.",
                 },
               },
               {
                 "@type": "Question",
-                name: "How does my-site.io compare to Surge?",
+                name: "How does The Artifact compare to Surge?",
                 acceptedAnswer: {
                   "@type": "Answer",
-                  text: "Surge requires npm installation and a CLI tool. my-site.io needs only curl — no package installation at all. This makes it more native to AI agents, which can make HTTP requests but shouldn't install npm packages. It also supports structured JSON input, which Surge does not.",
+                  text: "Surge requires npm installation and a CLI tool. The Artifact needs only curl — no package installation at all. This makes it more native to AI agents, which can make HTTP requests but shouldn't install npm packages. It also supports structured JSON input, which Surge does not.",
                 },
               },
               // Agent use cases
               {
                 "@type": "Question",
-                name: "Can AI agents like Claude or ChatGPT use my-site.io?",
+                name: "Can AI agents like Claude or ChatGPT use The Artifact?",
                 acceptedAnswer: {
                   "@type": "Answer",
                   text: "Yes — that's the primary use case. Any agent that can make HTTP requests (via curl, fetch, or an SDK) can publish HTML artifacts and share the resulting URL. It works with Claude Code, ChatGPT, OpenClaw, and any coding agent or CI pipeline that can POST to a REST API.",
@@ -253,7 +253,7 @@ export default function RootLayout({
               },
               {
                 "@type": "Question",
-                name: "What can agents use my-site.io for?",
+                name: "What can agents use The Artifact for?",
                 acceptedAnswer: {
                   "@type": "Answer",
                   text: "Common use cases include publishing PR review summaries as shareable pages, generating formatted documentation or reports, creating visual issue breakdowns, sharing agent-generated analysis with teammates, and forwarding structured output from agent sessions to stakeholders who weren't in the conversation.",
@@ -261,16 +261,16 @@ export default function RootLayout({
               },
               {
                 "@type": "Question",
-                name: "Does my-site.io work as an MCP tool?",
+                name: "Does The Artifact work as an MCP tool?",
                 acceptedAnswer: {
                   "@type": "Answer",
-                  text: "my-site.io is a REST API, so any agent framework that supports HTTP requests can integrate it. Since it's just a single POST endpoint, it's trivial to wrap as an MCP tool, a LangChain tool, or any other agent tool format.",
+                  text: "The Artifact is a REST API, so any agent framework that supports HTTP requests can integrate it. Since it's just a single POST endpoint, it's trivial to wrap as an MCP tool, a LangChain tool, or any other agent tool format.",
                 },
               },
               // Security / trust
               {
                 "@type": "Question",
-                name: "Is my-site.io secure? Can artifacts run scripts?",
+                name: "Is The Artifact secure? Can artifacts run scripts?",
                 acceptedAnswer: {
                   "@type": "Answer",
                   text: "Artifacts are served with a Content-Security-Policy sandbox directive that creates browser-level origin isolation, plus X-Frame-Options DENY and nosniff headers. In json-render mode, script tags, iframes, object/embed tags, all event handler attributes (onclick, onerror, etc.), and javascript: URLs are explicitly blocked. Only 58 allowlisted HTML tags are permitted, and the predefined component catalog expands only into those safe elements.",

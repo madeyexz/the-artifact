@@ -54,7 +54,7 @@ export default function AuthPage() {
             <span aria-hidden="true" className="relative inline-block h-3 w-3 bg-signal">
               <span className="absolute inset-[2px] bg-paper" />
             </span>
-            <span>my-site.io</span>
+            <span>The Artifact</span>
           </Link>
           <span>§ Sign in</span>
         </div>

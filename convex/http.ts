@@ -3936,7 +3936,7 @@ app.post("/admin/mcp/seed-test-token", async (c: AppContext) => {
     return jsonError(c, 400, "Request body must be JSON");
   }
   const email =
-    typeof body.email === "string" ? body.email : "e2e@my-site.io";
+    typeof body.email === "string" ? body.email : "e2e@example.com";
   const clientName =
     typeof body.client_name === "string" ? body.client_name : undefined;
   const plan = body.plan === "free" ? "free" : "pro";

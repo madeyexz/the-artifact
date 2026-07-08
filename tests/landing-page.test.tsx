@@ -139,6 +139,6 @@ describe("LandingPage", () => {
 
     expect(body).toContain("Convex-only is enough for REST publishing");
     expect(body).toContain("Add Vercel only if");
-    expect(body).toContain("npx skills add madeyexz/mysite-artifact --skill publish");
+    expect(body).toContain("npx skills add madeyexz/the-artifact --skill publish");
   });
 });

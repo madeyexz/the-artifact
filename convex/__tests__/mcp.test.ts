@@ -211,7 +211,7 @@ describe("MCP transport", () => {
         };
       };
       expect(body.result.protocolVersion).toBe("2025-11-25");
-      expect(body.result.serverInfo.name).toBe("my-site.io");
+      expect(body.result.serverInfo.name).toBe("the-artifact");
       expect(body.result.capabilities.tools).toBeDefined();
       expect(body.result.capabilities.resources).toBeDefined();
       // Guide pointers should be reachable from the condensed instructions.
@@ -730,7 +730,7 @@ describe("MCP transport", () => {
   });
 
   describe("resources", () => {
-    it("resources/list returns mysite://guide", async () => {
+    it("resources/list returns artifact://guide", async () => {
       const t = convexTest(schema, modules);
       const { tokenPlain } = await seedWorkspaceAndToken(t);
       const res = await mcpFetch(
@@ -744,7 +744,7 @@ describe("MCP transport", () => {
         };
       };
       expect(body.result.resources).toHaveLength(1);
-      expect(body.result.resources[0].uri).toBe("mysite://guide");
+      expect(body.result.resources[0].uri).toBe("artifact://guide");
       expect(body.result.resources[0].mimeType).toBe("text/markdown");
     });
 
@@ -757,7 +757,7 @@ describe("MCP transport", () => {
           jsonrpc: "2.0",
           id: 61,
           method: "resources/read",
-          params: { uri: "mysite://guide" },
+          params: { uri: "artifact://guide" },
         },
         `Bearer ${tokenPlain}`,
       );
@@ -767,7 +767,7 @@ describe("MCP transport", () => {
         };
       };
       expect(body.result.contents).toHaveLength(1);
-      expect(body.result.contents[0].uri).toBe("mysite://guide");
+      expect(body.result.contents[0].uri).toBe("artifact://guide");
       expect(body.result.contents[0].mimeType).toBe("text/markdown");
       // Guide must be substantial and cover the critical HTML conventions.
       expect(body.result.contents[0].text.length).toBeGreaterThan(2000);

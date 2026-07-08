@@ -2,7 +2,7 @@
   "lockfileVersion": 1,
   "workspaces": {
     "": {
-      "name": "mysite-artifact",
+      "name": "the-artifact",
       "dependencies": {
         "@auth/core": "0.37.0",
         "@convex-dev/auth": "^0.0.91",

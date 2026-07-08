@@ -1,4 +1,4 @@
-# MCP Server Spec — my-site.io
+# MCP Server Spec — The Artifact
 
 **Status:** Implemented.
 **Target:** v0 = Claude.ai custom connector, Google OAuth sign-in, 5 artifact tools.
@@ -7,7 +7,7 @@
 
 ## 1. TL;DR
 
-Expose my-site.io's artifact API as a remote MCP server so non-technical users
+Expose The Artifact's artifact API as a remote MCP server so non-technical users
 can add it as a **custom connector** inside Claude.ai (and, with Developer Mode,
 ChatGPT). The user signs in with Google; Claude stores an opaque bearer token;
 `publish_page` returns a public URL that renders the HTML the model produced.
@@ -55,14 +55,14 @@ API key, no CLI, no copy-paste of secrets.
 
 ## 3. User Journey (the thing we're shipping)
 
-1. User visits `my-site.io` and signs in with Google.
+1. User visits `https://artifact.ianhsiao.me` and signs in with Google.
 2. Dashboard shows a new **"Connect to Claude"** card with the MCP URL:
    `https://<convex-site>/mcp`.
 3. User opens Claude.ai → Settings → Connectors → Add custom connector → pastes
    the URL. Claude fetches `/.well-known/oauth-protected-resource`, discovers
    our auth server, kicks off OAuth.
 4. Claude redirects the user's browser to
-   `https://my-site.io/oauth/authorize?...`. Our page checks the Convex Auth
+   `https://artifact.ianhsiao.me/oauth/authorize?...`. Our page checks the Convex Auth
    session cookie:
    - **Signed in:** renders a consent screen ("Claude is requesting access to
      create/read/update artifacts in workspace X"), user clicks Approve, we
@@ -93,7 +93,7 @@ API key, no CLI, no copy-paste of secrets.
       │ OAuth 2.1 redirect                │  /.well-known/*     │
       ▼                                   └──────────┬──────────┘
 ┌────────────────────────────┐                       │
-│ my-site.io (Next.js)       │                       │
+│ The Artifact (Next.js)       │                       │
 │ /oauth/authorize page      │                       │
 │ reads Convex Auth cookie   │                       │
 └──────────┬─────────────────┘                       │
@@ -152,7 +152,7 @@ thin adapter.
   "authorization_servers": ["https://<convex-site>"],
   "bearer_methods_supported": ["header"],
   "scopes_supported": ["artifacts:rw"],
-  "resource_documentation": "https://my-site.io/docs/mcp"
+  "resource_documentation": "https://artifact.ianhsiao.me/docs/mcp"
 }
 ```
 
@@ -161,7 +161,7 @@ thin adapter.
 ```json
 {
   "issuer": "https://<convex-site>",
-  "authorization_endpoint": "https://my-site.io/oauth/authorize",
+  "authorization_endpoint": "https://artifact.ianhsiao.me/oauth/authorize",
   "token_endpoint": "https://<convex-site>/oauth/token",
   "registration_endpoint": "https://<convex-site>/oauth/register",
   "revocation_endpoint": "https://<convex-site>/oauth/revoke",
@@ -209,7 +209,7 @@ aggressively to prevent abuse.
 
 1. Claude redirects user browser to:
    ```
-   https://my-site.io/oauth/authorize
+   https://artifact.ianhsiao.me/oauth/authorize
      ?response_type=code
      &client_id=mcp_client_7a3f...
      &redirect_uri=https://claude.ai/oauth/callback
@@ -318,12 +318,12 @@ the HTTP routes use.
   "content": [
     {
       "type": "text",
-      "text": "Published! URL: https://my-site.io/a/abc123\nExpires: 2026-04-19T12:00:00Z (free tier)"
+      "text": "Published! URL: https://artifact.ianhsiao.me/a/abc123\nExpires: 2026-04-19T12:00:00Z (free tier)"
     }
   ],
   "structuredContent": {
     "pageId": "abc123",
-    "url": "https://my-site.io/a/abc123",
+    "url": "https://artifact.ianhsiao.me/a/abc123",
     "expiresAt": "2026-04-19T12:00:00Z"
   }
 }
@@ -368,11 +368,11 @@ layer needed, just a rename at the schema boundary.
     "tools": { "listChanged": false }
   },
   "serverInfo": {
-    "name": "my-site.io",
-    "title": "my-site.io — publish HTML artifacts",
+    "name": "the-artifact",
+    "title": "The Artifact — publish HTML artifacts",
     "version": "0.1.0"
   },
-  "instructions": "Use publish_page to publish HTML to a public URL. The user can view it in their dashboard at my-site.io."
+  "instructions": "Use publish_page to publish HTML to a public URL. The user can view it in their dashboard at https://artifact.ianhsiao.me."
 }
 ```
 

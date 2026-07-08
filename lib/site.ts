@@ -10,5 +10,6 @@ function getHostname(origin: string) {
   }
 }
 
+export const SITE_HOSTNAME = getHostname(APP_ORIGIN);
 export const SITE_LABEL =
-  process.env.NEXT_PUBLIC_SITE_LABEL ?? getHostname(APP_ORIGIN);
+  process.env.NEXT_PUBLIC_SITE_LABEL ?? "The Artifact";

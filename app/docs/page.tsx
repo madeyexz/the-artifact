@@ -778,7 +778,7 @@ export default function DocsPage() {
         <p className="text-graphite-strong text-[17px] leading-relaxed max-w-[60ch] mb-14">
           Everything you need to upload images, publish HTML artifacts, host raw
           CSV files, store reusable datasets, and create routed multi-page apps
-          via the my-site.io REST API.
+          via The Artifact&apos;s REST API.
         </p>
 
         {/* Table of contents */}
@@ -922,17 +922,17 @@ export default function DocsPage() {
           </p>
           <div className="text-meta mb-2 mt-6">Installable publish skill</div>
           <TrackedCodeBlock
-            copyText="npx skills add madeyexz/mysite-artifact --skill publish"
+            copyText="npx skills add madeyexz/the-artifact --skill publish"
             eventProperties={{ endpoint: "agent_skill", method: "INSTALL" }}
             label="npx skills add"
           >
-            npx skills add madeyexz/mysite-artifact --skill publish
+            npx skills add madeyexz/the-artifact --skill publish
           </TrackedCodeBlock>
           <p className="text-[13.5px] text-graphite mt-4 leading-relaxed">
             The skill includes a Python helper for creating no-login API keys
             and publishing complete HTML files through your deployed Convex HTTP
-            API. Set <Code>MYSITE_API_BASE</Code> and optionally{" "}
-            <Code>MYSITE_API_KEY</Code> after installation.
+            API. Set <Code>ARTIFACT_API_BASE</Code> and optionally{" "}
+            <Code>ARTIFACT_API_KEY</Code> after installation.
           </p>
         </section>
 
@@ -1281,7 +1281,7 @@ X-Run-Id: run_abc123`}
         <div className="border-l-[3px] border-signal bg-signal/10 px-5 py-4">
           <div className="text-meta text-signal mb-1.5">Acceptable use</div>
           <p className="text-[14.5px] text-ink leading-relaxed">
-            By using the my-site.io API, you agree to our{" "}
+            By using The Artifact&apos;s API, you agree to our{" "}
             <Link
               href="/policy"
               className="underline decoration-dotted underline-offset-4 hover:text-signal"

@@ -117,7 +117,7 @@ production deploy.
 - [ ] In a fresh browser, sign in to Claude.ai.
 - [ ] Settings → Connectors → Add custom connector.
 - [ ] Paste `https://<deployment>.convex.site/mcp` as the URL.
-- [ ] Claude redirects you to `/oauth/authorize` on my-site.io.
+- [ ] Claude redirects you to `/oauth/authorize` on The Artifact.
 - [ ] If not signed in, you're bounced through `/auth` first.
 - [ ] Consent screen shows workspace name (not just user email).
 - [ ] Approve → redirected back to Claude → connector is active.

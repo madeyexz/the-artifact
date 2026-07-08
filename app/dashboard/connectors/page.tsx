@@ -105,7 +105,7 @@ export default function ConnectorsPage() {
         Connect AI assistants.
       </h1>
       <p className="text-graphite-strong text-[15px] leading-relaxed mb-10 max-w-xl">
-        Add my-site.io as a custom connector in Claude or ChatGPT. Once
+        Add The Artifact as a custom connector in Claude or ChatGPT. Once
         connected, the assistant can publish HTML pages to your workspace
         directly — no API key copy-paste required.
       </p>

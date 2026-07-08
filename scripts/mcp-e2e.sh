@@ -41,7 +41,7 @@ say "Seeding disposable test token at $CONVEX_SITE_URL/admin/mcp/seed-test-token
 SEED_RESPONSE=$(curl -fsS -X POST "$CONVEX_SITE_URL/admin/mcp/seed-test-token" \
   -H "Content-Type: application/json" \
   -H "X-Admin-Secret: $ADMIN_SECRET" \
-  -d '{"email":"e2e@my-site.io","plan":"pro","client_name":"E2E Smoke Test"}')
+  -d '{"email":"e2e@example.com","plan":"pro","client_name":"E2E Smoke Test"}')
 TOKEN=$(printf '%s' "$SEED_RESPONSE" | jq -r '.access_token')
 if [[ "$TOKEN" == "null" || -z "$TOKEN" ]]; then
   fail "No access_token in seed response: $SEED_RESPONSE"

@@ -31,7 +31,7 @@ import {
 } from "./guide";
 
 /**
- * MCP Streamable HTTP transport for my-site.io (v0).
+ * MCP Streamable HTTP transport for The Artifact (v0).
  *
  * Endpoint: POST /mcp (JSON-RPC), GET /mcp (SSE — not supported in v0),
  * OPTIONS /mcp (CORS). All requests authenticated via Bearer token from
@@ -48,8 +48,8 @@ type McpContext = Context<{
 }>;
 
 export const MCP_SERVER_INFO = {
-  name: "my-site.io",
-  title: "my-site.io — publish HTML artifacts",
+  name: "the-artifact",
+  title: "The Artifact — publish HTML artifacts",
   version: "0.1.0",
 } as const;
 

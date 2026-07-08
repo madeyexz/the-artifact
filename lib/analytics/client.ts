@@ -27,7 +27,7 @@ export function initAnalytics() {
   });
 
   posthog.register({
-    app_name: "mysite-artifact",
+    app_name: "the-artifact",
     app_kind: "ai_native_service",
   });
 

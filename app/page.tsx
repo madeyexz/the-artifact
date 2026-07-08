@@ -29,10 +29,10 @@ Steps:
 6. Create a no-login API key:
    curl -X POST https://<your-deployment>.convex.site/v1/keys -H "Content-Type: application/json" -d '{"name":"Personal workspace"}'
 7. Install the publishing skill:
-   npx skills add madeyexz/mysite-artifact --skill publish
+   npx skills add madeyexz/the-artifact --skill publish
 8. Configure the skill:
-   export MYSITE_API_BASE=https://<your-deployment>.convex.site
-   export MYSITE_API_KEY=artifact_...
+   export ARTIFACT_API_BASE=https://<your-deployment>.convex.site
+   export ARTIFACT_API_KEY=artifact_...
 9. Publish a complete HTML file with:
    python3 scripts/publish_html.py page.html --title "My Page"`;
 

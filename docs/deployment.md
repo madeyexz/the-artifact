@@ -66,6 +66,7 @@ Analytics and admin tooling:
 
 ```bash
 bunx convex env set POSTHOG_API_KEY <posthog-api-key>
+bunx convex env set RESEND_FROM_EMAIL "The Artifact <auth@artifact.ianhsiao.me>"
 bunx convex env set ADMIN_SECRET <admin-secret>
 ```
 

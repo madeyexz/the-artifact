@@ -1,6 +1,6 @@
 # Self-Hosting Guide
 
-This guide walks through running your own `mysite-artifact` deployment.
+This guide walks through running your own `the-artifact` deployment.
 
 ## Prerequisites
 
@@ -81,6 +81,7 @@ Optional analytics and admin tooling:
 
 ```bash
 bunx convex env set POSTHOG_API_KEY <posthog-api-key>
+bunx convex env set RESEND_FROM_EMAIL "The Artifact <auth@artifact.ianhsiao.me>"
 bunx convex env set ADMIN_SECRET <admin-secret>
 ```
 
@@ -137,7 +138,7 @@ Then publish a test artifact:
 curl -X POST https://<deployment>.convex.site/v1/artifacts \
   -H "Authorization: Bearer <api-key>" \
   -H "Content-Type: text/html" \
-  -d '<html><body><h1>Hello from mysite-artifact</h1></body></html>'
+  -d '<html><body><h1>Hello from The Artifact</h1></body></html>'
 ```
 
 The response should include a public `/a/:id` URL.

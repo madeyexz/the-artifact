@@ -1,6 +1,6 @@
-# mysite-artifact — API Skill Reference
+# The Artifact — API Skill Reference
 
-You have access to a mysite-artifact REST API. It lets you publish HTML pages,
+You have access to The Artifact's REST API. It lets you publish HTML pages,
 upload images, host raw CSV files, store JSON datasets, and create multi-page
 apps, all via simple HTTP calls. Every created resource gets a stable public
 URL.
@@ -109,7 +109,7 @@ Important lessons from real deployments:
 - HTML artifacts are single hosted documents. They do not automatically bring
   along sibling files from your laptop. A reference like
   `fetch("./splitwise_transactions.csv")` will fail unless that URL also exists
-  on my-site.io.
+  on The Artifact.
 - If the page should "use the CSV", make that dependency explicit in code. For
   example, fetch the hosted CSV and either render charts/tables from it or show
   a visible runtime status line that proves the CSV was loaded successfully.

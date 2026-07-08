@@ -15,7 +15,7 @@ import {
 } from "../_lib/mcpTokenUtils";
 
 const SITE_URL = "https://test-deployment.convex.site";
-const APP_URL = "https://my-site.io";
+const APP_URL = "https://artifact.ianhsiao.me";
 const AUDIENCE = `${SITE_URL}/mcp`;
 
 beforeEach(() => {
