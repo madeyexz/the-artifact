@@ -289,7 +289,7 @@ export default function LandingPage() {
                 <span className={tok.url}>{SITE_URL}/v1/artifacts</span>{" "}\
                 {"\n  "}
                 <span className={tok.flag}>-H</span>{" "}
-                <span className={tok.str}>{`"Authorization: Bearer sk_live_..."`}</span>{" "}\
+                <span className={tok.str}>{`"Authorization: Bearer your_artifact_api_key"`}</span>{" "}\
                 {"\n  "}
                 <span className={tok.flag}>-H</span>{" "}
                 <span className={tok.str}>{`"Content-Type: text/html"`}</span>{" "}\

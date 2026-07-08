@@ -4,6 +4,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Id } from "./_generated/dataModel";
 import { getCurrentIdentity, requireCurrentIdentity } from "./users";
 import { artifactUrl } from "./_lib/urlUtils";
+import { isStripeBillingConfigured } from "./_lib/billingConfig";
 
 const MAX_DASHBOARD_ARTIFACTS = 100;
 
@@ -73,6 +74,7 @@ export const getDashboardData = query({
           isVerified: true,
           hasApiKey: false,
           plan: "free" as const,
+          billingConfigured: isStripeBillingConfigured(),
           needsSync: true,
           workspaceId: null,
           workspaceStatus: null,
@@ -99,6 +101,7 @@ export const getDashboardData = query({
         isVerified: true,
         hasApiKey: workspaceState.hasApiKey,
         plan: user.plan ?? ("free" as const),
+        billingConfigured: isStripeBillingConfigured(),
         needsSync: !user.createdAt || !user.email,
         workspaceId: workspaceState.workspace?.workspaceId ?? null,
         workspaceStatus: workspaceState.workspace?.status ?? null,
@@ -135,6 +138,7 @@ export const getUserProfile = query({
       isVerified: true,
       hasApiKey: workspaceState?.hasApiKey ?? !!user?.apiKeyHash,
       plan: user?.plan ?? "free",
+      billingConfigured: isStripeBillingConfigured(),
       billingPortalUrl: undefined,
     };
   },

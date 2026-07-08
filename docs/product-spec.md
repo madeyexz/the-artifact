@@ -1,5 +1,8 @@
 # Product Spec: mysite-artifact MVP
 
+> Historical MVP spec. The current implementation has grown beyond this
+> original plan; see `README.md` for the current product surface.
+
 ## Summary
 
 `mysite-artifact` is an API-first static hosting service for AI agents and automation workflows.
@@ -78,15 +81,14 @@ The viewer of a hosted artifact is not the customer. They simply open the result
 ### Create account
 
 1. User visits `my-site.io`.
-2. User enters email address.
-3. User receives a magic link.
-4. After successful verification, user is shown an API key once.
+2. User signs in with GitHub or Google.
+3. User generates an API key from the dashboard.
 5. User stores the key in an environment variable such as `MYSITE_KEY`.
 
 ### Deploy artifact
 
 ```bash
-curl -s -X POST https://api.my-site.io/v1/artifacts \
+curl -s -X POST https://<deployment>.convex.site/v1/artifacts \
   -H "Authorization: Bearer $MYSITE_KEY" \
   -H "Content-Type: text/html; charset=utf-8" \
   --data-binary @index.html
@@ -97,14 +99,14 @@ Response:
 ```json
 {
   "id": "a8f3k2",
-  "url": "https://artifact.my-site.io/a8f3k2"
+  "url": "https://<deployment>.convex.site/a/a8f3k2"
 }
 ```
 
 ### Update artifact
 
 ```bash
-curl -s -X PUT https://api.my-site.io/v1/artifacts/a8f3k2 \
+curl -s -X PUT https://<deployment>.convex.site/v1/artifacts/a8f3k2 \
   -H "Authorization: Bearer $MYSITE_KEY" \
   -H "Content-Type: text/html; charset=utf-8" \
   --data-binary @index.html
@@ -115,7 +117,7 @@ Response:
 ```json
 {
   "id": "a8f3k2",
-  "url": "https://artifact.my-site.io/a8f3k2",
+  "url": "https://<deployment>.convex.site/a/a8f3k2",
   "updated": true
 }
 ```
@@ -152,15 +154,15 @@ Response:
 
 ### Public surfaces
 
-- `my-site.io`: marketing site and account entry flow
-- `api.my-site.io`: authenticated API
-- `artifact.my-site.io`: public artifact serving origin
+- `<app-origin>`: marketing site, account entry flow, dashboard, docs, and app SSR routes
+- `<convex-site>/v1/*`: authenticated API
+- `<convex-site>/a/*`: public artifact serving
 
 ### Core stack
 
 - Frontend: Next.js on Vercel
 - Backend and storage: Convex
-- Billing: LemonSqueezy
+- Billing: Stripe
 - Product analytics: PostHog
 
 ### Key design decision
@@ -173,8 +175,8 @@ This is a hard product constraint, not a future enhancement.
 
 ### Web authentication
 
-- Email magic link only
-- No password auth in MVP
+- Convex Auth with GitHub and Google OAuth
+- No password auth
 
 ### API authentication
 
@@ -199,7 +201,7 @@ This is a hard product constraint, not a future enhancement.
   emailVerifiedAt?: number;
   apiKeyHash?: string;
   plan: "free" | "pro";
-  lemonSqueezyCustomerId?: string;
+  stripeCustomerId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -258,7 +260,7 @@ Response:
 ```json
 {
   "id": "a8f3k2",
-  "url": "https://artifact.my-site.io/a8f3k2"
+  "url": "https://<deployment>.convex.site/a/a8f3k2"
 }
 ```
 
@@ -274,7 +276,7 @@ Returns the caller’s artifacts with minimal metadata.
 
 Soft-deletes an artifact owned by the caller.
 
-### `GET /:id` on `artifact.my-site.io`
+### `GET /a/:id` on the Convex site URL
 
 Serves the HTML for a public artifact if it exists and has not expired or been deleted.
 

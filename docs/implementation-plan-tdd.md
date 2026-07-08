@@ -1,5 +1,8 @@
 # Implementation Plan: TDD
 
+> Historical MVP implementation plan. The current codebase has since moved to
+> Convex Auth, Stripe billing, and additional asset types beyond HTML artifacts.
+
 ## Objective
 
 Build the MVP as a narrow, test-first API product:
@@ -192,7 +195,7 @@ Use end-to-end tests for:
 
 ### Deliverables
 
-- `artifact.my-site.io/:id` serving path
+- configured public artifact serving path
 - fetch from storage
 - not-found and expired responses
 - non-blocking view tracking
@@ -274,7 +277,7 @@ Use end-to-end tests for:
 
 ### Deliverables
 
-- LemonSqueezy checkout link
+- Stripe checkout link
 - webhook handler
 - plan state updates
 - entitlement checks wired into quota logic

@@ -38,7 +38,9 @@ describe("DocsPage", () => {
 
   it("renders the page title", () => {
     render(<DocsPage />);
-    expect(screen.getByText("API Documentation")).toBeDefined();
+    const heading = document.querySelector("h1");
+    expect(heading?.textContent).toContain("API");
+    expect(heading?.textContent).toContain("reference");
   });
 
   it("frames the API as covering images, artifacts, and apps", () => {
@@ -47,7 +49,7 @@ describe("DocsPage", () => {
 
     expect(body).toContain("upload images");
     expect(body).toContain("HTML artifacts");
-    expect(body).toContain("routed apps");
+    expect(body).toContain("routed multi-page apps");
   });
 
   it("lists all 4 CRUD endpoints (VAL-MKT-006)", () => {

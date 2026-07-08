@@ -7,6 +7,7 @@ import {
   buildUserActorId,
   mergeAnalyticsMetadata,
 } from "./_lib/analytics";
+import { quotaExceededMessage } from "./_lib/billingMessages";
 
 const APP_ID_LENGTH = 8;
 const APP_ID_CHARS =
@@ -76,8 +77,7 @@ export const createApp = internalMutation({
       if (activeApps + activeArtifacts >= FREE_TIER_ARTIFACT_LIMIT) {
         throw new ConvexError({
           code: "QUOTA_EXCEEDED",
-          message:
-            "Free tier limit reached. Upgrade to Pro for more apps at https://www.my-site.io/",
+          message: quotaExceededMessage("apps"),
         });
       }
     }

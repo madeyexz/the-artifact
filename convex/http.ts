@@ -31,6 +31,10 @@ import type { Id } from "./_generated/dataModel";
 import type Stripe from "stripe";
 import { artifactUrl, csvFileUrl, datasetUrl, imageUrl } from "./_lib/urlUtils";
 import {
+  getConfiguredFrontendUrl,
+  quotaExceededMessage,
+} from "./_lib/billingMessages";
+import {
   appCatalogJsonSchema,
   appCatalogPrompt,
   listAppCatalogComponents,
@@ -717,11 +721,8 @@ function isQuotaExceededError(error: unknown): boolean {
   return false;
 }
 
-// --- Helpers: redirect to branded Next.js 404 pages ---
-const DEFAULT_FRONTEND_URL = "https://www.my-site.io";
-
 function getFrontendUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL || DEFAULT_FRONTEND_URL;
+  return getConfiguredFrontendUrl();
 }
 
 function notFoundRedirect(variant: "expired" | "not_found") {
@@ -2593,7 +2594,7 @@ app.post("/v1/artifacts", async (c: AppContext) => {
       const response = jsonError(
         c,
         402,
-        "Free tier limit reached. Upgrade to Pro for more artifacts at https://www.my-site.io/",
+        quotaExceededMessage("artifacts"),
       );
       await trackApiRequestCompleted(c, {
         route,
@@ -3348,7 +3349,7 @@ app.post("/v1/apps", async (c: AppContext) => {
       return jsonError(
         c,
         402,
-        "Free tier limit reached (3 active items). Upgrade to Pro at https://www.my-site.io/",
+        quotaExceededMessage("items"),
       );
     }
     throw error;

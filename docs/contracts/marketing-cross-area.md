@@ -1,5 +1,8 @@
 # Validation Contracts: Marketing & Cross-Area Flows
 
+> Historical cross-area contracts. The current app uses Convex Auth with GitHub
+> and Google OAuth, and the current API surface extends beyond artifact CRUD.
+
 ## Area: Marketing
 
 ### VAL-MKT-001: Landing page renders value proposition

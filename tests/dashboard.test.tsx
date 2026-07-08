@@ -170,4 +170,38 @@ describe("DashboardPage", () => {
       expect(mockSignOut).toHaveBeenCalled();
     });
   });
+
+  it("shows a self-hosting-friendly message when billing is not configured", async () => {
+    const user = userEvent.setup();
+    mockUseConvexAuth.mockReturnValue({
+      isAuthenticated: true,
+      isLoading: false,
+    });
+    mockUseQuery.mockImplementation((queryRef: string) => {
+      if (queryRef === "getDashboardData") {
+        return {
+          profile: {
+            analyticsUserId: null,
+            email: "octocat@example.com",
+            isVerified: true,
+            hasApiKey: true,
+            plan: "free",
+            billingConfigured: false,
+            needsSync: false,
+          },
+          artifacts: [],
+        };
+      }
+      return undefined;
+    });
+
+    render(<DashboardPage />);
+
+    await user.click(screen.getByRole("button", { name: /pro billing unavailable/i }));
+
+    expect(
+      screen.getByText(/free publishing still works/i),
+    ).toBeDefined();
+    expect(mockUseAction).toHaveBeenCalled();
+  });
 });

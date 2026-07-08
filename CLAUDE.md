@@ -28,10 +28,10 @@ bunx vitest run convex/__tests__/billing.test.ts
 bunx vitest
 
 # Type check
-bunx tsc --noEmit
+bun run typecheck
 
-# Lint
-bunx next lint
+# Build
+bun run build
 ```
 
 ## Architecture
@@ -55,7 +55,7 @@ API key auth: keys are hashed (`convex/_lib/apiKeyUtils.ts`) and looked up via `
 ### Auth
 
 Two separate auth mechanisms:
-- **Dashboard auth**: Convex Auth with GitHub OAuth (`convex/auth.ts`, `middleware.ts`). Used by the Next.js frontend.
+- **Dashboard auth**: Convex Auth with GitHub and Google OAuth (`convex/auth.ts`, `middleware.ts`). Used by the Next.js frontend.
 - **API auth**: Bearer token API keys. Generated/regenerated from the dashboard, hashed and stored on the user record.
 
 ### Billing
@@ -89,23 +89,3 @@ Convex agent skills for common tasks can be installed by running `npx convex ai-
 Always read `DESIGN.md` before making any visual or UI decision. All typography, colors, spacing, layout, motion, and component rules are defined there. Do not deviate without explicit user approval.
 
 When reviewing or generating UI code, flag anything that doesn't match `DESIGN.md` — especially: rounded corners (default is `0`), gradient buttons, blue/purple accents (we use signal orange only), Inter/Roboto fonts, glow/blur decoration, centered heroes.
-
-## Skill routing
-
-When the user's request matches an available skill, ALWAYS invoke it using the Skill
-tool as your FIRST action. Do NOT answer directly, do NOT use other tools first.
-The skill has specialized workflows that produce better results than ad-hoc answers.
-
-Key routing rules:
-- Product ideas, "is this worth building", brainstorming → invoke office-hours
-- Bugs, errors, "why is this broken", 500 errors → invoke investigate
-- Ship, deploy, push, create PR → invoke ship
-- QA, test the site, find bugs → invoke qa
-- Code review, check my diff → invoke review
-- Update docs after shipping → invoke document-release
-- Weekly retro → invoke retro
-- Design system, brand → invoke design-consultation
-- Visual audit, design polish → invoke design-review
-- Architecture review → invoke plan-eng-review
-- Save progress, checkpoint, resume → invoke checkpoint
-- Code quality, health check → invoke health

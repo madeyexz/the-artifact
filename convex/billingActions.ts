@@ -5,17 +5,18 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { internalAction, type ActionCtx } from "./_generated/server";
 import { mapStripeSubscriptionToPlan } from "./billing";
+import {
+  assertStripeBillingConfigured,
+  assertStripeBillingPortalConfigured,
+  getStripeProPriceId,
+} from "./_lib/billingConfig";
+import { getConfiguredFrontendUrl } from "./_lib/billingMessages";
 
 const stripeComponent = (components as Record<string, any>).stripe;
 const stripe = new StripeSubscriptions(stripeComponent, {});
-const DEFAULT_STRIPE_PRO_PRICE_ID = "price_1TEIov3A8s7EBRSgk65Oqc0Q";
 
 function getAppUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001";
-}
-
-function getProPriceId() {
-  return process.env.STRIPE_PRO_PRICE_ID || DEFAULT_STRIPE_PRO_PRICE_ID;
+  return getConfiguredFrontendUrl("http://localhost:3001");
 }
 
 function getBillingEmail(user: {
@@ -86,6 +87,8 @@ export const createCheckoutUrl = internalAction({
       throw new Error("User is already on Pro plan");
     }
 
+    assertStripeBillingConfigured();
+
     const { customerId } = await stripe.getOrCreateCustomer(ctx, {
       userId: String(user._id),
       email: getBillingEmail(user),
@@ -93,7 +96,7 @@ export const createCheckoutUrl = internalAction({
     });
 
     const session = await stripe.createCheckoutSession(ctx, {
-      priceId: getProPriceId(),
+      priceId: getStripeProPriceId(),
       customerId,
       mode: "subscription",
       successUrl: `${getAppUrl()}/dashboard?upgraded=true`,
@@ -132,6 +135,8 @@ export const createBillingPortalSessionUrl = internalAction({
     if (user.plan !== "pro") {
       throw new Error("Only Pro users can manage billing");
     }
+
+    assertStripeBillingPortalConfigured();
 
     const customerId = await resolveBillingPortalCustomerId(ctx, user);
 

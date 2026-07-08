@@ -1,0 +1,130 @@
+# Self-Hosting Guide
+
+This guide walks through running your own `mysite-artifact` deployment.
+
+## Prerequisites
+
+- Bun
+- A Convex account and project
+- OAuth credentials for GitHub and/or Google
+- A Stripe account if you want paid plans
+- A PostHog project if you want product analytics
+- A frontend host such as Vercel
+
+## 1. Install Dependencies
+
+```bash
+bun install
+```
+
+## 2. Configure Local Environment
+
+Copy the example environment file:
+
+```bash
+cp .env.example .env.local
+```
+
+Then fill in:
+
+```bash
+NEXT_PUBLIC_CONVEX_URL=https://<deployment>.convex.cloud
+NEXT_PUBLIC_CONVEX_SITE_URL=https://<deployment>.convex.site
+NEXT_PUBLIC_APP_URL=http://localhost:3001
+```
+
+`bunx convex dev` will populate `CONVEX_DEPLOYMENT` when you select or create a
+Convex deployment.
+
+## 3. Configure Convex
+
+Start Convex once to create or select a deployment:
+
+```bash
+bunx convex dev
+```
+
+Set the server-side environment variables on Convex:
+
+```bash
+bunx convex env set CONVEX_SITE_URL https://<deployment>.convex.site
+bunx convex env set SITE_URL http://localhost:3001
+bunx convex env set AUTH_GITHUB_ID <github-oauth-client-id>
+bunx convex env set AUTH_GITHUB_SECRET <github-oauth-client-secret>
+bunx convex env set AUTH_GOOGLE_ID <google-oauth-client-id>
+bunx convex env set AUTH_GOOGLE_SECRET <google-oauth-client-secret>
+```
+
+Optional paid-plan billing:
+
+```bash
+bunx convex env set STRIPE_SECRET_KEY <stripe-secret-key>
+bunx convex env set STRIPE_WEBHOOK_SECRET <stripe-webhook-secret>
+bunx convex env set STRIPE_PRO_PRICE_ID <stripe-recurring-price-id>
+```
+
+Optional analytics and admin tooling:
+
+```bash
+bunx convex env set POSTHOG_API_KEY <posthog-api-key>
+bunx convex env set ADMIN_SECRET <admin-secret>
+```
+
+For a free-only instance, leave the Stripe variables unset. If you enable paid
+plans locally, use test/sandbox Stripe values.
+
+## 4. Configure OAuth Providers
+
+Create OAuth apps in GitHub and Google, then add Convex Auth callbacks:
+
+```text
+https://<deployment>.convex.site/api/auth/callback/github
+https://<deployment>.convex.site/api/auth/callback/google
+```
+
+Set the app/homepage URL to your local or deployed frontend origin.
+
+## 5. Run Locally
+
+Keep Convex running:
+
+```bash
+bunx convex dev
+```
+
+In another terminal:
+
+```bash
+bun dev
+```
+
+Open `http://localhost:3001`.
+
+## 6. Validate the Deployment
+
+```bash
+bun test:once
+bunx tsc --noEmit
+bun run build
+```
+
+Create an API key from the dashboard, then publish a test artifact:
+
+```bash
+curl -X POST https://<deployment>.convex.site/v1/artifacts \
+  -H "Authorization: Bearer <api-key>" \
+  -H "Content-Type: text/html" \
+  -d '<html><body><h1>Hello from mysite-artifact</h1></body></html>'
+```
+
+The response should include a public `/a/:id` URL.
+
+## 7. Production Notes
+
+- Use production OAuth callback URLs for the production Convex site URL.
+- If you enable paid plans, use live Stripe keys only in production.
+- If you enable paid plans, point Stripe webhooks at
+  `https://<deployment>.convex.site/stripe/webhook`.
+- Set `NEXT_PUBLIC_APP_URL` and Convex `SITE_URL` to the same production origin.
+- Keep `.env.local`, `.factory/`, private deployment notes, and generated
+  validation evidence out of git.

@@ -1,22 +1,23 @@
-# my-site.io — API Skill Reference
+# mysite-artifact — API Skill Reference
 
-You have access to the my-site.io REST API. It lets you publish HTML pages,
-upload images, host raw CSV files, store JSON datasets, and create multi-page apps — all via
-simple HTTP calls. Every created resource gets a stable public URL.
+You have access to a mysite-artifact REST API. It lets you publish HTML pages,
+upload images, host raw CSV files, store JSON datasets, and create multi-page
+apps, all via simple HTTP calls. Every created resource gets a stable public
+URL.
 
-Base URL: https://adjoining-bison-868.convex.site
+Base URL: `https://<your-deployment>.convex.site`
 
 ## Quick start
 
 1. Call POST /v1/workspaces (no auth required) to get an API key instantly:
 
-  curl -X POST https://adjoining-bison-868.convex.site/v1/workspaces
+  curl -X POST https://<your-deployment>.convex.site/v1/workspaces
 
    Response:
    {
      "workspaceId": "ws_abc123",
      "apiKey": "artifact_...",
-     "claimUrl": "https://www.my-site.io/claim?workspaceId=ws_abc123&token=...",
+     "claimUrl": "https://<your-app-origin>/claim?workspaceId=ws_abc123&token=...",
      "workspaceStatus": "unclaimed"
    }
 
@@ -47,12 +48,12 @@ GET    /v1/artifacts         — List your artifacts
 DELETE /v1/artifacts/:id     — Soft-delete
 
 Example:
-  curl -X POST https://adjoining-bison-868.convex.site/v1/artifacts \
+  curl -X POST https://<your-deployment>.convex.site/v1/artifacts \
     -H "Authorization: Bearer $API_KEY" \
     -H "Content-Type: text/html" \
     -d '<html><body><h1>Hello</h1></body></html>'
 
-Response: { "id": "abc123", "url": "https://adjoining-bison-868.convex.site/a/abc123" }
+Response: { "id": "abc123", "url": "https://<your-deployment>.convex.site/a/abc123" }
 
 ### 2. Images
 Upload images and get stable public URLs to use in artifacts or apps.
@@ -62,12 +63,12 @@ GET    /v1/images             — List your images
 DELETE /v1/images/:id         — Delete
 
 Example:
-  curl -X POST https://adjoining-bison-868.convex.site/v1/images \
+  curl -X POST https://<your-deployment>.convex.site/v1/images \
     -H "Authorization: Bearer $API_KEY" \
     -H "Content-Type: image/png" \
     --data-binary @./screenshot.png
 
-Response: { "id": "img12345", "url": "https://adjoining-bison-868.convex.site/i/img12345", "contentType": "image/png", "size": 182734 }
+Response: { "id": "img12345", "url": "https://<your-deployment>.convex.site/i/img12345", "contentType": "image/png", "size": 182734 }
 
 ### 3. CSV Files
 Host raw spreadsheet-style data exactly as sent and fetch it from browser code.
@@ -78,16 +79,16 @@ PUT    /v1/csv-files/:id      — Replace CSV contents
 DELETE /v1/csv-files/:id      — Soft-delete
 
 Public read (no auth, CORS enabled):
-  GET https://adjoining-bison-868.convex.site/c/:id
+  GET https://<your-deployment>.convex.site/c/:id
 
 Example:
-  curl -X POST https://adjoining-bison-868.convex.site/v1/csv-files \
+  curl -X POST https://<your-deployment>.convex.site/v1/csv-files \
     -H "Authorization: Bearer $API_KEY" \
     -H "Content-Type: text/csv" \
     -H "X-CSV-Title: Inventory Export" \
     --data-binary $'sku,stock\nA1,10\nB4,2\n'
 
-Then fetch from your HTML: fetch("https://adjoining-bison-868.convex.site/c/abc12345").then((r) => r.text())
+Then fetch from your HTML: fetch("https://<your-deployment>.convex.site/c/abc12345").then((r) => r.text())
 
 ### CSV + HTML deployment checklist
 
@@ -131,15 +132,15 @@ PUT    /v1/datasets/:name      — Update data (body: { title?, data })
 DELETE /v1/datasets/:name      — Soft-delete
 
 Public read (no auth, CORS enabled):
-  GET https://adjoining-bison-868.convex.site/d/:workspaceId/:name.json
+  GET https://<your-deployment>.convex.site/d/:workspaceId/:name.json
 
 Example:
-  curl -X POST https://adjoining-bison-868.convex.site/v1/datasets \
+  curl -X POST https://<your-deployment>.convex.site/v1/datasets \
     -H "Authorization: Bearer $API_KEY" \
     -H "Content-Type: application/json" \
     -d '{ "name": "inventory", "data": [{ "sku": "A1", "stock": 10 }] }'
 
-Then fetch from your HTML: fetch("https://adjoining-bison-868.convex.site/d/ws_abc123/inventory.json")
+Then fetch from your HTML: fetch("https://<your-deployment>.convex.site/d/ws_abc123/inventory.json")
 
 ### 5. Multi-page Apps
 Host routed applications with layouts, metadata, and 36 built-in shadcn/ui
@@ -151,7 +152,7 @@ GET    /v1/apps                — List your apps
 PUT    /v1/apps/:id            — Update app spec (same URL)
 DELETE /v1/apps/:id            — Soft-delete
 
-App URLs: https://www.my-site.io/app/:id
+App URLs: https://<your-app-origin>/app/:id
 
 ### 6. JSON Render (structured input for artifacts)
 Instead of raw HTML, POST a JSON spec to /v1/artifacts with Content-Type:

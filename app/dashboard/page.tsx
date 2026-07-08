@@ -19,6 +19,8 @@ const SITE_URL =
 const FREE_TIER_LIMIT = 3;
 const BILLING_ERROR_MESSAGE =
   "We couldn't start the billing flow right now. Please try again in a moment.";
+const BILLING_NOT_CONFIGURED_MESSAGE =
+  "Billing is not configured for this instance. Free publishing still works; set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, and STRIPE_PRO_PRICE_ID to enable paid upgrades.";
 
 /** Build the Launch-in-Agent prompt with (optionally) the user's API key
  *  embedded. When the key is unknown (returning user post-refresh), we ship
@@ -60,6 +62,15 @@ function formatDate(timestamp: number) {
 function isExpired(expiresAt: number | undefined) {
   if (!expiresAt) return false;
   return expiresAt <= Date.now();
+}
+
+function getBillingErrorMessage(error: unknown) {
+  const message =
+    error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return message.toLowerCase().includes("billing") &&
+    message.toLowerCase().includes("not configured")
+    ? BILLING_NOT_CONFIGURED_MESSAGE
+    : BILLING_ERROR_MESSAGE;
 }
 
 function SkeletonPulse({ className }: { className?: string }) {
@@ -223,7 +234,7 @@ export default function DashboardPage() {
     void (async () => {
       try {
         const result = await generateApiKeyMutation({});
-        if (result.success && result.apiKey) {
+        if (result?.success && result.apiKey) {
           setNewApiKey(result.apiKey);
           captureAnalyticsEvent("api_key_auto_generated", {
             source_surface: "dashboard",
@@ -328,6 +339,7 @@ export default function DashboardPage() {
   const hasStoredApiKey = profile.hasApiKey;
   const hasPersistedApiKey = hasStoredApiKey || hasVisibleApiKey;
   const currentPlan = profile.plan;
+  const billingConfigured = profile.billingConfigured ?? true;
 
   async function handleSignOut() {
     resetAnalyticsIdentity();
@@ -416,14 +428,18 @@ export default function DashboardPage() {
     setIsUpgrading(true);
     setBillingError(null);
     try {
+      if (!billingConfigured) {
+        setBillingError(BILLING_NOT_CONFIGURED_MESSAGE);
+        return;
+      }
       captureAnalyticsEvent("upgrade_cta_clicked", {
         source_surface: "dashboard",
         plan: currentPlan,
       });
       const redirectUrl = await createCheckoutAction({});
       window.location.href = redirectUrl;
-    } catch {
-      setBillingError(BILLING_ERROR_MESSAGE);
+    } catch (error) {
+      setBillingError(getBillingErrorMessage(error));
     } finally {
       setIsUpgrading(false);
     }
@@ -439,8 +455,8 @@ export default function DashboardPage() {
       });
       const redirectUrl = await createBillingPortalSessionAction({});
       window.location.href = redirectUrl;
-    } catch {
-      setBillingError(BILLING_ERROR_MESSAGE);
+    } catch (error) {
+      setBillingError(getBillingErrorMessage(error));
     } finally {
       setIsManagingBilling(false);
     }
@@ -462,7 +478,11 @@ export default function DashboardPage() {
             disabled={isUpgrading}
             className="inline-flex items-center gap-2 bg-signal text-signal-ink px-3 py-1.5 text-[12.5px] font-semibold hover:bg-signal/90 disabled:opacity-40 transition-colors"
           >
-            {isUpgrading ? "Redirecting…" : "Upgrade to Pro →"}
+            {isUpgrading
+              ? "Redirecting…"
+              : billingConfigured
+                ? "Upgrade to Pro →"
+                : "Pro billing unavailable"}
           </button>
         ) : (
           <button

@@ -1,10 +1,13 @@
 # Validation Contracts: Artifact API & Artifact Serving
 
+> Historical artifact contracts. The current implementation serves public asset
+> URLs from the Convex site URL by default and supports additional asset types.
+
 ## Area: Artifact API
 
 ### VAL-API-001: Create artifact with valid auth and HTML body returns 200 with id and url
 A `POST /v1/artifacts` request with a valid `Authorization: Bearer <api-key>` header, `Content-Type: text/html; charset=utf-8`, and a well-formed HTML body returns HTTP 200. The JSON response body contains `id` (non-empty string) and `url` (valid HTTPS URL on the artifact origin).
-Evidence: HTTP status code is 200; response body parses as JSON; `id` is a non-empty string; `url` matches pattern `https://artifact.my-site.io/<id>`.
+Evidence: HTTP status code is 200; response body parses as JSON; `id` is a non-empty string; `url` matches the configured public artifact URL pattern.
 
 ### VAL-API-002: Create artifact without Authorization header returns 401
 A `POST /v1/artifacts` request with no `Authorization` header returns HTTP 401 regardless of body content.
@@ -203,8 +206,8 @@ After a successful `GET /:id`, an event with `type: "artifact_viewed"` is writte
 Evidence: Query events table; matching `artifact_viewed` event exists with correct `artifactId`.
 
 ### VAL-SERVE-011: Artifact origin is isolated from app and API origins
-The artifact serving domain (`artifact.my-site.io`) is a different origin from the marketing site (`my-site.io`) and the API (`api.my-site.io`). Cookies set on the app or API domain are not sent to the artifact origin.
-Evidence: Confirm the artifact origin hostname differs from app and API hostnames; set a cookie on the app domain; verify it is not transmitted in requests to the artifact origin.
+The artifact serving response is isolated from app authentication state. Cookies set on the app origin are not sent to, set by, or readable from the artifact document.
+Evidence: Confirm sandboxing and cookie isolation for the configured artifact URL; set a cookie on the app domain; verify it is not readable by the artifact document.
 
 ### VAL-SERVE-012: Content-Security-Policy header is present on artifact responses
 Artifact serving responses include a `Content-Security-Policy` header that restricts the execution context of the served HTML (e.g., sandboxing, restricting frame-ancestors, or limiting script sources).

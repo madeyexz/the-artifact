@@ -39,8 +39,8 @@ describe("LandingPage", () => {
   it("renders the value proposition about one-request hosting for agents (VAL-MKT-001)", () => {
     render(<LandingPage />);
     const body = document.body.textContent ?? "";
-    expect(body).toContain("hosting");
-    expect(body).toContain("agents");
+    expect(body).toContain("Publish");
+    expect(body).toContain("Claude or ChatGPT");
     expect(body).toContain("images");
   });
 
@@ -57,7 +57,8 @@ describe("LandingPage", () => {
     expect(preContent).toContain("Bearer");
     expect(preContent).toContain("Content-Type");
     expect(preContent).toContain("text/html");
-    expect(preContent).toContain("<html>");
+    expect(preContent).toContain("--data-binary");
+    expect(preContent).toContain("@report.html");
   });
 
   it("renders a signup CTA that links to /auth (VAL-MKT-003)", () => {
@@ -89,7 +90,7 @@ describe("LandingPage", () => {
 
   it("displays the product name", () => {
     render(<LandingPage />);
-    expect(screen.getByText(/my-site\.io/i)).toBeDefined();
+    expect(screen.getAllByText(/my-site\.io/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders a navigation with Docs, Dashboard, and Sign Up links", () => {

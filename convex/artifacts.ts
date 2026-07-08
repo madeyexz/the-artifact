@@ -7,6 +7,7 @@ import {
   buildUserActorId,
   mergeAnalyticsMetadata,
 } from "./_lib/analytics";
+import { quotaExceededMessage } from "./_lib/billingMessages";
 
 const ARTIFACT_ID_LENGTH = 8;
 const ARTIFACT_ID_CHARS =
@@ -99,8 +100,7 @@ export const createArtifact = internalMutation({
       if (activeCount >= FREE_TIER_ARTIFACT_LIMIT) {
         throw new ConvexError({
           code: "QUOTA_EXCEEDED",
-          message:
-            "Free tier limit reached. Upgrade to Pro for more artifacts at https://www.my-site.io/",
+          message: quotaExceededMessage("artifacts"),
         });
       }
     }

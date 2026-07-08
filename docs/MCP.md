@@ -1,7 +1,6 @@
 # MCP Server Spec — my-site.io
 
-**Status:** Draft — awaiting review before implementation.
-**Branch:** `feat/mcp-server`
+**Status:** Implemented.
 **Target:** v0 = Claude.ai custom connector, Google OAuth sign-in, 5 artifact tools.
 
 ---
@@ -56,8 +55,7 @@ API key, no CLI, no copy-paste of secrets.
 
 ## 3. User Journey (the thing we're shipping)
 
-1. User visits `my-site.io`, signs in with Google. (Requires adding Google to
-   `convex/auth.ts` — currently GitHub-only.)
+1. User visits `my-site.io` and signs in with Google.
 2. Dashboard shows a new **"Connect to Claude"** card with the MCP URL:
    `https://<convex-site>/mcp`.
 3. User opens Claude.ai → Settings → Connectors → Add custom connector → pastes

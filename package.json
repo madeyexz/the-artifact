@@ -1,12 +1,23 @@
 {
   "name": "mysite-artifact",
   "version": "0.1.0",
+  "description": "API-first hosting for HTML artifacts, app specs, images, CSV files, and JSON datasets.",
   "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/madeyexz/mysite-artifact.git"
+  },
+  "bugs": {
+    "url": "https://github.com/madeyexz/mysite-artifact/issues"
+  },
+  "homepage": "https://github.com/madeyexz/mysite-artifact#readme",
   "scripts": {
     "dev": "next dev --port 3001",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:once": "vitest run"
   },

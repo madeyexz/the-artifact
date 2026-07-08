@@ -6,8 +6,9 @@ node_modules/
 out/
 
 # environment
-.env.local
-.env*.local
+.env
+.env.*
+!.env.example
 
 # debug
 npm-debug.log*
@@ -26,6 +27,7 @@ tsconfig.tsbuildinfo
 .vercel
 
 # AI IDE config files (created by Convex AI setup)
+.factory/
 .context/
 .agent/
 .agents/

@@ -1,5 +1,8 @@
 ## Area: Authentication
 
+> Historical auth/dashboard contracts. The current app uses Convex Auth with
+> GitHub and Google OAuth, not the original email magic-link-only MVP flow.
+
 ### VAL-AUTH-001: Email signup form submission
 User visits `my-site.io`, enters a valid email address, and submits the signup form. The system accepts the input and displays a confirmation message (e.g., "Check your email for a magic link").
 Pass: Form submission succeeds, confirmation UI is displayed, no console errors.
@@ -121,7 +124,7 @@ Fail: No event recorded.
 Evidence: database query on `events` table.
 
 ### VAL-AUTH-021: Auth cookies not present on artifact origin
-When serving a public artifact at `artifact.my-site.io/:id`, no authentication cookies from `my-site.io` or `api.my-site.io` are attached to the request or response.
+When serving a public artifact, no authentication cookies from the app origin are attached to the request or response.
 Pass: Artifact response headers contain no `Set-Cookie` for auth tokens; browser does not send app cookies to artifact origin.
 Fail: Auth cookies leak onto artifact origin.
 Evidence: network panel showing request/response headers for artifact origin, cookie inspection.
@@ -155,7 +158,7 @@ Fail: Artifacts are missing, fields are incorrect, or another user's artifacts a
 Evidence: screenshot of artifact list, comparison with `GET /v1/artifacts` API response and database records.
 
 ### VAL-DASH-003: Artifact list shows correct public URL format
-Each artifact in the list displays its public URL in the format `https://artifact.my-site.io/<artifactId>`.
+Each artifact in the list displays its configured public artifact URL.
 Pass: URLs follow the expected pattern and are clickable/copyable.
 Fail: URLs are malformed, point to wrong origin, or are missing.
 Evidence: screenshot of artifact list, URL inspection.
@@ -203,7 +206,7 @@ Fail: Plan is not displayed, shows "Free" for a Pro user, or vice versa.
 Evidence: screenshot of plan status section, database record showing `plan: "pro"`.
 
 ### VAL-DASH-011: Upgrade prompt for free-tier users
-Free-tier users see a prompt, link, or button to upgrade to Pro (leading to LemonSqueezy checkout or equivalent).
+Free-tier users see a prompt, link, or button to upgrade to Pro (leading to Stripe checkout or equivalent).
 Pass: Upgrade CTA is visible for free-tier users.
 Fail: No upgrade path visible on the dashboard for free-tier users.
 Evidence: screenshot of upgrade prompt/link.

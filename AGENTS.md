@@ -28,18 +28,18 @@ Convex agent skills for common tasks can be installed by running `npx convex ai-
 <!-- convex-ai-end -->
 
 Use these repo-specific conventions:
-- Add schema changes in [`convex/schema.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/schema.ts).
-- Put asset/business logic in focused Convex modules like [`convex/artifacts.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/artifacts.ts), [`convex/apps.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/apps.ts), [`convex/images.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/images.ts), [`convex/csvFiles.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/csvFiles.ts), and [`convex/datasets.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/datasets.ts).
-- Put REST and public-serving routes in [`convex/http.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/http.ts).
+- Add schema changes in [`convex/schema.ts`](convex/schema.ts).
+- Put asset/business logic in focused Convex modules like [`convex/artifacts.ts`](convex/artifacts.ts), [`convex/apps.ts`](convex/apps.ts), [`convex/images.ts`](convex/images.ts), [`convex/csvFiles.ts`](convex/csvFiles.ts), and [`convex/datasets.ts`](convex/datasets.ts).
+- Put REST and public-serving routes in [`convex/http.ts`](convex/http.ts).
 - Regenerate Convex bindings after adding or renaming modules with `bunx convex codegen`.
 
 ## Important Paths
 
-- [`convex/http.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/http.ts): public REST API and public asset serving routes
-- [`convex/schema.ts`](/Users/ianhsiao/Developer/mysite-artifact/convex/schema.ts): data model and indexes
-- [`app/docs/page.tsx`](/Users/ianhsiao/Developer/mysite-artifact/app/docs/page.tsx): public API reference page
-- [`README.md`](/Users/ianhsiao/Developer/mysite-artifact/README.md): external product and API overview
-- [`app/app/[appId]/[[...slug]]/page.tsx`](/Users/ianhsiao/Developer/mysite-artifact/app/app/[appId]/[[...slug]]/page.tsx): hosted app SSR entry point
+- [`convex/http.ts`](convex/http.ts): public REST API and public asset serving routes
+- [`convex/schema.ts`](convex/schema.ts): data model and indexes
+- [`app/docs/page.tsx`](app/docs/page.tsx): public API reference page
+- [`README.md`](README.md): external product and API overview
+- [`app/app/[appId]/[[...slug]]/page.tsx`](app/app/[appId]/[[...slug]]/page.tsx): hosted app SSR entry point
 
 ## Commands
 

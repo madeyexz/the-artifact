@@ -4,6 +4,11 @@ One-request hosting for agents, apps, images, CSV files, and datasets.
 
 `mysite-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, host a raw CSV file, publish a routed app spec, or store a reusable JSON dataset in one request, get back a live public URL, and manage everything from a small authenticated dashboard.
 
+## License
+
+`mysite-artifact` is open source under the [Apache License 2.0](./LICENSE).
+Contributions are welcome under the same license; see [CONTRIBUTING.md](./CONTRIBUTING.md).
+
 ## Features
 
 - **Artifact hosting**: `POST /v1/artifacts` with raw HTML or JSON spec, get a public URL back instantly
@@ -108,7 +113,7 @@ One-request hosting for agents, apps, images, CSV files, and datasets.
 
 - [Bun](https://bun.sh)
 - a Convex project/deployment
-- a Stripe account with a recurring Pro price
+- a Stripe account with a recurring Pro price, only if you want paid plans
 - a PostHog project/API key if you want analytics enabled
 
 ### 1. Install dependencies
@@ -118,6 +123,12 @@ bun install
 ```
 
 ### 2. Configure Next.js env (`.env.local`)
+
+Copy the example file:
+
+```bash
+cp .env.example .env.local
+```
 
 At minimum:
 
@@ -142,15 +153,20 @@ bunx convex env set AUTH_GITHUB_ID <github-oauth-client-id>
 bunx convex env set AUTH_GITHUB_SECRET <github-oauth-client-secret>
 bunx convex env set AUTH_GOOGLE_ID <google-oauth-client-id>
 bunx convex env set AUTH_GOOGLE_SECRET <google-oauth-client-secret>
-bunx convex env set STRIPE_SECRET_KEY sk_test_...
-bunx convex env set STRIPE_WEBHOOK_SECRET whsec_...
-bunx convex env set STRIPE_PRO_PRICE_ID price_...
-bunx convex env set POSTHOG_API_KEY phc_...
 ```
 
-Optional but useful:
+Optional paid-plan billing:
 
 ```bash
+bunx convex env set STRIPE_SECRET_KEY <stripe-secret-key>
+bunx convex env set STRIPE_WEBHOOK_SECRET <stripe-webhook-secret>
+bunx convex env set STRIPE_PRO_PRICE_ID <stripe-recurring-price-id>
+```
+
+Optional analytics and admin tooling:
+
+```bash
+bunx convex env set POSTHOG_API_KEY phc_...
 bunx convex env set ADMIN_SECRET <secret-for-admin-routes>
 bunx convex env set DEV_MAGIC_LINK_TOKEN true
 ```
@@ -163,9 +179,9 @@ What these are for:
 - `AUTH_GITHUB_SECRET`: GitHub OAuth app client secret
 - `AUTH_GOOGLE_ID`: Google OAuth 2.0 client ID (Cloud Console → APIs & Services → Credentials). Authorized redirect URI: `https://<deployment>.convex.site/api/auth/callback/google`
 - `AUTH_GOOGLE_SECRET`: Google OAuth 2.0 client secret
-- `STRIPE_SECRET_KEY`: Stripe API access for Checkout + billing portal
-- `STRIPE_WEBHOOK_SECRET`: verifies webhook signatures for `/stripe/webhook`
-- `STRIPE_PRO_PRICE_ID`: recurring Stripe price for the Pro subscription
+- `STRIPE_SECRET_KEY`: optional Stripe API access for Checkout + billing portal
+- `STRIPE_WEBHOOK_SECRET`: optional webhook signing secret for `/stripe/webhook`
+- `STRIPE_PRO_PRICE_ID`: optional recurring Stripe price for the Pro subscription
 - `POSTHOG_API_KEY`: enables server-side analytics forwarding; if omitted, analytics becomes a no-op
 - `ADMIN_SECRET`: protects `/admin/takedown/:id` and `/admin/abuse-report`
 - `DEV_MAGIC_LINK_TOKEN`: returns the verification token in development responses for easier local testing
@@ -188,9 +204,14 @@ bun dev
 
 The app runs on `http://localhost:3001`.
 
+For a full self-hosting walkthrough, including OAuth, optional Stripe, PostHog, and
+deployment notes, see [docs/self-hosting.md](./docs/self-hosting.md).
+
 ## Stripe billing setup
 
-This repo now uses Stripe for the Pro plan flow.
+This repo uses Stripe only for the optional Pro plan flow. You can skip this
+section for a free-only local or self-hosted instance; publishing still works,
+and dashboard billing actions will explain that billing is not configured.
 
 1. Create a recurring monthly price in Stripe and copy its `price_...` id into `STRIPE_PRO_PRICE_ID`.
 2. Make sure `NEXT_PUBLIC_APP_URL` matches your local or deployed app origin.
@@ -379,13 +400,16 @@ Successful app publishes return JSON like:
 Run the repo validators with:
 
 ```bash
-bunx vitest run
+bun test:once
 bunx tsc --noEmit
-bunx next lint
+bun run build
 ```
 
 ## Additional project docs
 
+- [Self-hosting guide](./docs/self-hosting.md)
+- [Deployment guide](./docs/deployment.md)
+- [MCP server spec](./docs/MCP.md)
 - [Product spec](./docs/product-spec.md)
 - [Implementation plan (TDD)](./docs/implementation-plan-tdd.md)
 - [Validation contracts](./docs/validation-contracts.md)

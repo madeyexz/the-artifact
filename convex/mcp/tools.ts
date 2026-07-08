@@ -7,6 +7,7 @@ import {
   generateArtifactId,
 } from "../artifacts";
 import { artifactUrl } from "../_lib/urlUtils";
+import { getUpgradeUrl } from "../_lib/billingMessages";
 import { renderSpec } from "../_lib/jsonRender";
 import type { McpAuthContext } from "./auth";
 import { SANDBOX_ACTIVE_PUBLISHABLE_LIMIT } from "../workspaces";
@@ -210,7 +211,7 @@ const publishPage: McpToolDefinition = {
       await ctx.storage.delete(storageId);
       if (convexErrorCode(err) === "QUOTA_EXCEEDED") {
         return toolError(
-          "Free-tier limit reached (3 active pages). Upgrade to Pro at https://my-site.io/ or delete an existing page first.",
+          `Free-tier limit reached (3 active pages). Upgrade to Pro at ${getUpgradeUrl()} or delete an existing page first.`,
         );
       }
       throw err;
@@ -852,7 +853,7 @@ const publishJsonPage: McpToolDefinition = {
       await ctx.storage.delete(storageId);
       if (convexErrorCode(err) === "QUOTA_EXCEEDED") {
         return toolError(
-          "Free-tier limit reached (3 active pages). Upgrade to Pro at https://my-site.io/ or delete an existing page first.",
+          `Free-tier limit reached (3 active pages). Upgrade to Pro at ${getUpgradeUrl()} or delete an existing page first.`,
         );
       }
       throw err;

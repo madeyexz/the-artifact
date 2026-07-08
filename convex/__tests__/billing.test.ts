@@ -39,9 +39,9 @@ const stripeComponentModules = import.meta.glob(
   "../../node_modules/@convex-dev/stripe/src/component/**/*.ts",
 );
 
-const STRIPE_WEBHOOK_SECRET = "whsec_test_secret";
-const STRIPE_SECRET_KEY = "sk_test_123";
-const STRIPE_PRO_PRICE_ID = "price_1TDI263A8s7EBRSgWQqlLyLQ";
+const STRIPE_WEBHOOK_SECRET = "test-webhook-secret";
+const STRIPE_SECRET_KEY = "test-stripe-secret";
+const STRIPE_PRO_PRICE_ID = "price_test_pro";
 const APP_URL = "http://localhost:3001";
 
 function createBillingTest() {
@@ -220,6 +220,8 @@ async function sendWebhook(
   const stripeSignature =
     signature ?? (await computeStripeSignature(body, STRIPE_WEBHOOK_SECRET));
 
+  const previousStripeSecretKey = process.env.STRIPE_SECRET_KEY;
+  const previousStripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   process.env.STRIPE_SECRET_KEY = STRIPE_SECRET_KEY;
   process.env.STRIPE_WEBHOOK_SECRET = STRIPE_WEBHOOK_SECRET;
 
@@ -233,13 +235,24 @@ async function sendWebhook(
       body,
     });
   } finally {
-    delete process.env.STRIPE_SECRET_KEY;
-    delete process.env.STRIPE_WEBHOOK_SECRET;
+    if (previousStripeSecretKey === undefined) {
+      delete process.env.STRIPE_SECRET_KEY;
+    } else {
+      process.env.STRIPE_SECRET_KEY = previousStripeSecretKey;
+    }
+
+    if (previousStripeWebhookSecret === undefined) {
+      delete process.env.STRIPE_WEBHOOK_SECRET;
+    } else {
+      process.env.STRIPE_WEBHOOK_SECRET = previousStripeWebhookSecret;
+    }
   }
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.STRIPE_SECRET_KEY = STRIPE_SECRET_KEY;
+  process.env.STRIPE_WEBHOOK_SECRET = STRIPE_WEBHOOK_SECRET;
   process.env.STRIPE_PRO_PRICE_ID = STRIPE_PRO_PRICE_ID;
   process.env.NEXT_PUBLIC_APP_URL = APP_URL;
   process.env.CONVEX_SITE_URL = "https://helpful-cobra-361.convex.site";
@@ -266,6 +279,22 @@ afterEach(() => {
 });
 
 describe("Stripe checkout and billing portal actions", () => {
+  it("keeps checkout disabled with a clear setup error when Stripe billing is not configured", async () => {
+    const t = createBillingTest();
+    const { userId } = await seedUser(t);
+    delete process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+    delete process.env.STRIPE_PRO_PRICE_ID;
+
+    await expect(
+      t.action(internalAny.billingActions.createCheckoutUrl, { userId }),
+    ).rejects.toThrow(
+      /billing is not configured.*STRIPE_SECRET_KEY.*STRIPE_WEBHOOK_SECRET.*STRIPE_PRO_PRICE_ID/i,
+    );
+    expect(stripeClientMocks.getOrCreateCustomer).not.toHaveBeenCalled();
+    expect(stripeClientMocks.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
   it("creates a Stripe Checkout session with user metadata and email context (VAL-BILL-001)", async () => {
     const t = createBillingTest();
     const { userId, email } = await seedUser(t);

@@ -1,5 +1,8 @@
 # Validation Contracts: Safety & Billing
 
+> Historical validation contracts. The current implementation uses Stripe for
+> billing and serves assets from the Convex site URL by default.
+
 ## Area: Safety
 
 ### VAL-SAFE-001: Free-tier active artifact limit enforced at 3
@@ -59,20 +62,20 @@ A client sends `POST /v1/artifacts` with a valid bearer token but `Content-Type:
 Evidence: HTTP 415 or 400 status; response body describes the content type requirement; no artifact record created.
 
 ### VAL-SAFE-015: Artifact origin does not set app auth cookies
-When serving an artifact via `GET /:id` on `artifact.my-site.io`, the response must not include `Set-Cookie` headers associated with the app or API session. No auth-related cookies from `my-site.io` or `api.my-site.io` must be readable by scripts running in the artifact context.
+When serving an artifact, the response must not include `Set-Cookie` headers associated with the app session. No auth-related cookies from the app origin must be readable by scripts running in the artifact context.
 Evidence: Response headers contain no `Set-Cookie`; artifact origin is a distinct domain from app/API; browser cookie jar inspection confirms isolation.
 
 ---
 
 ## Area: Billing
 
-### VAL-BILL-001: Checkout link generation returns valid LemonSqueezy URL
-A free-plan authenticated user requests a checkout link (via dashboard action or API). The system must return a URL pointing to a valid LemonSqueezy checkout page. The URL must include the user's email or account identifier as a prefill parameter so LemonSqueezy can link the subscription back to the correct user.
-Evidence: Returned URL matches `https://[store].lemonsqueezy.com/checkout/*` pattern; URL contains the user's email or customer ID as a query parameter; opening the URL in a browser loads a functional checkout page.
+### VAL-BILL-001: Checkout link generation returns valid Stripe Checkout URL
+A free-plan authenticated user requests a checkout link (via dashboard action or API). The system must return a URL pointing to a valid Stripe Checkout page. The URL must be associated with the correct user or customer record so Stripe can link the subscription back to the account.
+Evidence: Returned URL points to Stripe Checkout; opening the URL in a browser loads a functional checkout page.
 
-### VAL-BILL-002: Webhook with valid subscription_created upgrades user to Pro
-The system receives a `POST` webhook from LemonSqueezy with event type `subscription_created`, a valid signature, and a payload containing the user's email or customer ID. The system must update the user's `plan` field from `"free"` to `"pro"` and store the `lemonSqueezyCustomerId`. A `plan_upgraded` event must be emitted.
-Evidence: User record `plan` is `"pro"`; `lemonSqueezyCustomerId` is populated; `events` table contains a `plan_upgraded` event with the user's ID and timestamp; webhook endpoint returns HTTP 200.
+### VAL-BILL-002: Webhook with valid subscription creation upgrades user to Pro
+The system receives a `POST` webhook from Stripe with a subscription-created event, a valid signature, and a payload containing the customer identity. The system must update the user's `plan` field from `"free"` to `"pro"` and store the Stripe customer/subscription identity. A `plan_upgraded` event must be emitted.
+Evidence: User record `plan` is `"pro"`; Stripe customer identity is populated; `events` table contains a `plan_upgraded` event with the user's ID and timestamp; webhook endpoint returns HTTP 200.
 
 ### VAL-BILL-003: Webhook with subscription_updated (cancelled, not yet expired) keeps Pro
 The system receives a webhook with event type `subscription_updated` where the status is `cancelled` but `ends_at` is in the future. The user's `plan` must remain `"pro"` until `ends_at`. The user must retain all Pro entitlements.
@@ -83,7 +86,7 @@ The system receives a webhook with event type `subscription_expired` (or `subscr
 Evidence: User record `plan` is `"free"`; new artifact creation is subject to the 3-artifact limit; existing artifacts gain `expiresAt` values; webhook returns HTTP 200.
 
 ### VAL-BILL-005: Webhook with invalid signature is rejected
-The system receives a webhook request with an invalid or missing `X-Signature` (or equivalent LemonSqueezy signature header). The system must reject the request with HTTP 400 or 401. No user record must be modified. No events must be emitted.
+The system receives a webhook request with an invalid or missing Stripe signature header. The system must reject the request with HTTP 400 or 401. No user record must be modified. No events must be emitted.
 Evidence: HTTP 400 or 401 status; user records unchanged; no new events in `events` table; response body does not leak internal details.
 
 ### VAL-BILL-006: Webhook replay is rejected
@@ -111,12 +114,12 @@ A free-plan user visits the dashboard. The page must display a visible upgrade/b
 Evidence: DOM contains an upgrade element (button, link, or card) when user plan is `"free"`; clicking it triggers checkout link generation; element is absent when user plan is `"pro"`.
 
 ### VAL-BILL-012: Dashboard shows billing portal link for Pro user
-A Pro-plan user visits the dashboard. The page must display a link to the LemonSqueezy customer billing portal where they can manage their subscription. The link must not be shown to free-plan users.
-Evidence: DOM contains a billing portal element when user plan is `"pro"`; link URL points to LemonSqueezy customer portal; element is absent when user plan is `"free"`.
+A Pro-plan user visits the dashboard. The page must display a link to the Stripe billing portal where they can manage their subscription. The link must not be shown to free-plan users.
+Evidence: DOM contains a billing portal element when user plan is `"pro"`; link URL points to Stripe billing portal; element is absent when user plan is `"free"`.
 
 ### VAL-BILL-013: Checkout link not generated for already-Pro user
 A Pro-plan user attempts to generate a checkout link. The system must either not offer the action or return an appropriate response indicating the user already has an active subscription. No duplicate subscription must be created.
-Evidence: Checkout generation returns an error or redirect to billing portal; no new LemonSqueezy checkout session created for an already-subscribed user.
+Evidence: Checkout generation returns an error or redirect to billing portal; no new Stripe checkout session is created for an already-subscribed user.
 
 ### VAL-BILL-014: Webhook with unknown event type is ignored safely
 The system receives a webhook with a valid signature but an unrecognized event type (e.g., `order_created`). The system must return HTTP 200 (to prevent retries) but must not modify any user records or emit any events.

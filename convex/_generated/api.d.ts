@@ -10,6 +10,8 @@
 
 import type * as _lib_analytics from "../_lib/analytics.js";
 import type * as _lib_apiKeyUtils from "../_lib/apiKeyUtils.js";
+import type * as _lib_billingConfig from "../_lib/billingConfig.js";
+import type * as _lib_billingMessages from "../_lib/billingMessages.js";
 import type * as _lib_catalog from "../_lib/catalog.js";
 import type * as _lib_jsonRender from "../_lib/jsonRender.js";
 import type * as _lib_mcpTokenUtils from "../_lib/mcpTokenUtils.js";
@@ -56,6 +58,8 @@ import type {
 declare const fullApi: ApiFromModules<{
   "_lib/analytics": typeof _lib_analytics;
   "_lib/apiKeyUtils": typeof _lib_apiKeyUtils;
+  "_lib/billingConfig": typeof _lib_billingConfig;
+  "_lib/billingMessages": typeof _lib_billingMessages;
   "_lib/catalog": typeof _lib_catalog;
   "_lib/jsonRender": typeof _lib_jsonRender;
   "_lib/mcpTokenUtils": typeof _lib_mcpTokenUtils;
