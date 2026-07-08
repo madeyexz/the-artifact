@@ -8,6 +8,7 @@ import { captureAnalyticsEvent } from "@/lib/analytics/client";
 import { SITE_LABEL } from "@/lib/site";
 
 const EXAMPLE_SITE_URL = "https://<your-deployment>.convex.site";
+const SKILL_INSTALL_COMMAND = "npx skills add madeyexz/the-artifact --skill publish";
 
 const AGENT_SETUP_PROMPT = `Set up this repo for the smallest useful self-hosted artifact API.
 Repo: https://github.com/madeyexz/the-artifact
@@ -30,7 +31,7 @@ Steps:
 6. Create a no-login API key:
    curl -X POST https://<your-deployment>.convex.site/v1/keys -H "Content-Type: application/json" -d '{"name":"Personal workspace"}'
 7. Install the publishing skill:
-   npx skills add madeyexz/the-artifact --skill publish
+   ${SKILL_INSTALL_COMMAND}
 8. Configure the skill:
    export ARTIFACT_API_BASE=https://<your-deployment>.convex.site
    export ARTIFACT_API_KEY=artifact_...
@@ -83,12 +84,23 @@ function Nav() {
 
 export default function LandingPage() {
   const [copiedSetupPrompt, setCopiedSetupPrompt] = useState(false);
+  const [copiedSkillInstall, setCopiedSkillInstall] = useState(false);
 
   async function copySetupPrompt() {
     try {
       await navigator.clipboard.writeText(AGENT_SETUP_PROMPT);
       setCopiedSetupPrompt(true);
       setTimeout(() => setCopiedSetupPrompt(false), 1800);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function copySkillInstallCommand() {
+    try {
+      await navigator.clipboard.writeText(SKILL_INSTALL_COMMAND);
+      setCopiedSkillInstall(true);
+      setTimeout(() => setCopiedSkillInstall(false), 1800);
     } catch {
       /* ignore */
     }
@@ -225,6 +237,21 @@ export default function LandingPage() {
             >
               {copiedSetupPrompt ? "Copied" : "Copy setup prompt"}
             </button>
+            <div className="mt-5 border border-rule bg-paper">
+              <div className="flex items-center justify-between gap-3 border-b border-rule px-3 py-2">
+                <span className="font-mono text-xs text-graphite">Install skill</span>
+                <button
+                  aria-label="Copy skill install command"
+                  onClick={() => void copySkillInstallCommand()}
+                  className="text-xs font-semibold text-ink transition-colors hover:text-signal"
+                >
+                  {copiedSkillInstall ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <pre className="overflow-x-auto px-3 py-3 font-mono text-[12px] leading-6 text-ink">
+                {SKILL_INSTALL_COMMAND}
+              </pre>
+            </div>
           </div>
           <pre className="max-h-[420px] overflow-auto border border-rule bg-paper px-4 py-4 font-mono text-[12px] leading-6 text-ink">
             {AGENT_SETUP_PROMPT}
