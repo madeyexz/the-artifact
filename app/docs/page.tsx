@@ -4,16 +4,17 @@ import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { TrackEventOnMount } from "@/components/TrackEventOnMount";
 import { TrackedCodeBlock } from "@/components/TrackedCodeBlock";
+import { APP_ORIGIN, SITE_LABEL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "API Documentation",
   description:
-    "Complete REST API reference for my-site.io. Upload images, host raw CSV files, publish HTML artifacts, store reusable JSON datasets, and create routed NextAppSpec apps with stable public URLs.",
-  alternates: { canonical: "https://my-site.io/docs" },
+    `Complete REST API reference for ${SITE_LABEL}. Upload images, host raw CSV files, publish HTML artifacts, store reusable JSON datasets, and create routed NextAppSpec apps with stable public URLs.`,
+  alternates: { canonical: `${APP_ORIGIN}/docs` },
 };
 
 const API = "https://<your-deployment>.convex.site";
-const APP = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.my-site.io";
+const APP = APP_ORIGIN;
 
 /* ──────────────────────────────────────────────────────────────
    Inline helpers

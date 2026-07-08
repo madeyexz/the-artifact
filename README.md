@@ -110,6 +110,13 @@ Contributions are welcome under the same license; see [CONTRIBUTING.md](./CONTRI
 
 ## Quick start
 
+### Deployment shape
+
+For the smallest self-hosted setup, Convex alone is enough: it serves the REST
+API, no-login key creation, public artifact URLs, images, CSV files, and
+datasets. Add Vercel only when you want the Next.js landing page, docs,
+dashboard, auth/claim flows, MCP consent, or `/app/:id` SSR apps.
+
 ### Prerequisites
 
 - [Bun](https://bun.sh)

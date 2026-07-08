@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { APP_ORIGIN } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -20,6 +21,6 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: "CCBot", disallow: "/" },
       { userAgent: "anthropic-ai", disallow: "/" },
     ],
-    sitemap: "https://my-site.io/sitemap.xml",
+    sitemap: `${APP_ORIGIN}/sitemap.xml`,
   };
 }

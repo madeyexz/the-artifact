@@ -2,10 +2,39 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { AnonymousKeyStarter } from "@/components/AnonymousKeyStarter";
 import { captureAnalyticsEvent } from "@/lib/analytics/client";
+import { SITE_LABEL } from "@/lib/site";
 
 const EXAMPLE_SITE_URL = "https://<your-deployment>.convex.site";
+
+const AGENT_SETUP_PROMPT = `Set up this repo for the smallest useful self-hosted artifact API.
+
+First choose the deployment shape:
+- Convex-only is enough for REST publishing: /v1/keys, /v1/artifacts, /a/:id, images, CSV files, and datasets.
+- Add Vercel only if I need the Next.js landing page, docs, dashboard, auth/claim flows, MCP consent, or /app/:id SSR apps.
+
+Steps:
+1. Install dependencies with bun install.
+2. Create or select a Convex deployment with bunx convex dev.
+3. Deploy Convex functions with bunx convex deploy.
+4. Set Convex env:
+   bunx convex env set CONVEX_SITE_URL https://<your-deployment>.convex.site
+   bunx convex env set SITE_URL https://<your-app-domain-or-localhost>
+5. If using Vercel, deploy the Next.js app and set:
+   NEXT_PUBLIC_CONVEX_URL=https://<your-deployment>.convex.cloud
+   NEXT_PUBLIC_CONVEX_SITE_URL=https://<your-deployment>.convex.site
+   NEXT_PUBLIC_APP_URL=https://<your-app-domain>
+6. Create a no-login API key:
+   curl -X POST https://<your-deployment>.convex.site/v1/keys -H "Content-Type: application/json" -d '{"name":"Personal workspace"}'
+7. Install the publishing skill:
+   npx skills add madeyexz/mysite-artifact --skill publish
+8. Configure the skill:
+   export MYSITE_API_BASE=https://<your-deployment>.convex.site
+   export MYSITE_API_KEY=artifact_...
+9. Publish a complete HTML file with:
+   python3 scripts/publish_html.py page.html --title "My Page"`;
 
 const resourceRows = [
   ["/v1/artifacts", "HTML reports and JSON render specs"],
@@ -29,7 +58,7 @@ function Nav() {
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5 sm:px-6">
         <Link href="/" className="flex items-center gap-3">
           <span aria-hidden="true" className="h-3 w-3 bg-signal" />
-          <span className="text-sm font-semibold text-ink">my-site.io</span>
+          <span className="text-sm font-semibold text-ink">{SITE_LABEL}</span>
         </Link>
         <div className="flex items-center gap-4 text-sm text-graphite sm:gap-5">
           <Link href="/docs" className="hover:text-ink transition-colors">
@@ -52,6 +81,18 @@ function Nav() {
 }
 
 export default function LandingPage() {
+  const [copiedSetupPrompt, setCopiedSetupPrompt] = useState(false);
+
+  async function copySetupPrompt() {
+    try {
+      await navigator.clipboard.writeText(AGENT_SETUP_PROMPT);
+      setCopiedSetupPrompt(true);
+      setTimeout(() => setCopiedSetupPrompt(false), 1800);
+    } catch {
+      /* ignore */
+    }
+  }
+
   return (
     <main className="min-h-screen bg-paper">
       <Nav />
@@ -65,7 +106,7 @@ export default function LandingPage() {
             Publish AI output as a page.
           </h1>
           <p className="mb-8 max-w-xl text-lg leading-8 text-graphite-strong">
-            Claude or ChatGPT can draft the report. my-site.io hosts it with one
+            Claude or ChatGPT can draft the report. {SITE_LABEL} hosts it with one
             request, returns a public URL, and keeps the dashboard small enough
             to understand in one sitting.
           </p>
@@ -163,6 +204,30 @@ export default function LandingPage() {
               and the schema lives at <code>/v1/apps/catalog/schema</code>.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section className="border-y border-rule bg-surface">
+        <div className="mx-auto grid max-w-5xl gap-8 px-5 py-12 sm:px-6 md:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <p className="mb-3 font-mono text-xs text-graphite">Agent setup</p>
+            <h2 className="display-section text-3xl text-ink md:text-4xl">
+              Give this prompt to your coding agent.
+            </h2>
+            <p className="mt-4 text-sm leading-6 text-graphite-strong">
+              Convex alone can run the publishing API. Add Vercel only for the
+              Next.js web app, dashboard, auth, and routed app renderer.
+            </p>
+            <button
+              onClick={() => void copySetupPrompt()}
+              className="mt-5 border border-rule px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-ink"
+            >
+              {copiedSetupPrompt ? "Copied" : "Copy setup prompt"}
+            </button>
+          </div>
+          <pre className="max-h-[420px] overflow-auto border border-rule bg-paper px-4 py-4 font-mono text-[12px] leading-6 text-ink">
+            {AGENT_SETUP_PROMPT}
+          </pre>
         </div>
       </section>
 

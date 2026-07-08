@@ -8,6 +8,9 @@ This project has two deployable surfaces:
   auth callbacks, scheduled work, and HTTP actions.
 
 Deploy them together whenever a change touches both `app/` and `convex/`.
+If you only need the REST publishing API and public artifact URLs, deploy the
+Convex surface; Vercel is only required for the Next.js UI, dashboard, auth
+flows, MCP consent, and `/app/:id` SSR renderer.
 
 ## Environment Model
 

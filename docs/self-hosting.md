@@ -9,7 +9,16 @@ This guide walks through running your own `mysite-artifact` deployment.
 - OAuth credentials for GitHub and/or Google, only if you want account sign-in
 - A Stripe account if you want paid plans
 - A PostHog project if you want product analytics
-- A frontend host such as Vercel
+- A frontend host such as Vercel, only if you want the Next.js web app
+
+## Deployment Modes
+
+For the smallest agent-native setup, Convex alone is enough. The Convex site URL
+serves the REST API, public artifact URLs, image URLs, CSV files, datasets, and
+no-login API key generation.
+
+Add a Next.js frontend host such as Vercel when you want the landing page, docs,
+dashboard, claim/sign-in flows, MCP OAuth consent, or `/app/:id` SSR app routes.
 
 ## 1. Install Dependencies
 

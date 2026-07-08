@@ -1,8 +1,8 @@
-# my-site.io
+# artifact.ianhsiao.me
 
 > Instant HTML hosting for AI agents. One curl command to publish any HTML artifact to a public URL.
 
-my-site.io is a hosting service designed for AI agents and developer tools. It turns agent-generated HTML artifacts into shareable public URLs with a single HTTP POST request. No git, no build step, no deploy pipeline.
+artifact.ianhsiao.me is a hosting service designed for AI agents and developer tools. It turns agent-generated HTML artifacts into shareable public URLs with a single HTTP POST request. No git, no build step, no deploy pipeline.
 
 Key features:
 - One API call to publish HTML to a public URL
@@ -20,8 +20,8 @@ Use cases:
 
 ## Docs
 
-- [API Documentation](https://my-site.io/docs): Complete REST API reference for creating, updating, listing, and deleting artifacts
-- [Landing Page](https://my-site.io): Product overview and quick-start examples
+- [API Documentation](https://artifact.ianhsiao.me/docs): Complete REST API reference for creating, updating, listing, and deleting artifacts
+- [Landing Page](https://artifact.ianhsiao.me): Product overview and quick-start examples
 
 ## Quick Start
 

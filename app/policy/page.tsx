@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
+import { APP_ORIGIN, SITE_LABEL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Acceptable Use Policy",
   description:
-    "Acceptable use policy for the my-site.io artifact hosting service.",
-  alternates: { canonical: "https://my-site.io/policy" },
+    `Acceptable use policy for the ${SITE_LABEL} artifact hosting service.`,
+  alternates: { canonical: `${APP_ORIGIN}/policy` },
 };
 
 type Section = {
@@ -21,7 +22,7 @@ const sections: Section[] = [
     title: "Overview",
     body: (
       <p>
-        my-site.io provides an API-first artifact hosting service for developers
+        {SITE_LABEL} provides an API-first artifact hosting service for developers
         and AI agents. By using the service, you agree to this Acceptable Use
         Policy. We reserve the right to suspend or terminate access for
         violations.
@@ -59,7 +60,7 @@ const sections: Section[] = [
     title: "Prohibited activities",
     body: (
       <>
-        <p>You may not use my-site.io to:</p>
+        <p>You may not use {SITE_LABEL} to:</p>
         <ul className="list-none pl-0 mt-4 space-y-2">
           {[
             "Abuse or circumvent rate limits, quotas, or other service restrictions",
@@ -94,7 +95,7 @@ const sections: Section[] = [
     title: "Reporting abuse",
     body: (
       <p>
-        If you encounter content hosted on my-site.io that violates this policy,
+        If you encounter content hosted on {SITE_LABEL} that violates this policy,
         report it by emailing{" "}
         <a
           href="mailto:abuse@my-site.io"

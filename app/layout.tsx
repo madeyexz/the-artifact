@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { AnalyticsProvider } from "@/components/AnalyticsProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StructuredData } from "@/components/StructuredData";
+import { APP_ORIGIN, SITE_LABEL } from "@/lib/site";
 import "./globals.css";
 
 /* Display — wide industrial grotesk. Cabinet Grotesk targeted in the
@@ -55,14 +56,13 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 
-const SITE = "https://my-site.io";
 const OG_IMAGE = "/og-image.png";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE),
+  metadataBase: new URL(APP_ORIGIN),
   title: {
-    default: "my-site.io — Instant HTML Hosting for AI Agents",
-    template: "%s | my-site.io",
+    default: `${SITE_LABEL} — Instant HTML Hosting for AI Agents`,
+    template: `%s | ${SITE_LABEL}`,
   },
   description:
     "One curl command to publish any HTML artifact to a public URL. Built for AI agents and developer tools. No git, no build step. HTML in, shareable link out.",
@@ -78,8 +78,8 @@ export const metadata: Metadata = {
     "html to url",
     "developer tools",
   ],
-  authors: [{ name: "my-site.io" }],
-  creator: "my-site.io",
+  authors: [{ name: SITE_LABEL }],
+  creator: SITE_LABEL,
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },
@@ -92,9 +92,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: SITE,
-    siteName: "my-site.io",
-    title: "my-site.io — Instant HTML Hosting for AI Agents",
+    url: APP_ORIGIN,
+    siteName: SITE_LABEL,
+    title: `${SITE_LABEL} — Instant HTML Hosting for AI Agents`,
     description:
       "One curl command to publish any HTML artifact to a public URL. Built for AI agents, CI pipelines, and developer tools.",
     images: [
@@ -102,20 +102,20 @@ export const metadata: Metadata = {
         url: OG_IMAGE,
         width: 1200,
         height: 630,
-        alt: "my-site.io — HTML in. Public URL out.",
+        alt: `${SITE_LABEL} — HTML in. Public URL out.`,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "my-site.io — Instant HTML Hosting for AI Agents",
+    title: `${SITE_LABEL} — Instant HTML Hosting for AI Agents`,
     description:
       "One curl command to publish any HTML artifact to a public URL. Built for AI agents and developer tools.",
     creator: "@ian_hsiao_tw",
     images: [OG_IMAGE],
   },
   alternates: {
-    canonical: SITE,
+    canonical: APP_ORIGIN,
   },
   robots: {
     index: true,
@@ -145,8 +145,8 @@ export default function RootLayout({
           data={{
             "@context": "https://schema.org",
             "@type": "WebApplication",
-            name: "my-site.io",
-            url: "https://my-site.io",
+            name: SITE_LABEL,
+            url: APP_ORIGIN,
             applicationCategory: "DeveloperApplication",
             operatingSystem: "Any",
             description:
@@ -171,9 +171,9 @@ export default function RootLayout({
           data={{
             "@context": "https://schema.org",
             "@type": "Organization",
-            name: "my-site.io",
-            url: "https://my-site.io",
-            logo: "https://my-site.io/icon-512.png",
+            name: SITE_LABEL,
+            url: APP_ORIGIN,
+            logo: `${APP_ORIGIN}/icon-512.png`,
             sameAs: [
               "https://x.com/ian_hsiao_tw",
             ],

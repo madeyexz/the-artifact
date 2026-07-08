@@ -13,6 +13,7 @@ import {
   identifyAnalyticsUser,
   resetAnalyticsIdentity,
 } from "@/lib/analytics/client";
+import { APP_ORIGIN, SITE_LABEL } from "@/lib/site";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://your-site.convex.site";
@@ -29,11 +30,11 @@ const BILLING_NOT_CONFIGURED_MESSAGE =
 function buildLaunchPrompt(apiKey: string | null): string {
   const keyLine = apiKey
     ? `Authorization: Bearer ${apiKey}`
-    : "Authorization: Bearer <paste your my-site.io API key here>";
+    : `Authorization: Bearer <paste your ${SITE_LABEL} API key here>`;
   return [
     "I want to publish a document as a shareable web page so I can send a link to my client or team.",
     "",
-    "Please use the my-site.io REST API to publish it:",
+    `Please use the ${SITE_LABEL} REST API to publish it:`,
     `- Endpoint: POST ${SITE_URL}/v1/artifacts`,
     `- Header: ${keyLine}`,
     "- Header: Content-Type: text/html",
@@ -805,9 +806,9 @@ Content-Type: text/html
             <button
               onClick={() => {
                 const apiKey = newApiKey ?? "your_artifact_api_key";
-                const cmd = `# my-site.io — Publish HTML to a live public URL
-# Docs: https://my-site.io/docs
-# Full API skill reference (plain text): https://my-site.io/skill.md
+                const cmd = `# ${SITE_LABEL} — Publish HTML to a live public URL
+# Docs: ${APP_ORIGIN}/docs
+# Full API skill reference (plain text): ${APP_ORIGIN}/skill.md
 #
 # CREATE: POST /v1/artifacts  → returns { "id": "...", "url": "https://..." }
 # UPDATE: PUT /v1/artifacts/:id  → same response shape, URL stays the same
@@ -820,7 +821,7 @@ Content-Type: text/html
 # - The response JSON contains the public "url" — show it to the user.
 # - Set X-Artifact-Title header to give the artifact a display name.
 # - You can also send Content-Type: application/json with a json-render spec (see docs for catalog components).
-# - Fetch https://my-site.io/skill.md for the complete API reference as plain text.
+# - Fetch ${APP_ORIGIN}/skill.md for the complete API reference as plain text.
 
 curl -X POST ${SITE_URL}/v1/artifacts \\
   -H "Authorization: Bearer ${apiKey}" \\

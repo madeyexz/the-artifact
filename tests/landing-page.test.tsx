@@ -30,6 +30,7 @@ vi.mock("@/convex/_generated/api", () => ({
 }));
 
 import LandingPage from "@/app/page";
+import { SITE_LABEL } from "@/lib/site";
 
 describe("LandingPage", () => {
   afterEach(() => {
@@ -58,7 +59,7 @@ describe("LandingPage", () => {
     expect(preContent).toContain("Content-Type");
     expect(preContent).toContain("text/html");
     expect(preContent).toContain("-d");
-    expect(preContent).toContain("Hello from my-site.io");
+    expect(preContent).toContain("Hello from");
   });
 
   it("renders a no-login API key CTA (VAL-MKT-003)", () => {
@@ -89,9 +90,9 @@ describe("LandingPage", () => {
     expect(keyLinks.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("displays the product name", () => {
+  it("displays the configured site label", () => {
     render(<LandingPage />);
-    expect(screen.getAllByText(/my-site\.io/i).length).toBeGreaterThanOrEqual(1);
+    expect(document.body.textContent ?? "").toContain(SITE_LABEL);
   });
 
   it("renders a navigation with Docs, Dashboard, and API Key links", () => {
@@ -130,5 +131,14 @@ describe("LandingPage", () => {
     expect(body).toContain("/v1/images");
     expect(body).toContain("/v1/apps/catalog/prompt");
     expect(body).toContain("/v1/apps/catalog/schema");
+  });
+
+  it("includes an agent setup prompt that explains Convex-only versus Vercel", () => {
+    render(<LandingPage />);
+    const body = document.body.textContent ?? "";
+
+    expect(body).toContain("Convex-only is enough for REST publishing");
+    expect(body).toContain("Add Vercel only if");
+    expect(body).toContain("npx skills add madeyexz/mysite-artifact --skill publish");
   });
 });

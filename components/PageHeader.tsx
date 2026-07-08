@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SITE_LABEL } from "@/lib/site";
 
 export function PageHeader({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
@@ -24,7 +25,7 @@ export function PageHeader({ children }: { children?: React.ReactNode }) {
           >
           </span>
           <span className="text-sm font-semibold text-ink">
-            my-site.io
+            {SITE_LABEL}
           </span>
         </Link>
         <div className="flex items-center gap-5">

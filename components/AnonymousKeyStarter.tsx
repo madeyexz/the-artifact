@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { captureAnalyticsEvent } from "@/lib/analytics/client";
+import { SITE_LABEL } from "@/lib/site";
 
 const API_SITE_URL = (
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://your-site.convex.site"
@@ -33,7 +34,7 @@ export function buildNoLoginPublishCommand(
   return `curl -X POST ${siteUrl}/v1/artifacts \\
   -H "Authorization: Bearer ${apiKey ?? "your_artifact_api_key"}" \\
   -H "Content-Type: text/html" \\
-  -d '<html><body><h1>Hello from my-site.io</h1></body></html>'`;
+  -d '<html><body><h1>Hello from ${SITE_LABEL}</h1></body></html>'`;
 }
 
 export function AnonymousKeyStarter({
