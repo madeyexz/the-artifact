@@ -151,13 +151,6 @@ export default function RootLayout({
             operatingSystem: "Any",
             description:
               "Instant HTML hosting for AI agents. One curl command to publish any HTML artifact to a public URL. No git, no build step, no deploy pipeline.",
-            offers: {
-              "@type": "AggregateOffer",
-              lowPrice: "0",
-              highPrice: "9",
-              priceCurrency: "USD",
-              offerCount: "2",
-            },
             featureList: [
               "One API call to publish HTML to a public URL",
               "JSON-render support for structured agent output",
@@ -211,10 +204,10 @@ export default function RootLayout({
               },
               {
                 "@type": "Question",
-                name: "Is The Artifact free?",
+                name: "Can I run The Artifact myself?",
                 acceptedAnswer: {
                   "@type": "Answer",
-                  text: "Yes. The free tier includes 3 active artifacts with 24-hour expiry and 60 API requests per minute. The Pro plan at $9/month offers unlimited artifacts with no expiry and 120 requests per minute.",
+                  text: "Yes. The Artifact is built for self-hosting. Deploy Convex for the publishing API, add Vercel only if you want the Next.js web app, and create a workspace key on your own deployment.",
                 },
               },
               // Comparisons
@@ -281,7 +274,7 @@ export default function RootLayout({
                 name: "Who can see my published artifacts?",
                 acceptedAnswer: {
                   "@type": "Answer",
-                  text: "Published artifacts get a unique public URL that anyone with the link can view. Artifacts are not listed in any public directory — they're only accessible if you share the URL. On the free tier, artifacts expire after 24 hours. On Pro, they persist until you delete them.",
+                  text: "Published artifacts get a unique public URL that anyone with the link can view. Artifacts are not listed in any public directory — they are only accessible if you share the URL. Retention and limits are controlled by your deployment configuration.",
                 },
               },
             ],

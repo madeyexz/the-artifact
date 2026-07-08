@@ -112,7 +112,7 @@ export function AnonymousKeyStarter({
       <div className="flex items-center justify-between gap-4 border-b border-rule px-4 py-3">
         <span className="text-meta">No-login API key</span>
         <span className="text-meta text-graphite-strong">
-          {createdKey ? "active · free" : "one click"}
+          {createdKey ? "active · yours" : "one click"}
         </span>
       </div>
 
@@ -128,8 +128,8 @@ export function AnonymousKeyStarter({
             Generate a key. Start publishing.
           </Heading>
           <p className="text-sm leading-6 text-graphite-strong">
-            No account is required. This creates an active free workspace on
-            your deployment and shows the key once.
+            No account is required. This creates an active workspace key on your
+            deployment and shows it once.
           </p>
         </div>
 
