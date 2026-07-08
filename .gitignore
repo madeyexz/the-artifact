@@ -54,5 +54,7 @@ tsconfig.tsbuildinfo
 .windsurf/
 .zencoder/
 skills-lock.json
-skills/
+skills/*
+!skills/publish/
+!skills/publish/**
 .gstack/

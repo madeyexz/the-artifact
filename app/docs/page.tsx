@@ -919,6 +919,20 @@ export default function DocsPage() {
             endpoints, catalog integration, limits, and a typical agent
             workflow. Give this to your agent so it knows everything it can do.
           </p>
+          <div className="text-meta mb-2 mt-6">Installable publish skill</div>
+          <TrackedCodeBlock
+            copyText="npx skills add madeyexz/mysite-artifact --skill publish"
+            eventProperties={{ endpoint: "agent_skill", method: "INSTALL" }}
+            label="npx skills add"
+          >
+            npx skills add madeyexz/mysite-artifact --skill publish
+          </TrackedCodeBlock>
+          <p className="text-[13.5px] text-graphite mt-4 leading-relaxed">
+            The skill includes a Python helper for creating no-login API keys
+            and publishing complete HTML files through your deployed Convex HTTP
+            API. Set <Code>MYSITE_API_BASE</Code> and optionally{" "}
+            <Code>MYSITE_API_KEY</Code> after installation.
+          </p>
         </section>
 
         {/* 03 · Optional client headers */}

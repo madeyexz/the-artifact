@@ -257,6 +257,21 @@ and dashboard billing actions will explain that billing is not configured.
 
 For local Stripe testing, you can use the Stripe CLI and forward events to your Convex site URL.
 
+## Installable agent skill
+
+The repo includes a portable Agent Skill for publishing complete HTML pages
+through your deployed my-site.io API:
+
+```bash
+npx skills add madeyexz/mysite-artifact --skill publish
+```
+
+The skill installs `skills/publish`, which includes a deterministic
+`scripts/publish_html.py` helper. It does not embed a private API key; set
+`MYSITE_API_BASE=https://<your-deployment>.convex.site` and either set
+`MYSITE_API_KEY=artifact_...` or let the script create a no-login key with
+`--create-key`.
+
 ## Example API request
 
 ```bash

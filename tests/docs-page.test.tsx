@@ -138,6 +138,18 @@ describe("DocsPage", () => {
     expect(starterLinks[0].getAttribute("href")).toBe("/dashboard#api-key");
   });
 
+  it("documents the installable publish skill command", () => {
+    render(<DocsPage />);
+    const allCode = Array.from(document.querySelectorAll("pre"))
+      .map((el) => el.textContent ?? "")
+      .join("\n");
+
+    expect(allCode).toContain(
+      "npx skills add madeyexz/mysite-artifact --skill publish",
+    );
+    expect(document.body.textContent ?? "").toContain("Installable publish skill");
+  });
+
   it("includes auth flow steps: no-login key, dashboard, optional sign-in, regenerate", () => {
     render(<DocsPage />);
     const main = document.querySelector("main");
