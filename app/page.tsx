@@ -10,6 +10,7 @@ import { SITE_LABEL } from "@/lib/site";
 const EXAMPLE_SITE_URL = "https://<your-deployment>.convex.site";
 
 const AGENT_SETUP_PROMPT = `Set up this repo for the smallest useful self-hosted artifact API.
+Repo: https://github.com/madeyexz/the-artifact
 
 First choose the deployment shape:
 - Convex-only is enough for REST publishing: /v1/keys, /v1/artifacts, /a/:id, images, CSV files, and datasets.
