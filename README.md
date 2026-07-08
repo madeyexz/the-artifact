@@ -24,7 +24,7 @@ Contributions are welcome under the same license; see [CONTRIBUTING.md](./CONTRI
 - No-login API key generation, optional GitHub + Google OAuth, and REST CRUD for artifacts, apps, images, CSV files, and datasets
 - safety controls: payload limits, per-key and per-IP rate limiting, sandboxed headers, soft delete, abuse reporting
 - Stripe billing (free/pro), PostHog analytics
-- 300+ tests with Vitest + TypeScript + Next build checks
+- 446 tests with Vitest + TypeScript + Next build checks
 
 ## Stack
 
@@ -183,7 +183,6 @@ Optional analytics and admin tooling:
 bunx convex env set POSTHOG_API_KEY phc_...
 bunx convex env set RESEND_FROM_EMAIL "The Artifact <auth@artifact.ianhsiao.me>"
 bunx convex env set ADMIN_SECRET <secret-for-admin-routes>
-bunx convex env set DEV_MAGIC_LINK_TOKEN true
 ```
 
 What these are for:
@@ -198,9 +197,8 @@ What these are for:
 - `STRIPE_WEBHOOK_SECRET`: optional webhook signing secret for `/stripe/webhook`
 - `STRIPE_PRO_PRICE_ID`: optional recurring Stripe price for the Pro subscription
 - `POSTHOG_API_KEY`: enables server-side analytics forwarding; if omitted, analytics becomes a no-op
-- `RESEND_FROM_EMAIL`: optional verified sender for magic-link emails when `RESEND_API_KEY` is set
+- `RESEND_FROM_EMAIL`: optional verified sender for transactional emails when `RESEND_API_KEY` is set
 - `ADMIN_SECRET`: protects `/admin/takedown/:id` and `/admin/abuse-report`
-- `DEV_MAGIC_LINK_TOKEN`: returns the verification token in development responses for easier local testing
 
 ### 4. Start Convex
 
