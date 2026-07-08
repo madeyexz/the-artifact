@@ -5,8 +5,7 @@ import Link from "next/link";
 import { AnonymousKeyStarter } from "@/components/AnonymousKeyStarter";
 import { captureAnalyticsEvent } from "@/lib/analytics/client";
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://your-site.convex.site";
+const EXAMPLE_SITE_URL = "https://<your-deployment>.convex.site";
 
 const resourceRows = [
   ["/v1/artifacts", "HTML reports and JSON render specs"],
@@ -106,7 +105,7 @@ export default function LandingPage() {
               </div>
             </div>
             <p className="break-all font-mono text-sm text-signal">
-              {SITE_URL}/a/7kQ4n2/report
+              {EXAMPLE_SITE_URL}/a/7kQ4n2/report
             </p>
           </div>
         </aside>

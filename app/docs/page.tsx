@@ -12,9 +12,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://my-site.io/docs" },
 };
 
-const API =
-  process.env.NEXT_PUBLIC_CONVEX_SITE_URL ??
-  "https://YOUR_DEPLOYMENT.convex.site";
+const API = "https://<your-deployment>.convex.site";
 const APP = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.my-site.io";
 
 /* ──────────────────────────────────────────────────────────────

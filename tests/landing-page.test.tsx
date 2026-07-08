@@ -119,9 +119,8 @@ describe("LandingPage", () => {
     const preContent = Array.from(document.querySelectorAll("pre"))
       .map((el) => el.textContent ?? "")
       .find((text) => text.includes("/v1/artifacts")) ?? "";
-    // Should contain a site URL (either actual deployment or a placeholder)
     expect(preContent).toContain("/v1/artifacts");
-    expect(preContent).toContain("convex.site");
+    expect(preContent).toContain("https://<your-deployment>.convex.site");
   });
 
   it("mentions the hosted image upload flow and app catalog endpoints", () => {

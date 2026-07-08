@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { captureAnalyticsEvent } from "@/lib/analytics/client";
 
-const SITE_URL = (
+const API_SITE_URL = (
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://your-site.convex.site"
 ).replace(/\/$/, "");
+const EXAMPLE_SITE_URL = "https://<your-deployment>.convex.site";
 
-const SITE_URL_IS_CONFIGURED = !SITE_URL.includes("your-site.convex.site");
+const API_SITE_URL_IS_CONFIGURED = !API_SITE_URL.includes("your-site.convex.site");
 
 type CreatedPersonalKey = {
   workspaceId: string;
@@ -25,8 +26,11 @@ type AnonymousKeyStarterProps = {
   compact?: boolean;
 };
 
-export function buildNoLoginPublishCommand(apiKey: string | null) {
-  return `curl -X POST ${SITE_URL}/v1/artifacts \\
+export function buildNoLoginPublishCommand(
+  apiKey: string | null,
+  siteUrl = EXAMPLE_SITE_URL,
+) {
+  return `curl -X POST ${siteUrl}/v1/artifacts \\
   -H "Authorization: Bearer ${apiKey ?? "your_artifact_api_key"}" \\
   -H "Content-Type: text/html" \\
   -d '<html><body><h1>Hello from my-site.io</h1></body></html>'`;
@@ -44,7 +48,10 @@ export function AnonymousKeyStarter({
   const [copiedCommand, setCopiedCommand] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const publishCommand = buildNoLoginPublishCommand(createdKey?.apiKey ?? null);
+  const publishCommand = buildNoLoginPublishCommand(
+    createdKey?.apiKey ?? null,
+    createdKey ? API_SITE_URL : EXAMPLE_SITE_URL,
+  );
 
   async function copyText(text: string, setter: (value: boolean) => void) {
     try {
@@ -57,7 +64,7 @@ export function AnonymousKeyStarter({
   }
 
   async function handleCreateKey() {
-    if (!SITE_URL_IS_CONFIGURED) {
+    if (!API_SITE_URL_IS_CONFIGURED) {
       setError("Set NEXT_PUBLIC_CONVEX_SITE_URL to your Convex HTTP URL first.");
       return;
     }
@@ -65,7 +72,7 @@ export function AnonymousKeyStarter({
     setIsCreating(true);
     setError(null);
     try {
-      const response = await fetch(`${SITE_URL}/v1/keys`, {
+      const response = await fetch(`${API_SITE_URL}/v1/keys`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

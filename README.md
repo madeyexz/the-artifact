@@ -142,7 +142,7 @@ NEXT_PUBLIC_CONVEX_SITE_URL=https://<your-deployment>.convex.site
 Notes:
 
 - `NEXT_PUBLIC_CONVEX_URL` is used by the React client.
-- `NEXT_PUBLIC_CONVEX_SITE_URL` is used by the landing/docs pages for real API examples.
+- `NEXT_PUBLIC_CONVEX_SITE_URL` is used by the browser to call your Convex HTTP API.
 
 ### 3. Configure Convex env vars
 
