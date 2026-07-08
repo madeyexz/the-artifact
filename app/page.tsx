@@ -2,16 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { AnonymousKeyStarter } from "@/components/AnonymousKeyStarter";
 import { captureAnalyticsEvent } from "@/lib/analytics/client";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? "https://your-site.convex.site";
-
-const curlArtifactRaw = `curl -X POST ${SITE_URL}/v1/artifacts \\
-  -H "Authorization: Bearer your_artifact_api_key" \\
-  -H "Content-Type: text/html" \\
-  --data-binary @report.html`;
 
 const resourceRows = [
   ["/v1/artifacts", "HTML reports and JSON render specs"],
@@ -29,44 +24,6 @@ function trackCta(ctaLocation: string, destination: string) {
   });
 }
 
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-
-  return (
-    <button
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          captureAnalyticsEvent("landing_example_copied", {
-            source_surface: "landing",
-          });
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1800);
-        } catch {
-          /* ignore */
-        }
-      }}
-      className="text-sm text-graphite hover:text-ink transition-colors"
-    >
-      {copied ? "Copied" : "Copy"}
-    </button>
-  );
-}
-
-function CodeBlock() {
-  return (
-    <div className="min-w-0 border border-rule bg-surface">
-      <div className="flex items-center justify-between border-b border-rule px-4 py-3">
-        <span className="font-mono text-xs text-graphite">POST /v1/artifacts</span>
-        <CopyButton text={curlArtifactRaw} />
-      </div>
-      <pre className="max-w-full overflow-x-auto px-4 py-4 font-mono text-[13px] leading-6 text-ink">
-        {curlArtifactRaw}
-      </pre>
-    </div>
-  );
-}
-
 function Nav() {
   return (
     <nav className="border-b border-rule bg-paper/90 backdrop-blur">
@@ -82,13 +39,13 @@ function Nav() {
           <Link href="/dashboard" className="hover:text-ink transition-colors">
             dashboard
           </Link>
-          <Link
-            href="/auth"
-            onClick={() => trackCta("nav", "auth")}
+          <a
+            href="#api-key"
+            onClick={() => trackCta("nav", "api_key")}
             className="text-ink hover:text-signal transition-colors"
           >
-            sign up
-          </Link>
+            api key
+          </a>
         </div>
       </div>
     </nav>
@@ -114,13 +71,13 @@ export default function LandingPage() {
             to understand in one sitting.
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <Link
-              href="/auth"
-              onClick={() => trackCta("hero_primary", "auth")}
+            <a
+              href="#api-key"
+              onClick={() => trackCta("hero_primary", "api_key")}
               className="bg-signal px-5 py-3 text-sm font-semibold text-signal-ink hover:bg-signal/90 transition-colors"
             >
-              Get started
-            </Link>
+              Generate API key
+            </a>
             <Link
               href="/docs"
               onClick={() => trackCta("hero_secondary", "docs")}
@@ -132,7 +89,7 @@ export default function LandingPage() {
         </div>
 
         <aside className="min-w-0 space-y-3">
-          <CodeBlock />
+          <AnonymousKeyStarter sourceSurface="landing" compact />
           <div className="border border-rule bg-surface px-4 py-4">
             <div className="mb-4 flex items-center gap-3">
               <Image
@@ -180,7 +137,7 @@ export default function LandingPage() {
       <section className="mx-auto grid max-w-5xl gap-6 px-5 py-14 sm:px-6 md:grid-cols-3">
         {[
           ["1", "Generate", "Ask an agent to produce HTML, a JSON render spec, images, CSV, or a small app."],
-          ["2", "Publish", "Send the payload to the REST API with an Authorization Bearer token."],
+          ["2", "Publish", "Generate a no-login API key and send the payload with an Authorization Bearer token."],
           ["3", "Share", "Use the returned URL in email, Slack, a doc, or a client review thread."],
         ].map(([step, title, body]) => (
           <div key={step} className="border-t border-rule pt-5">
@@ -196,8 +153,8 @@ export default function LandingPage() {
           <div>
             <p className="mb-2 font-mono text-xs text-graphite">Simple to run</p>
             <p className="text-sm leading-6 text-graphite-strong">
-              Apache-2.0, documented self-hosting, and Stripe is optional. A
-              free-only instance can run without billing keys.
+              Apache-2.0, documented self-hosting, and no-login key generation.
+              OAuth and Stripe are optional for account and paid-plan flows.
             </p>
           </div>
           <div>
@@ -214,19 +171,19 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-5xl flex-col gap-5 px-5 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="mb-2 text-2xl font-semibold text-ink">
-              Start with three free active artifacts.
+              Start with a free workspace key.
             </h2>
             <p className="text-sm text-graphite-strong">
-              No credit card. Upgrade later if you want permanent URLs.
+              No account. No credit card. Copy a key and publish from any agent.
             </p>
           </div>
-          <Link
-            href="/auth"
-            onClick={() => trackCta("bottom", "auth")}
+          <a
+            href="#api-key"
+            onClick={() => trackCta("bottom", "api_key")}
             className="w-fit bg-signal px-5 py-3 text-sm font-semibold text-signal-ink hover:bg-signal/90 transition-colors"
           >
-            Get started
-          </Link>
+            Generate API key
+          </a>
         </div>
       </section>
     </main>

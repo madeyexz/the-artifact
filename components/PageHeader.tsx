@@ -11,7 +11,7 @@ export function PageHeader({ children }: { children?: React.ReactNode }) {
     { href: "/", label: "home" },
     { href: "/docs", label: "docs" },
     { href: "/dashboard", label: "dashboard" },
-    ...(!isAuthenticated ? [{ href: "/auth", label: "sign in" }] : []),
+    ...(!isAuthenticated ? [{ href: "/dashboard#api-key", label: "api key" }] : []),
   ];
 
   return (

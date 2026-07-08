@@ -12,7 +12,196 @@ function extractClaimParams(claimUrl: string) {
   };
 }
 
+const MINIMAL_APP_SPEC = {
+  routes: {
+    "/": {
+      page: {
+        root: "h",
+        elements: {
+          h: { type: "Heading", props: { level: 1, children: "Hello" }, children: [] },
+        },
+      },
+    },
+  },
+};
+
 describe("workspace bootstrap flow", () => {
+  it("creates a no-login personal key that can publish immediately", async () => {
+    const t = convexTest(schema, modules);
+
+    const createResponse = await t.fetch("/v1/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "solo-deploy" }),
+    });
+    expect(createResponse.status).toBe(201);
+
+    const created = await createResponse.json();
+    expect(created.workspaceId).toBeTypeOf("string");
+    expect(created.apiKey).toMatch(/^artifact_/);
+    expect(created.workspaceStatus).toBe("active");
+    expect(created.plan).toBe("free");
+    expect(created.claimUrl).toContain("/claim?");
+
+    const whoamiResponse = await t.fetch("/v1/whoami", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${created.apiKey}` },
+    });
+    expect(whoamiResponse.status).toBe(200);
+    const whoami = await whoamiResponse.json();
+    expect(whoami).toMatchObject({
+      workspaceId: created.workspaceId,
+      workspaceStatus: "active",
+      plan: "free",
+      keyType: "workspace",
+    });
+    expect(whoami.allowedOps).toContain("artifacts:create");
+    expect(whoami.allowedOps).toContain("apps:create");
+    expect(whoami.allowedOps).toContain("datasets:create");
+
+    const publishResponse = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${created.apiKey}`,
+        "Content-Type": "text/html",
+      },
+      body: "<html><body><h1>Hello</h1></body></html>",
+    });
+    expect(publishResponse.status).toBe(201);
+    const published = await publishResponse.json();
+    expect(published.url).toContain("/a/");
+
+    const appResponse = await t.fetch("/v1/apps", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${created.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(MINIMAL_APP_SPEC),
+    });
+    expect(appResponse.status).toBe(201);
+    const app = await appResponse.json();
+    expect(app.url).toContain("/app/");
+  });
+
+  it("claims a no-login personal workspace and attaches existing resources", async () => {
+    const t = convexTest(schema, modules);
+
+    const createResponse = await t.fetch("/v1/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "claim-personal" }),
+    });
+    const created = await createResponse.json();
+
+    const publishResponse = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${created.apiKey}`,
+        "Content-Type": "text/html",
+      },
+      body: "<html><body><h1>Before claim</h1></body></html>",
+    });
+    expect(publishResponse.status).toBe(201);
+    const artifact = await publishResponse.json();
+
+    const appResponse = await t.fetch("/v1/apps", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${created.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(MINIMAL_APP_SPEC),
+    });
+    expect(appResponse.status).toBe(201);
+    const app = await appResponse.json();
+
+    const userId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        email: "claim-personal@example.com",
+      });
+    });
+    const asUser = t.withIdentity({
+      issuer: "https://github.com/login/oauth",
+      subject: `${userId}|session_123`,
+      tokenIdentifier: "https://github.com/login/oauth|claim-personal",
+      email: "claim-personal@example.com",
+      name: "Claim Personal",
+    });
+    await asUser.mutation(api.users.ensureCurrentUser, {});
+
+    const claimParams = extractClaimParams(created.claimUrl);
+    const claimResult = await asUser.mutation(api.workspaces.claimWorkspace, {
+      workspaceId: claimParams.workspaceId!,
+      claimToken: claimParams.claimToken!,
+    });
+    expect(claimResult).toMatchObject({
+      workspaceId: created.workspaceId,
+      workspaceStatus: "active",
+      plan: "free",
+    });
+
+    const claimedState = await t.run(async (ctx) => {
+      const user = await ctx.db.get(userId);
+      const workspace = await ctx.db
+        .query("workspaces")
+        .withIndex("by_workspaceId", (q) => q.eq("workspaceId", created.workspaceId))
+        .unique();
+      const claimedArtifact = await ctx.db
+        .query("artifacts")
+        .withIndex("by_artifactId", (q) => q.eq("artifactId", artifact.id))
+        .unique();
+      const claimedApp = await ctx.db
+        .query("apps")
+        .withIndex("by_appId", (q) => q.eq("appId", app.id))
+        .unique();
+      return {
+        defaultWorkspaceId: user?.defaultWorkspaceId,
+        workspaceId: workspace?._id,
+        workspaceOwnerId: workspace?.ownerUserId,
+        artifactOwnerId: claimedArtifact?.ownerId,
+        appOwnerId: claimedApp?.ownerId,
+      };
+    });
+    expect(claimedState.defaultWorkspaceId).toBe(claimedState.workspaceId);
+    expect(claimedState.workspaceOwnerId).toBe(userId);
+    expect(claimedState.artifactOwnerId).toBe(userId);
+    expect(claimedState.appOwnerId).toBe(userId);
+  });
+
+  it("applies free workspace quota to no-login personal keys", async () => {
+    const t = convexTest(schema, modules);
+
+    const createResponse = await t.fetch("/v1/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "quota-check" }),
+    });
+    const created = await createResponse.json();
+
+    for (const index of [1, 2, 3]) {
+      const response = await t.fetch("/v1/artifacts", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${created.apiKey}`,
+          "Content-Type": "text/html",
+        },
+        body: `<html><body><h1>${index}</h1></body></html>`,
+      });
+      expect(response.status).toBe(201);
+    }
+
+    const limited = await t.fetch("/v1/artifacts", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${created.apiKey}`,
+        "Content-Type": "text/html",
+      },
+      body: "<html><body><h1>4</h1></body></html>",
+    });
+    expect(limited.status).toBe(402);
+  });
+
   it("creates an unclaimed workspace key, exposes whoami/usage, and blocks apps", async () => {
     const t = convexTest(schema, modules);
 
@@ -124,7 +313,7 @@ describe("workspace bootstrap flow", () => {
     expect(appsResponse.status).toBe(200);
   });
 
-  it("replays POST /v1/workspaces when the same idempotency key is reused", async () => {
+  it("does not replay API key secrets when an idempotency key is reused", async () => {
     const t = convexTest(schema, modules);
     const headers = {
       "Content-Type": "application/json",
@@ -147,17 +336,26 @@ describe("workspace bootstrap flow", () => {
 
     const firstBody = await first.json();
     const secondBody = await second.json();
-    expect(second.headers.get("X-Idempotent-Replay")).toBe("true");
-    expect(secondBody).toEqual(firstBody);
+    expect(second.headers.get("X-Idempotent-Replay")).toBeNull();
+    expect(secondBody.workspaceId).not.toBe(firstBody.workspaceId);
+    expect(secondBody.apiKey).not.toBe(firstBody.apiKey);
 
-    const conflict = await t.fetch("/v1/workspaces", {
+    const personalFirst = await t.fetch("/v1/keys", {
       method: "POST",
       headers,
-      body: JSON.stringify({ name: "different" }),
+      body: JSON.stringify({ name: "stable" }),
     });
-    expect(conflict.status).toBe(409);
-    expect(await conflict.json()).toEqual({
-      error: "Idempotency key reused with different request payload",
+    const personalSecond = await t.fetch("/v1/keys", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "stable" }),
     });
+    expect(personalFirst.status).toBe(201);
+    expect(personalSecond.status).toBe(201);
+    const personalFirstBody = await personalFirst.json();
+    const personalSecondBody = await personalSecond.json();
+    expect(personalSecond.headers.get("X-Idempotent-Replay")).toBeNull();
+    expect(personalSecondBody.workspaceId).not.toBe(personalFirstBody.workspaceId);
+    expect(personalSecondBody.apiKey).not.toBe(personalFirstBody.apiKey);
   });
 });

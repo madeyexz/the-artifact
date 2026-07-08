@@ -822,40 +822,41 @@ export default function DocsPage() {
           <SectionHeading id="authentication" n="01" label="Authentication" />
           <p className="text-graphite-strong leading-relaxed mb-5 text-[15.5px]">
             All API requests require a Bearer token in the{" "}
-            <Code>Authorization</Code> header. Bootstrap a sandbox workspace
-            programmatically, or sign in and manage a claimed workspace from
-            the dashboard.
+            <Code>Authorization</Code> header. For a self-hosted deployment,
+            generate a no-login personal key first; sign-in is optional account
+            management.
           </p>
           <ol className="space-y-3 text-[15px] text-graphite-strong mb-8 list-none pl-0">
             {[
               <>
-                Agent-first path: call <Code>POST /v1/workspaces</Code> to get
-                an unclaimed workspace key and claim URL instantly.
+                No-login path: call <Code>POST /v1/keys</Code> to create an
+                active free workspace key instantly.
               </>,
               <>
-                Human-claim path: visit the claim URL and sign in with GitHub
-                to unlock claimed-workspace capabilities such as apps.
+                Browser path: open the{" "}
+                <Link href="/dashboard#api-key" className="text-ink underline decoration-dotted underline-offset-4 hover:text-signal">
+                  dashboard starter
+                </Link>{" "}
+                and click Generate API key.
               </>,
               <>
+                Agent-sandbox path: call <Code>POST /v1/workspaces</Code> to
+                get an unclaimed sandbox key and claim URL.
+              </>,
+              <>
+                Optional account path:{" "}
                 <Link href="/auth" className="text-ink underline decoration-dotted underline-offset-4 hover:text-signal">
-                  Sign in with GitHub
+                  sign in
                 </Link>{" "}
-                to create or access your dashboard account directly.
+                later for account-backed dashboard management.
               </>,
               <>
-                Open the{" "}
-                <Link href="/dashboard" className="text-ink underline decoration-dotted underline-offset-4 hover:text-signal">
-                  dashboard
-                </Link>{" "}
-                after sign-in.
-              </>,
-              <>
-                Generate your API key from the dashboard. It is displayed{" "}
+                API keys are displayed{" "}
                 <span className="text-ink font-semibold">once</span> — copy it
                 and store it securely.
               </>,
               <>
-                If you lose your key, regenerate it from the{" "}
+                Signed-in users can regenerate dashboard keys from the{" "}
                 <Link href="/dashboard" className="text-ink underline decoration-dotted underline-offset-4 hover:text-signal">
                   dashboard
                 </Link>
@@ -868,6 +869,18 @@ export default function DocsPage() {
               </li>
             ))}
           </ol>
+          <div className="text-meta mb-2">Create a no-login key</div>
+          <TrackedCodeBlock
+            copyText={`curl -X POST ${API}/v1/keys \\
+  -H "Content-Type: application/json" \\
+  -d '{"name":"Personal workspace"}'`}
+            eventProperties={{ endpoint: "authentication", method: "POST" }}
+            label="POST /v1/keys"
+          >
+            {`curl -X POST ${API}/v1/keys \\
+  -H "Content-Type: application/json" \\
+  -d '{"name":"Personal workspace"}'`}
+          </TrackedCodeBlock>
           <div className="text-meta mb-2">Header format</div>
           <TrackedCodeBlock
             copyText="Authorization: Bearer your_artifact_api_key"

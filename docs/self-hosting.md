@@ -6,7 +6,7 @@ This guide walks through running your own `mysite-artifact` deployment.
 
 - Bun
 - A Convex account and project
-- OAuth credentials for GitHub and/or Google
+- OAuth credentials for GitHub and/or Google, only if you want account sign-in
 - A Stripe account if you want paid plans
 - A PostHog project if you want product analytics
 - A frontend host such as Vercel
@@ -49,6 +49,11 @@ Set the server-side environment variables on Convex:
 ```bash
 bunx convex env set CONVEX_SITE_URL https://<deployment>.convex.site
 bunx convex env set SITE_URL http://localhost:3001
+```
+
+Optional OAuth sign-in:
+
+```bash
 bunx convex env set AUTH_GITHUB_ID <github-oauth-client-id>
 bunx convex env set AUTH_GITHUB_SECRET <github-oauth-client-secret>
 bunx convex env set AUTH_GOOGLE_ID <google-oauth-client-id>
@@ -73,9 +78,10 @@ bunx convex env set ADMIN_SECRET <admin-secret>
 For a free-only instance, leave the Stripe variables unset. If you enable paid
 plans locally, use test/sandbox Stripe values.
 
-## 4. Configure OAuth Providers
+## 4. Optional: Configure OAuth Providers
 
-Create OAuth apps in GitHub and Google, then add Convex Auth callbacks:
+Create OAuth apps in GitHub and Google only if you want sign-in, claimed
+workspaces, or account-backed dashboard management. Add Convex Auth callbacks:
 
 ```text
 https://<deployment>.convex.site/api/auth/callback/github
@@ -108,7 +114,15 @@ bunx tsc --noEmit
 bun run build
 ```
 
-Create an API key from the dashboard, then publish a test artifact:
+Open the app and click **Generate API key**, or create one from the API:
+
+```bash
+curl -X POST https://<deployment>.convex.site/v1/keys \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Personal workspace"}'
+```
+
+Then publish a test artifact:
 
 ```bash
 curl -X POST https://<deployment>.convex.site/v1/artifacts \

@@ -40,17 +40,27 @@ export const createApp = internalMutation({
     plan: v.string(),
   },
   handler: async (ctx, args) => {
-    if (!args.ownerId) {
-      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });
-    }
-    const existingApps = await ctx.db
-      .query("apps")
-      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
-      .take(1);
-    const existingArtifacts = await ctx.db
-      .query("artifacts")
-      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
-      .take(1);
+    const [existingApps, existingArtifacts] = args.ownerId
+      ? await Promise.all([
+          ctx.db
+            .query("apps")
+            .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId!))
+            .take(1),
+          ctx.db
+            .query("artifacts")
+            .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId!))
+            .take(1),
+        ])
+      : await Promise.all([
+          ctx.db
+            .query("apps")
+            .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+            .take(1),
+          ctx.db
+            .query("artifacts")
+            .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+            .take(1),
+        ]);
     const isFirstAppCreated =
       existingApps.length === 0 && existingArtifacts.length === 0;
 
@@ -58,18 +68,31 @@ export const createApp = internalMutation({
     if (args.plan === "free") {
       const now = Date.now();
 
-      const apps = await ctx.db
-        .query("apps")
-        .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
-        .collect();
+      const [apps, artifacts] = args.ownerId
+        ? await Promise.all([
+            ctx.db
+              .query("apps")
+              .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId!))
+              .collect(),
+            ctx.db
+              .query("artifacts")
+              .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId!))
+              .collect(),
+          ])
+        : await Promise.all([
+            ctx.db
+              .query("apps")
+              .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+              .collect(),
+            ctx.db
+              .query("artifacts")
+              .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+              .collect(),
+          ]);
       const activeApps = apps.filter(
         (a) => !a.deletedAt && (!a.expiresAt || a.expiresAt > now),
       ).length;
 
-      const artifacts = await ctx.db
-        .query("artifacts")
-        .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
-        .collect();
       const activeArtifacts = artifacts.filter(
         (a) => !a.deletedAt && (!a.expiresAt || a.expiresAt > now),
       ).length;

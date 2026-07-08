@@ -4,13 +4,13 @@ import {
   nextjsMiddlewareRedirect,
 } from "@convex-dev/auth/nextjs/server";
 
-const isDashboardRoute = createRouteMatcher(["/dashboard(.*)"]);
+const isAccountDashboardRoute = createRouteMatcher(["/dashboard/connectors(.*)"]);
 const isAuthRoute = createRouteMatcher(["/auth(.*)"]);
 
 export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
   const isAuthenticated = await convexAuth.isAuthenticated();
 
-  if (isDashboardRoute(request) && !isAuthenticated) {
+  if (isAccountDashboardRoute(request) && !isAuthenticated) {
     return nextjsMiddlewareRedirect(request, "/auth");
   }
 

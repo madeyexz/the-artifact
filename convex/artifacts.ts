@@ -85,15 +85,34 @@ export const createArtifact = internalMutation({
           .take(1);
     const isFirstArtifactCreated = existingArtifacts.length === 0;
 
-    // Transactional quota check: count and insert in the same transaction
-    if (args.plan === "free" && args.ownerId) {
+    // Transactional quota check: count artifacts + apps in the same transaction.
+    if (args.plan === "free") {
       const now = Date.now();
-      const artifacts = await ctx.db
-        .query("artifacts")
-        .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
-        .collect();
+      const [artifacts, apps] = args.ownerId
+        ? await Promise.all([
+            ctx.db
+              .query("artifacts")
+              .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId!))
+              .collect(),
+            ctx.db
+              .query("apps")
+              .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId!))
+              .collect(),
+          ])
+        : await Promise.all([
+            ctx.db
+              .query("artifacts")
+              .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+              .collect(),
+            ctx.db
+              .query("apps")
+              .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+              .collect(),
+          ]);
 
       const activeCount = artifacts.filter(
+        (a) => !a.deletedAt && (!a.expiresAt || a.expiresAt > now),
+      ).length + apps.filter(
         (a) => !a.deletedAt && (!a.expiresAt || a.expiresAt > now),
       ).length;
 

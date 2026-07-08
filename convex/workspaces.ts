@@ -82,6 +82,47 @@ async function linkLegacyUserResourcesToWorkspace(
   }
 }
 
+async function linkWorkspaceResourcesToUser(
+  ctx: MutationCtx,
+  workspaceId: Id<"workspaces">,
+  userId: Id<"users">,
+) {
+  const [artifacts, apps, images, csvFiles, datasets] = await Promise.all([
+    ctx.db
+      .query("artifacts")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+      .collect(),
+    ctx.db
+      .query("apps")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+      .collect(),
+    ctx.db
+      .query("images")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+      .collect(),
+    ctx.db
+      .query("csvFiles")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+      .collect(),
+    ctx.db
+      .query("datasets")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+      .collect(),
+  ]);
+
+  for (const resource of [
+    ...artifacts,
+    ...apps,
+    ...images,
+    ...csvFiles,
+    ...datasets,
+  ]) {
+    if (!resource.ownerId) {
+      await ctx.db.patch(resource._id, { ownerId: userId });
+    }
+  }
+}
+
 async function getWorkspaceByWorkspaceId(
   ctx: QueryCtx | MutationCtx,
   workspaceId: string,
@@ -229,6 +270,43 @@ export const createWorkspace = internalMutation({
   },
 });
 
+export const createPersonalWorkspace = internalMutation({
+  args: {
+    workspaceId: v.string(),
+    name: v.optional(v.string()),
+    apiKeyHash: v.string(),
+    keyName: v.string(),
+    claimTokenHash: v.string(),
+    claimExpiresAt: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const workspaceDbId = await ctx.db.insert("workspaces", {
+      workspaceId: args.workspaceId,
+      name: args.name ?? "Personal workspace",
+      status: "active",
+      plan: "free",
+      claimTokenHash: args.claimTokenHash,
+      claimExpiresAt: args.claimExpiresAt,
+      claimedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const keyId = await ctx.db.insert("workspaceKeys", {
+      workspaceId: workspaceDbId,
+      name: args.keyName,
+      apiKeyHash: args.apiKeyHash,
+      createdAt: now,
+    });
+
+    return {
+      workspaceDbId,
+      keyId,
+    };
+  },
+});
+
 export const ensureDefaultWorkspaceForUser = internalMutation({
   args: {
     userId: v.id("users"),
@@ -337,9 +415,6 @@ export const claimWorkspace = mutation({
   },
   handler: async (ctx, args) => {
     const { user } = await ensureCurrentUserRecord(ctx);
-    await ctx.runMutation(internal.workspaces.ensureDefaultWorkspaceForUser, {
-      userId: user._id,
-    });
 
     const workspace = await getWorkspaceByWorkspaceId(ctx, args.workspaceId);
     if (!workspace) {
@@ -349,7 +424,7 @@ export const claimWorkspace = mutation({
       });
     }
 
-    if (workspace.status === "active") {
+    if (workspace.status === "active" && workspace.ownerUserId) {
       throw new ConvexError({
         code: "CONFLICT",
         message: "Workspace already claimed",
@@ -401,6 +476,12 @@ export const claimWorkspace = mutation({
       claimTokenHash: undefined,
       claimExpiresAt: undefined,
     });
+    await ctx.db.patch(user._id, {
+      defaultWorkspaceId: workspace._id,
+      updatedAt: now,
+    });
+    await linkWorkspaceResourcesToUser(ctx, workspace._id, user._id);
+    await linkLegacyUserResourcesToWorkspace(ctx, user._id, workspace._id);
 
     await ctx.runMutation(internal.events.trackEvent, {
       type: "workspace_claimed",

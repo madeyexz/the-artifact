@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
+import { AnonymousKeyStarter } from "@/components/AnonymousKeyStarter";
 import { PageHeader } from "@/components/PageHeader";
 import {
   captureAnalyticsEvent,
@@ -110,6 +111,34 @@ function DashboardSkeleton() {
   );
 }
 
+function PublicDashboardStarter() {
+  return (
+    <main className="mx-auto max-w-6xl px-6 py-10">
+      <div className="mb-8 border-b border-rule pb-5 text-meta">
+        Self-host starter
+      </div>
+
+      <div className="mb-10 grid gap-8 md:grid-cols-[0.95fr_1.05fr] md:items-start">
+        <div>
+          <h1 className="display-section mb-4 text-[clamp(36px,5vw,56px)]">
+            Publish without<br />an account.
+          </h1>
+          <p className="max-w-md text-[15.5px] leading-7 text-graphite-strong">
+            Generate a workspace API key for this deployment, paste it into an
+            agent, and start storing public pages through the REST API.
+          </p>
+          <p className="mt-5 text-sm leading-6 text-graphite">
+            Sign in later only if you want account-backed dashboard management,
+            claiming, or paid-plan controls.
+          </p>
+        </div>
+
+        <AnonymousKeyStarter sourceSurface="dashboard_public" compact />
+      </div>
+    </main>
+  );
+}
+
 function StatusPill({
   kind,
   children,
@@ -156,12 +185,6 @@ export default function DashboardPage() {
   const [sortBy, setSortBy] = useState<"name" | "views" | "created">("created");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [searchQuery, setSearchQuery] = useState("");
-
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push("/auth");
-    }
-  }, [isAuthenticated, isLoading, router]);
 
   const dashboardData = useQuery(
     api.dashboard.getDashboardData,
@@ -297,7 +320,19 @@ export default function DashboardPage() {
   }
 
   if (!isAuthenticated || !profile) {
-    return null;
+    return (
+      <>
+        <PageHeader>
+          <Link
+            href="/auth"
+            className="text-meta hover:text-ink px-2 py-1.5 transition-colors"
+          >
+            Sign in
+          </Link>
+        </PageHeader>
+        <PublicDashboardStarter />
+      </>
+    );
   }
 
   const allArtifacts = artifacts ?? [];

@@ -124,30 +124,29 @@ describe("DocsPage", () => {
     expect(screen.getByText("402")).toBeDefined();
   });
 
-  it("includes auth flow instructions with auth link", () => {
+  it("includes no-login key flow instructions", () => {
     render(<DocsPage />);
     // Auth section should exist (heading and ToC link)
     const authElements = screen.getAllByText("Authentication");
     expect(authElements.length).toBeGreaterThanOrEqual(1);
 
-    // Should mention how to get the API key
-    const authLinks = screen.getAllByText(/sign in with github/i).filter(
+    const starterLinks = screen.getAllByText(/dashboard starter/i).filter(
       (el) => el.tagName.toLowerCase() === "a",
     );
-    expect(authLinks.length).toBeGreaterThanOrEqual(1);
+    expect(starterLinks.length).toBeGreaterThanOrEqual(1);
 
-    // Should have a link to /auth
-    expect(authLinks[0].getAttribute("href")).toBe("/auth");
+    expect(starterLinks[0].getAttribute("href")).toBe("/dashboard#api-key");
   });
 
-  it("includes auth flow steps: GitHub sign-in, dashboard, get key, regenerate", () => {
+  it("includes auth flow steps: no-login key, dashboard, optional sign-in, regenerate", () => {
     render(<DocsPage />);
     const main = document.querySelector("main");
     const mainText = main?.textContent ?? "";
 
-    expect(mainText).toContain("GitHub");
+    expect(mainText).toContain("POST /v1/keys");
     expect(mainText).toContain("dashboard");
-    expect(mainText).toContain("Generate your API key");
+    expect(mainText).toContain("Generate API key");
+    expect(mainText).toContain("sign in");
     expect(mainText).toContain("regenerate");
   });
 
@@ -191,7 +190,7 @@ describe("DocsPage", () => {
     expect(hrefs).toContain("/");
     expect(hrefs).toContain("/docs");
     expect(hrefs).toContain("/dashboard");
-    expect(hrefs).toContain("/auth");
+    expect(hrefs).toContain("/dashboard#api-key");
   });
 
   it("shows Content-Type and Authorization headers in all endpoint examples", () => {
@@ -201,8 +200,10 @@ describe("DocsPage", () => {
       (el) => el.textContent ?? "",
     );
 
-    // POST should have Content-Type and Authorization
-    const postBlock = codeTexts.find((t) => t.includes("curl -X POST"));
+    // Protected POST should have Content-Type and Authorization
+    const postBlock = codeTexts.find(
+      (t) => t.includes("curl -X POST") && t.includes("/v1/artifacts"),
+    );
     expect(postBlock).toContain("Content-Type: text/html");
     expect(postBlock).toContain("Authorization: Bearer");
 

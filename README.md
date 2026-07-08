@@ -2,7 +2,7 @@
 
 One-request hosting for agents, apps, images, CSV files, and datasets.
 
-`mysite-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, host a raw CSV file, publish a routed app spec, or store a reusable JSON dataset in one request, get back a live public URL, and manage everything from a small authenticated dashboard.
+`mysite-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, host a raw CSV file, publish a routed app spec, or store a reusable JSON dataset in one request, get back a live public URL, and start with a no-login API key on your own deployment.
 
 ## License
 
@@ -21,7 +21,7 @@ Contributions are welcome under the same license; see [CONTRIBUTING.md](./CONTRI
 - **Data-first app composition**: create workspace datasets once, then fetch those returned `/d/:workspaceId/:name.json` URLs from hosted apps and HTML artifacts
 - **AI integration**: `GET /v1/catalog/*` covers single-page artifact specs, and `GET /v1/apps/catalog/*` covers multi-page `NextAppSpec` generation for LLMs
 - **MCP server**: `POST /mcp` exposes 5 page tools (`publish_page`, `get_page`, `update_page`, `delete_page`, `list_pages`) as a remote MCP connector for Claude.ai and ChatGPT, with OAuth 2.1 sign-in (Google/GitHub). See `docs/MCP.md`.
-- GitHub + Google OAuth, API key auth, REST CRUD for artifacts, apps, images, CSV files, and datasets
+- No-login API key generation, optional GitHub + Google OAuth, and REST CRUD for artifacts, apps, images, CSV files, and datasets
 - safety controls: payload limits, per-key and per-IP rate limiting, sandboxed headers, soft delete, abuse reporting
 - Stripe billing (free/pro), PostHog analytics
 - 300+ tests with Vitest + TypeScript + Next build checks
@@ -39,11 +39,12 @@ Contributions are welcome under the same license; see [CONTRIBUTING.md](./CONTRI
 
 ## Product behavior
 
-### Auth and dashboard
+### Keys and dashboard
 
-- Users sign in with GitHub or Google OAuth.
-- API keys are generated from the dashboard, shown once, and can be regenerated later.
-- The dashboard shows current plan, artifact list, copyable URLs, and Stripe billing actions.
+- `POST /v1/keys` creates an active free workspace key without signup. This is the self-hosted first mile.
+- `POST /v1/workspaces` creates an unclaimed sandbox workspace with a claim URL for agent bootstrap flows.
+- Signed-in users can still manage account-backed workspace keys from the dashboard.
+- The dashboard shows current plan, artifact list, copyable URLs, and Stripe billing actions when signed in.
 
 ### Artifacts (single-page HTML)
 
@@ -113,6 +114,7 @@ Contributions are welcome under the same license; see [CONTRIBUTING.md](./CONTRI
 
 - [Bun](https://bun.sh)
 - a Convex project/deployment
+- OAuth credentials, only if you want sign-in and account-backed dashboards
 - a Stripe account with a recurring Pro price, only if you want paid plans
 - a PostHog project/API key if you want analytics enabled
 
@@ -149,6 +151,11 @@ Set these on your Convex deployment:
 ```bash
 bunx convex env set CONVEX_SITE_URL https://<your-deployment>.convex.site
 bunx convex env set SITE_URL http://localhost:3001
+```
+
+Optional OAuth sign-in:
+
+```bash
 bunx convex env set AUTH_GITHUB_ID <github-oauth-client-id>
 bunx convex env set AUTH_GITHUB_SECRET <github-oauth-client-secret>
 bunx convex env set AUTH_GOOGLE_ID <google-oauth-client-id>
@@ -174,7 +181,7 @@ bunx convex env set DEV_MAGIC_LINK_TOKEN true
 What these are for:
 
 - `CONVEX_SITE_URL`: canonical base URL for returned artifact links and server-side HTTP responses
-- `SITE_URL`: app origin Convex Auth redirects back to after OAuth
+- `SITE_URL`: app origin used for frontend redirects and Convex Auth OAuth callbacks
 - `AUTH_GITHUB_ID`: GitHub OAuth app client ID
 - `AUTH_GITHUB_SECRET`: GitHub OAuth app client secret
 - `AUTH_GOOGLE_ID`: Google OAuth 2.0 client ID (Cloud Console → APIs & Services → Credentials). Authorized redirect URI: `https://<deployment>.convex.site/api/auth/callback/google`
@@ -203,6 +210,25 @@ bun dev
 ```
 
 The app runs on `http://localhost:3001`.
+
+Open the app and click **Generate API key**, or generate one directly:
+
+```bash
+curl -X POST https://<your-deployment>.convex.site/v1/keys \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Personal workspace"}'
+```
+
+Then publish:
+
+```bash
+curl -X POST https://<your-deployment>.convex.site/v1/artifacts \
+  -H "Authorization: Bearer <api-key>" \
+  -H "Content-Type: text/html" \
+  -d '<html><body><h1>Hello from mysite-artifact</h1></body></html>'
+```
+
+The response includes a public `/a/:id` URL.
 
 For a full self-hosting walkthrough, including OAuth, optional Stripe, PostHog, and
 deployment notes, see [docs/self-hosting.md](./docs/self-hosting.md).

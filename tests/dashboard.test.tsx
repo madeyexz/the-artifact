@@ -80,10 +80,14 @@ describe("DashboardPage", () => {
     cleanup();
   });
 
-  it("redirects unauthenticated users to /auth", () => {
+  it("shows a no-login API key starter for unauthenticated users", () => {
     render(<DashboardPage />);
 
-    expect(mockPush).toHaveBeenCalledWith("/auth");
+    expect(mockPush).not.toHaveBeenCalledWith("/auth");
+    expect(screen.getByText(/publish without/i)).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: /generate api key/i }),
+    ).toBeDefined();
   });
 
   it("shows a skeleton loading state while auth is loading", () => {

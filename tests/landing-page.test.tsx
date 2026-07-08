@@ -57,17 +57,19 @@ describe("LandingPage", () => {
     expect(preContent).toContain("Bearer");
     expect(preContent).toContain("Content-Type");
     expect(preContent).toContain("text/html");
-    expect(preContent).toContain("--data-binary");
-    expect(preContent).toContain("@report.html");
+    expect(preContent).toContain("-d");
+    expect(preContent).toContain("Hello from my-site.io");
   });
 
-  it("renders a signup CTA that links to /auth (VAL-MKT-003)", () => {
+  it("renders a no-login API key CTA (VAL-MKT-003)", () => {
     render(<LandingPage />);
-    // Should have visible CTA(s) linking to /auth
-    const authLinks = screen
-      .getAllByRole("link", { name: /sign up|get started/i })
-      .filter((link) => link.getAttribute("href") === "/auth");
-    expect(authLinks.length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByRole("button", { name: /generate api key/i }),
+    ).toBeDefined();
+    const keyLinks = screen
+      .getAllByRole("link", { name: /api key|generate api key/i })
+      .filter((link) => link.getAttribute("href") === "#api-key");
+    expect(keyLinks.length).toBeGreaterThanOrEqual(1);
   });
 
   it("has navigation link to Docs reachable within one click (VAL-MKT-007, VAL-MKT-008)", () => {
@@ -79,13 +81,12 @@ describe("LandingPage", () => {
     expect(docsLinks.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("has navigation link to Sign Up reachable within one click (VAL-MKT-007)", () => {
+  it("has navigation link to API key generation within one click (VAL-MKT-007)", () => {
     render(<LandingPage />);
-    // Should have at least one signup link pointing to /auth
-    const signupLinks = screen
-      .getAllByRole("link", { name: /sign up|get started/i })
-      .filter((link) => link.getAttribute("href") === "/auth");
-    expect(signupLinks.length).toBeGreaterThanOrEqual(1);
+    const keyLinks = screen
+      .getAllByRole("link", { name: /api key/i })
+      .filter((link) => link.getAttribute("href") === "#api-key");
+    expect(keyLinks.length).toBeGreaterThanOrEqual(1);
   });
 
   it("displays the product name", () => {
@@ -93,7 +94,7 @@ describe("LandingPage", () => {
     expect(screen.getAllByText(/my-site\.io/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders a navigation with Docs, Dashboard, and Sign Up links", () => {
+  it("renders a navigation with Docs, Dashboard, and API Key links", () => {
     render(<LandingPage />);
     const nav = document.querySelector("nav");
     expect(nav).not.toBeNull();
@@ -102,7 +103,7 @@ describe("LandingPage", () => {
     const hrefs = Array.from(navLinks).map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("/docs");
     expect(hrefs).toContain("/dashboard");
-    expect(hrefs).toContain("/auth");
+    expect(hrefs).toContain("#api-key");
   });
 
   it("has Dashboard reachable from landing within 1 click (VAL-CROSS-009)", () => {

@@ -99,7 +99,7 @@ app.use("/v1/*", async (c, next) => {
     );
     c.res.headers.set(
       "Access-Control-Allow-Headers",
-      "Content-Type, Authorization, X-Client-Name, X-Client-Version, X-Run-Id",
+      "Content-Type, Authorization, Idempotency-Key, X-Client-Name, X-Client-Version, X-Run-Id",
     );
   });
 
@@ -110,7 +110,7 @@ app.options("/v1/*", (c) => {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
       "Access-Control-Allow-Headers":
-        "Content-Type, Authorization, X-Client-Name, X-Client-Version, X-Run-Id",
+        "Content-Type, Authorization, Idempotency-Key, X-Client-Name, X-Client-Version, X-Run-Id",
       "Access-Control-Max-Age": "86400",
     },
   });
@@ -1150,6 +1150,95 @@ const serveArtifact = async (c: AppContext) => {
 app.get("/a/:id", serveArtifact);
 app.get("/a/:id/:slug", serveArtifact);
 
+// --- POST /v1/keys ---
+app.post("/v1/keys", async (c: AppContext) => {
+  const startedAt = Date.now();
+  const requestId = getRequestId(c);
+  const route = "/v1/keys";
+
+  let body: { name?: string } = {};
+  try {
+    const rawText = await c.req.text();
+    if (rawText.trim().length > 0) {
+      body = JSON.parse(rawText) as { name?: string };
+    }
+  } catch {
+    const response = jsonError(c, 400, "Invalid JSON body");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
+  }
+
+  const rateLimitResult = await c.env.runMutation(
+    internal.rateLimit.consumeWorkspaceCreateIpRateLimit,
+    { ip: getRequestIp(c) },
+  );
+  if (!rateLimitResult.ok) {
+    const response = rateLimitResponse(rateLimitResult.retryAfter!);
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
+  }
+
+  const apiKey = generateApiKey();
+  const apiKeyHash = await hashApiKey(apiKey);
+  const workspaceId = generateWorkspaceId();
+  const claimToken = generateClaimToken();
+  const claimTokenHash = await hashString(claimToken);
+  const claimExpiresAt = Date.now() + UNCLAIMED_WORKSPACE_TTL_MS;
+
+  await c.env.runMutation(internal.workspaces.createPersonalWorkspace, {
+    workspaceId,
+    name: body.name,
+    apiKeyHash,
+    keyName: "default",
+    claimTokenHash,
+    claimExpiresAt,
+  });
+
+  const response = c.json(
+    {
+      workspaceId,
+      apiKey,
+      claimUrl: `${getFrontendUrl()}/claim?workspaceId=${encodeURIComponent(
+        workspaceId,
+      )}&token=${encodeURIComponent(claimToken)}`,
+      workspaceStatus: "active",
+      plan: "free",
+      keyType: "workspace",
+    },
+    201,
+  );
+
+  await trackHttpEvent(c, {
+    type: "workspace_created",
+    route,
+    requestId,
+    metadata: {
+      workspace_id: workspaceId,
+      workspace_status: "active",
+      plan: "free",
+      source_surface: "no_login_key",
+    },
+  });
+  await trackApiRequestCompleted(c, {
+    route,
+    requestId,
+    startedAt,
+    statusCode: response.status,
+  });
+
+  return response;
+});
+
 // --- POST /v1/workspaces ---
 app.post("/v1/workspaces", async (c: AppContext) => {
   const startedAt = Date.now();
@@ -1171,16 +1260,6 @@ app.post("/v1/workspaces", async (c: AppContext) => {
       statusCode: response.status,
     });
     return response;
-  }
-
-  const requestHash = await hashString(JSON.stringify({ name: body.name ?? null }));
-  const replay = await getIdempotentResponse(
-    c,
-    { scopeKind: "ip", scopeId: getRequestIp(c) },
-    requestHash,
-  );
-  if (replay) {
-    return replay;
   }
 
   const rateLimitResult = await c.env.runMutation(
@@ -1243,12 +1322,7 @@ app.post("/v1/workspaces", async (c: AppContext) => {
     statusCode: response.status,
   });
 
-  return await storeIdempotentJsonResponse(
-    c,
-    { scopeKind: "ip", scopeId: getRequestIp(c) },
-    requestHash,
-    response,
-  );
+  return response;
 });
 
 // --- GET /v1/whoami ---
