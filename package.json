@@ -52,7 +52,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.5.2",
     "convex-test": "0.0.41",
-    "esbuild": "^0.27.7",
+    "esbuild": "^0.28.1",
     "eslint": "^9.39.4",
     "eslint-config-next": "^15.5.20",
     "jsdom": "^29.1.1",
