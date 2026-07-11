@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { api } from "../_generated/api";
 import schema from "../schema";
 import { modules } from "./test.setup";
@@ -25,7 +25,22 @@ const MINIMAL_APP_SPEC = {
   },
 };
 
+afterEach(() => {
+  delete process.env.ANONYMOUS_KEY_CREATION_ENABLED;
+});
+
 describe("workspace bootstrap flow", () => {
+  it("lets operators disable anonymous permanent key creation", async () => {
+    process.env.ANONYMOUS_KEY_CREATION_ENABLED = "false";
+    const t = convexTest(schema, modules);
+
+    const response = await t.fetch("/v1/keys", { method: "POST" });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: "Anonymous key creation is disabled",
+    });
+  });
+
   it("creates a no-login personal key that can publish immediately", async () => {
     const t = convexTest(schema, modules);
 

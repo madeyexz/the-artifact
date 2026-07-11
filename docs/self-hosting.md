@@ -58,6 +58,7 @@ Set the server-side environment variables on Convex:
 ```bash
 bunx convex env set CONVEX_SITE_URL https://<deployment>.convex.site
 bunx convex env set SITE_URL http://localhost:3001
+bunx convex env set ANONYMOUS_KEY_CREATION_ENABLED true
 ```
 
 Optional OAuth sign-in:
@@ -81,12 +82,17 @@ Optional analytics and admin tooling:
 
 ```bash
 bunx convex env set POSTHOG_API_KEY <posthog-api-key>
-bunx convex env set RESEND_FROM_EMAIL "The Artifact <auth@artifact.ianhsiao.me>"
+bunx convex env set RESEND_API_KEY <resend-api-key>
+bunx convex env set RESEND_FROM_EMAIL "The Artifact <noreply@example.com>"
 bunx convex env set ADMIN_SECRET <admin-secret>
 ```
 
 For a free-only instance, leave the Stripe variables unset. If you enable paid
 plans locally, use test/sandbox Stripe values.
+
+`POST /v1/keys` is enabled by default. Set
+`ANONYMOUS_KEY_CREATION_ENABLED=false` if your deployment should accept only
+keys created through an account-backed flow. Existing keys continue to work.
 
 ## 4. Optional: Configure OAuth Providers
 
@@ -120,8 +126,10 @@ Open `http://localhost:3001`.
 
 ```bash
 bun test:once
-bunx tsc --noEmit
+bun run typecheck
+bun run lint
 bun run build
+bun audit --audit-level=high
 ```
 
 Open the app and click **Generate API key**, or create one from the API:

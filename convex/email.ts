@@ -14,8 +14,11 @@ export const sendMagicLinkEmail = internalAction({
       console.warn("[Email] RESEND_API_KEY not set — skipping email send");
       return;
     }
-    const from =
-      process.env.RESEND_FROM_EMAIL ?? "The Artifact <auth@artifact.ianhsiao.me>";
+    const from = process.env.RESEND_FROM_EMAIL;
+    if (!from) {
+      console.warn("[Email] RESEND_FROM_EMAIL not set — skipping email send");
+      return;
+    }
 
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",

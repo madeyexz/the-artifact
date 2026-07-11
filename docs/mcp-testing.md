@@ -85,8 +85,8 @@ Any failed assertion prints the offending response and exits non-zero.
 - The browser OAuth flow. The admin-seed endpoint bypasses it by design —
   the OAuth flow is covered by the Vitest `mcpOauth.test.ts` suite plus
   the manual checklist below.
-- Rate limiting. Add if/when we add specific limits to DCR or the token
-  endpoint.
+- Exhaustive rate-limit timing. Focused Vitest coverage verifies DCR and token
+  endpoint thresholds and `Retry-After` responses.
 
 ---
 

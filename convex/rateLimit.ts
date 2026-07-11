@@ -6,6 +6,7 @@ import {
 } from "convex-helpers/server/rateLimit";
 
 const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
@@ -50,12 +51,27 @@ export const WORKSPACE_CREATE_IP_RATE_LIMIT: RateLimitConfig = {
   period: DAY,
 };
 
+export const OAUTH_REGISTER_IP_RATE_LIMIT: RateLimitConfig = {
+  kind: "fixed window",
+  rate: 10,
+  period: HOUR,
+};
+
+export const OAUTH_TOKEN_IP_RATE_LIMIT: RateLimitConfig = {
+  kind: "token bucket",
+  rate: 30,
+  period: MINUTE,
+  capacity: 30,
+};
+
 export const { rateLimit, checkRateLimit, resetRateLimit } = defineRateLimits({
   apiKeySandbox: SANDBOX_RATE_LIMIT,
   apiKeyFree: FREE_RATE_LIMIT,
   apiKeyPro: PRO_RATE_LIMIT,
   ipServing: IP_SERVING_RATE_LIMIT,
   workspaceCreateIp: WORKSPACE_CREATE_IP_RATE_LIMIT,
+  oauthRegisterIp: OAUTH_REGISTER_IP_RATE_LIMIT,
+  oauthTokenIp: OAUTH_TOKEN_IP_RATE_LIMIT,
 });
 
 /**
@@ -141,3 +157,25 @@ export const consumeWorkspaceCreateIpRateLimit = internalMutation({
     return { ok: true as const, retryAfter: undefined };
   },
 });
+
+function oauthIpRateLimit(name: "oauthRegisterIp" | "oauthTokenIp") {
+  return internalMutation({
+    args: { ip: v.string() },
+    handler: async (ctx, args) => {
+      const result = await rateLimit(ctx, { name, key: args.ip });
+      if (!result.ok) {
+        return {
+          ok: false as const,
+          retryAfter: result.retryAt ?? Date.now() + 1000,
+        };
+      }
+      return { ok: true as const, retryAfter: undefined };
+    },
+  });
+}
+
+export const consumeOauthRegisterIpRateLimit = oauthIpRateLimit(
+  "oauthRegisterIp",
+);
+
+export const consumeOauthTokenIpRateLimit = oauthIpRateLimit("oauthTokenIp");

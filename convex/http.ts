@@ -1156,6 +1156,17 @@ app.post("/v1/keys", async (c: AppContext) => {
   const requestId = getRequestId(c);
   const route = "/v1/keys";
 
+  if (process.env.ANONYMOUS_KEY_CREATION_ENABLED === "false") {
+    const response = jsonError(c, 403, "Anonymous key creation is disabled");
+    await trackApiRequestCompleted(c, {
+      route,
+      requestId,
+      startedAt,
+      statusCode: response.status,
+    });
+    return response;
+  }
+
   let body: { name?: string } = {};
   try {
     const rawText = await c.req.text();

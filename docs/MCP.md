@@ -270,8 +270,8 @@ Every `POST /mcp` request:
 
 - All tokens and codes stored as `SHA-256` hashes, never plaintext (mirror the
   existing `apiKeyHash` pattern from `_lib/apiKeyUtils.ts`).
-- Audience binding: the token row stores the `audience` claim. If a future
-  v1 adds more MCP endpoints with different audiences, we validate the token
+- Audience binding: the token row stores the `audience` claim. If a later
+  version adds more MCP endpoints with different audiences, we validate the token
   was minted for *this* endpoint — closes the RFC 8707 confused-deputy hole.
 - Rate limits: `/oauth/register` at 10/hr per IP; `/oauth/token` at 30/min per
   IP. Reuse `rateLimitTables` infra already in schema.

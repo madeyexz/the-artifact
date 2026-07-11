@@ -216,6 +216,28 @@ describe("POST /oauth/register", () => {
     });
     expect(res.status).toBe(400);
   });
+
+  it("rate limits repeated client registrations by IP", async () => {
+    const t = convexTest(schema, modules);
+    const request = () =>
+      t.fetch("/oauth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "203.0.113.10",
+        },
+        body: JSON.stringify({
+          redirect_uris: ["https://claude.ai/oauth/callback"],
+        }),
+      });
+
+    for (let index = 0; index < 10; index += 1) {
+      expect((await request()).status).toBe(201);
+    }
+    const limited = await request();
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("Retry-After")).toBeTruthy();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -458,6 +480,49 @@ describe("POST /oauth/token", () => {
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: string };
     expect(body.error).toBe("invalid_grant");
+  });
+
+  it("does not consume a code when PKCE verification fails", async () => {
+    const t = convexTest(schema, modules);
+    const { clientId, code, verifier } = await fullFlowToToken(t);
+    const request = (codeVerifier: string) =>
+      t.fetch("/oauth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code,
+          client_id: clientId,
+          redirect_uri: "https://claude.ai/oauth/callback",
+          code_verifier: codeVerifier,
+          resource: AUDIENCE,
+        }).toString(),
+      });
+
+    const wrongVerifier =
+      "wrong_verifier_wrong_verifier_wrong_verifier_wrong_verifier_123";
+    expect((await request(wrongVerifier)).status).toBe(400);
+    expect((await request(verifier)).status).toBe(200);
+  });
+
+  it("rate limits repeated token exchanges by IP", async () => {
+    const t = convexTest(schema, modules);
+    const request = () =>
+      t.fetch("/oauth/token", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "X-Forwarded-For": "203.0.113.11",
+        },
+        body: new URLSearchParams({ grant_type: "password" }).toString(),
+      });
+
+    for (let index = 0; index < 30; index += 1) {
+      expect((await request()).status).toBe(400);
+    }
+    const limited = await request();
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("Retry-After")).toBeTruthy();
   });
 
   it("rejects code replay (one-time use)", async () => {

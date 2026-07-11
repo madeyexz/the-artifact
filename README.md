@@ -24,7 +24,7 @@ Contributions are welcome under the same license; see [CONTRIBUTING.md](./CONTRI
 - No-login API key generation, optional GitHub + Google OAuth, and REST CRUD for artifacts, apps, images, CSV files, and datasets
 - safety controls: payload limits, per-key and per-IP rate limiting, sandboxed headers, soft delete, abuse reporting
 - Stripe billing (free/pro), PostHog analytics
-- 446 tests with Vitest + TypeScript + Next build checks
+- 450 tests with Vitest + TypeScript + Next build checks
 
 ## Stack
 
@@ -158,6 +158,7 @@ Set these on your Convex deployment:
 ```bash
 bunx convex env set CONVEX_SITE_URL https://<your-deployment>.convex.site
 bunx convex env set SITE_URL http://localhost:3001
+bunx convex env set ANONYMOUS_KEY_CREATION_ENABLED true
 ```
 
 Optional OAuth sign-in:
@@ -181,7 +182,7 @@ Optional analytics and admin tooling:
 
 ```bash
 bunx convex env set POSTHOG_API_KEY phc_...
-bunx convex env set RESEND_FROM_EMAIL "The Artifact <auth@artifact.ianhsiao.me>"
+bunx convex env set RESEND_FROM_EMAIL "The Artifact <noreply@example.com>"
 bunx convex env set ADMIN_SECRET <secret-for-admin-routes>
 ```
 
@@ -189,6 +190,7 @@ What these are for:
 
 - `CONVEX_SITE_URL`: canonical base URL for returned artifact links and server-side HTTP responses
 - `SITE_URL`: app origin used for frontend redirects and Convex Auth OAuth callbacks
+- `ANONYMOUS_KEY_CREATION_ENABLED`: set to `false` to disable no-login permanent key creation at `POST /v1/keys`
 - `AUTH_GITHUB_ID`: GitHub OAuth app client ID
 - `AUTH_GITHUB_SECRET`: GitHub OAuth app client secret
 - `AUTH_GOOGLE_ID`: Google OAuth 2.0 client ID (Cloud Console → APIs & Services → Credentials). Authorized redirect URI: `https://<deployment>.convex.site/api/auth/callback/google`
@@ -449,8 +451,10 @@ Run the repo validators with:
 
 ```bash
 bun test:once
-bunx tsc --noEmit
+bun run typecheck
+bun run lint
 bun run build
+bun audit --audit-level=high
 ```
 
 ## Additional project docs
