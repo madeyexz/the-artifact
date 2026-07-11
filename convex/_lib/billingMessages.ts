@@ -1,4 +1,4 @@
-const DEFAULT_FRONTEND_URL = "https://artifact.ianhsiao.me";
+const DEFAULT_FRONTEND_URL = "http://localhost:3001";
 
 export function getConfiguredFrontendUrl(fallback = DEFAULT_FRONTEND_URL) {
   const rawUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.SITE_URL || fallback;

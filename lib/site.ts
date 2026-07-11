@@ -1,12 +1,19 @@
-export const APP_ORIGIN = (
-  process.env.NEXT_PUBLIC_APP_URL ?? "https://artifact.ianhsiao.me"
-).replace(/\/$/, "");
+const configuredAppOrigin = process.env.NEXT_PUBLIC_APP_URL?.trim();
+
+if (process.env.NODE_ENV === "production" && !configuredAppOrigin) {
+  throw new Error("NEXT_PUBLIC_APP_URL is required for production builds");
+}
+
+export const APP_ORIGIN = (configuredAppOrigin || "http://localhost:3001").replace(
+  /\/$/,
+  "",
+);
 
 function getHostname(origin: string) {
   try {
     return new URL(origin).hostname;
   } catch {
-    return "artifact.ianhsiao.me";
+    return "localhost";
   }
 }
 

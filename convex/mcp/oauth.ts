@@ -67,10 +67,34 @@ function oauthError(
   error: string,
   description: string,
   status = 400,
+  extraHeaders?: Record<string, string>,
 ): Response {
   return jsonResponse(
     { error, error_description: description },
     status,
+    extraHeaders,
+  );
+}
+
+function getRequestIp(c: OauthContext): string {
+  return (
+    c.req.header("CF-Connecting-IP") ??
+    c.req.header("X-Forwarded-For")?.split(",")[0]?.trim() ??
+    c.req.header("X-Real-IP") ??
+    "unknown"
+  );
+}
+
+function oauthRateLimitError(retryAfterMs: number): Response {
+  const retryAfterSeconds = Math.max(
+    1,
+    Math.ceil((retryAfterMs - Date.now()) / 1000),
+  );
+  return oauthError(
+    "temporarily_unavailable",
+    "Too many OAuth requests. Try again later.",
+    429,
+    { "Retry-After": String(retryAfterSeconds) },
   );
 }
 
@@ -150,6 +174,14 @@ function isValidRedirectUri(uri: unknown): uri is string {
 export async function handleClientRegistration(
   c: OauthContext,
 ): Promise<Response> {
+  const rateLimitResult = await c.env.runMutation(
+    internal.rateLimit.consumeOauthRegisterIpRateLimit,
+    { ip: getRequestIp(c) },
+  );
+  if (!rateLimitResult.ok) {
+    return oauthRateLimitError(rateLimitResult.retryAfter!);
+  }
+
   let body: unknown;
   try {
     body = await c.req.json();
@@ -224,6 +256,14 @@ export async function handleClientRegistration(
 export async function handleTokenEndpoint(
   c: OauthContext,
 ): Promise<Response> {
+  const rateLimitResult = await c.env.runMutation(
+    internal.rateLimit.consumeOauthTokenIpRateLimit,
+    { ip: getRequestIp(c) },
+  );
+  if (!rateLimitResult.ok) {
+    return oauthRateLimitError(rateLimitResult.retryAfter!);
+  }
+
   const contentType = c.req.header("Content-Type") ?? "";
   if (!contentType.startsWith("application/x-www-form-urlencoded")) {
     return oauthError(
@@ -285,29 +325,42 @@ export async function handleTokenEndpoint(
   }
 
   const codeHash = await hashToken(code);
+  const storedCode = await c.env.runQuery(internal.mcp.tokens.getCodeByHash, {
+    codeHash,
+  });
+  if (!storedCode || storedCode.expiresAt <= Date.now()) {
+    return oauthError(
+      "invalid_grant",
+      "code is invalid, expired, or already used",
+    );
+  }
+  if (storedCode.clientId !== clientId) {
+    return oauthError("invalid_grant", "code was issued to a different client");
+  }
+  if (storedCode.redirectUri !== redirectUri) {
+    return oauthError("invalid_grant", "redirect_uri does not match code");
+  }
+  if (storedCode.audience !== resource) {
+    return oauthError("invalid_grant", "audience does not match code");
+  }
+
+  const ok = await verifyPkceS256(codeVerifier, storedCode.codeChallenge);
+  if (!ok) {
+    return oauthError("invalid_grant", "PKCE verification failed");
+  }
+
   const consumed = await c.env.runMutation(internal.mcp.tokens.consumeCode, {
     codeHash,
+    clientId,
+    redirectUri,
+    audience: resource,
+    codeChallenge: storedCode.codeChallenge,
   });
   if (!consumed) {
     return oauthError(
       "invalid_grant",
       "code is invalid, expired, or already used",
     );
-  }
-
-  if (consumed.clientId !== clientId) {
-    return oauthError("invalid_grant", "code was issued to a different client");
-  }
-  if (consumed.redirectUri !== redirectUri) {
-    return oauthError("invalid_grant", "redirect_uri does not match code");
-  }
-  if (consumed.audience !== resource) {
-    return oauthError("invalid_grant", "audience does not match code");
-  }
-
-  const ok = await verifyPkceS256(codeVerifier, consumed.codeChallenge);
-  if (!ok) {
-    return oauthError("invalid_grant", "PKCE verification failed");
   }
 
   const tokenPlain = generateMcpToken();

@@ -149,21 +149,48 @@ export const insertCode = internalMutation({
   },
 });
 
+export const getCodeByHash = internalQuery({
+  args: { codeHash: v.string() },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("oauthCodes")
+      .withIndex("by_codeHash", (q) => q.eq("codeHash", args.codeHash))
+      .unique();
+  },
+});
+
 /**
  * Atomically consume an authorization code — fetch + delete in the same
  * transaction to prevent replay. Returns the code row if it existed and
  * hadn't expired, or null.
  */
 export const consumeCode = internalMutation({
-  args: { codeHash: v.string() },
+  args: {
+    codeHash: v.string(),
+    clientId: v.string(),
+    redirectUri: v.string(),
+    audience: v.string(),
+    codeChallenge: v.string(),
+  },
   handler: async (ctx, args) => {
     const row = await ctx.db
       .query("oauthCodes")
       .withIndex("by_codeHash", (q) => q.eq("codeHash", args.codeHash))
       .unique();
     if (!row) return null;
+    if (row.expiresAt <= Date.now()) {
+      await ctx.db.delete(row._id);
+      return null;
+    }
+    if (
+      row.clientId !== args.clientId ||
+      row.redirectUri !== args.redirectUri ||
+      row.audience !== args.audience ||
+      row.codeChallenge !== args.codeChallenge
+    ) {
+      return null;
+    }
     await ctx.db.delete(row._id);
-    if (row.expiresAt <= Date.now()) return null;
     return {
       clientId: row.clientId,
       userId: row.userId,

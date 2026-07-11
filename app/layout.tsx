@@ -111,7 +111,9 @@ export const metadata: Metadata = {
     title: `${SITE_LABEL} — Instant HTML Hosting for AI Agents`,
     description:
       "One curl command to publish any HTML artifact to a public URL. Built for AI agents and developer tools.",
-    creator: "@ian_hsiao_tw",
+    ...(process.env.NEXT_PUBLIC_TWITTER_HANDLE
+      ? { creator: process.env.NEXT_PUBLIC_TWITTER_HANDLE }
+      : {}),
     images: [OG_IMAGE],
   },
   alternates: {
