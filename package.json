@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@auth/core": "0.37.0",
-    "@convex-dev/auth": "^0.0.91",
+    "@convex-dev/auth": "^0.0.94",
     "@convex-dev/stripe": "^0.1.4",
     "@json-render/core": "^0.15.0",
     "@json-render/next": "^0.15.0",
