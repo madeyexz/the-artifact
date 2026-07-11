@@ -4,6 +4,44 @@ One-request hosting for agents, apps, images, CSV files, and datasets.
 
 `the-artifact` is an API-first hosting service for agents, automations, and CI workflows. Send raw HTML, upload an image, host a raw CSV file, publish a routed app spec, or store a reusable JSON dataset in one request, get back a live public URL, and start with a no-login API key on your own deployment.
 
+## Get started with your coding agent
+
+Give this prompt to Codex or Claude Code. It tells the agent how to choose the
+smallest useful deployment, create your API key, install the publishing skill,
+and publish the first page:
+
+```text
+Set up this repo for the smallest useful self-hosted artifact API.
+Repo: https://github.com/madeyexz/the-artifact
+
+First choose the deployment shape:
+- Convex-only is enough for REST publishing: /v1/keys, /v1/artifacts, /a/:id, images, CSV files, and datasets.
+- Add Vercel only if I need the Next.js landing page, docs, dashboard, auth/claim flows, MCP consent, or /app/:id SSR apps.
+
+Steps:
+1. Install dependencies with bun install.
+2. Create or select a Convex deployment with bunx convex dev.
+3. Deploy Convex functions with bunx convex deploy.
+4. Set Convex env:
+   bunx convex env set CONVEX_SITE_URL https://<your-deployment>.convex.site
+   bunx convex env set SITE_URL https://<your-app-domain-or-localhost>
+5. If using Vercel, deploy the Next.js app and set:
+   NEXT_PUBLIC_CONVEX_URL=https://<your-deployment>.convex.cloud
+   NEXT_PUBLIC_CONVEX_SITE_URL=https://<your-deployment>.convex.site
+   NEXT_PUBLIC_APP_URL=https://<your-app-domain>
+6. Create a no-login API key:
+   curl -X POST https://<your-deployment>.convex.site/v1/keys -H "Content-Type: application/json" -d '{"name":"Personal workspace"}'
+7. Install the publishing skill:
+   npx skills add madeyexz/the-artifact --skill publish
+8. Configure the skill:
+   export ARTIFACT_API_BASE=https://<your-deployment>.convex.site
+   export ARTIFACT_API_KEY=artifact_...
+9. Publish a complete HTML file with:
+   python3 scripts/publish_html.py page.html --title "My Page"
+```
+
+Prefer to set it up yourself? Continue to the [manual quick start](#quick-start).
+
 ## License
 
 `the-artifact` is open source under the [Apache License 2.0](./LICENSE).
