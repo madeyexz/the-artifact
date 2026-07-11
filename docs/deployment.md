@@ -36,6 +36,9 @@ NEXT_PUBLIC_CONVEX_SITE_URL=https://<deployment>.convex.site
 NEXT_PUBLIC_APP_URL=https://<your-app-domain>
 ```
 
+Vercel previews fall back to the generated `VERCEL_URL`. Set
+`NEXT_PUBLIC_APP_URL` explicitly for production and for other hosting providers.
+
 For local development, copy `.env.example` to `.env.local` and point it at your
 development Convex deployment.
 
