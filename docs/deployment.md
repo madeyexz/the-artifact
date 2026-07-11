@@ -46,13 +46,26 @@ Set these on the Convex deployment that will serve API traffic:
 ```bash
 bunx convex env set CONVEX_SITE_URL https://<deployment>.convex.site
 bunx convex env set SITE_URL https://<your-app-domain>
+```
+
+## Optional Convex Variables
+
+Account sign-in. Configure either complete provider pair or leave all four
+variables unset for a no-login deployment:
+
+```bash
 bunx convex env set AUTH_GITHUB_ID <github-oauth-client-id>
 bunx convex env set AUTH_GITHUB_SECRET <github-oauth-client-secret>
 bunx convex env set AUTH_GOOGLE_ID <google-oauth-client-id>
 bunx convex env set AUTH_GOOGLE_SECRET <google-oauth-client-secret>
 ```
 
-## Optional Convex Variables
+Anonymous key creation is enabled by default. Operators can disable permanent
+no-login key issuance while keeping existing keys active:
+
+```bash
+bunx convex env set ANONYMOUS_KEY_CREATION_ENABLED false
+```
 
 Paid-plan billing:
 
@@ -66,7 +79,8 @@ Analytics and admin tooling:
 
 ```bash
 bunx convex env set POSTHOG_API_KEY <posthog-api-key>
-bunx convex env set RESEND_FROM_EMAIL "The Artifact <auth@artifact.ianhsiao.me>"
+bunx convex env set RESEND_API_KEY <resend-api-key>
+bunx convex env set RESEND_FROM_EMAIL "The Artifact <noreply@example.com>"
 bunx convex env set ADMIN_SECRET <admin-secret>
 ```
 
@@ -93,8 +107,10 @@ Before promoting a release:
 
 ```bash
 bun test:once
-bunx tsc --noEmit
+bun run typecheck
+bun run lint
 bun run build
+bun audit --audit-level=high
 ```
 
 ## Stripe Webhooks

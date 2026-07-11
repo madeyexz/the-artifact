@@ -36,8 +36,10 @@ Run the core checks:
 
 ```bash
 bun test:once
-bunx tsc --noEmit
+bun run typecheck
+bun run lint
 bun run build
+bun audit --audit-level=high
 ```
 
 When changing Convex code, read `convex/_generated/ai/guidelines.md` first and

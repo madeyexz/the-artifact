@@ -1,16 +1,17 @@
-# artifact.ianhsiao.me
+# The Artifact
 
 > Instant HTML hosting for AI agents. One curl command to publish any HTML artifact to a public URL.
 
-artifact.ianhsiao.me is a hosting service designed for AI agents and developer tools. It turns agent-generated HTML artifacts into shareable public URLs with a single HTTP POST request. No git, no build step, no deploy pipeline.
+The Artifact is an Apache-2.0 self-hosted service for AI agents and developer tools. It turns agent-generated HTML artifacts into shareable public URLs with one HTTP request. Convex alone can run the publishing API; add the Next.js app only for the UI, auth, and routed app renderer.
 
 Key features:
 - One API call to publish HTML to a public URL
 - JSON-render support: agents send structured JSON instead of raw HTML
 - Sandboxed serving with isolated origins
 - Full CRUD REST API for artifact management
-- Free tier with 3 active artifacts
-- Pro tier ($9/mo) with unlimited artifacts
+- No-login API key creation on deployments that enable it
+- Optional OAuth, Stripe billing, and PostHog analytics
+- Installable publishing skill: `npx skills add madeyexz/the-artifact --skill publish`
 
 Use cases:
 - AI agents sharing generated reports, documentation, or PR summaries
@@ -22,6 +23,7 @@ Use cases:
 
 - [API Documentation](https://artifact.ianhsiao.me/docs): Complete REST API reference for creating, updating, listing, and deleting artifacts
 - [Landing Page](https://artifact.ianhsiao.me): Product overview and quick-start examples
+- [Source repository](https://github.com/madeyexz/the-artifact): Self-hosting instructions and installable skill
 
 ## Quick Start
 

@@ -50,13 +50,13 @@ bun run build
 - `POST /stripe/webhook` — Stripe subscription webhooks
 - `/admin/*` — admin takedown/abuse routes (protected by `ADMIN_SECRET`)
 
-API key auth: keys are hashed (`convex/_lib/apiKeyUtils.ts`) and looked up via `users.by_apiKeyHash` index. This is NOT Convex Auth — it's a separate API key system for the REST API.
+API key auth: current keys are hashed (`convex/_lib/apiKeyUtils.ts`) and stored in workspace-scoped `workspaceKeys` rows. This is NOT Convex Auth — it is a separate API key system for the REST API. Legacy user-level key fields remain only for compatibility.
 
 ### Auth
 
 Two separate auth mechanisms:
 - **Dashboard auth**: Convex Auth with GitHub and Google OAuth (`convex/auth.ts`, `middleware.ts`). Used by the Next.js frontend.
-- **API auth**: Bearer token API keys. Generated/regenerated from the dashboard, hashed and stored on the user record.
+- **API auth**: Bearer token API keys. No-login and dashboard-created keys are hashed and stored in workspace-scoped `workspaceKeys` rows.
 
 ### Billing
 

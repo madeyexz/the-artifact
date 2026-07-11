@@ -9,16 +9,17 @@ Base URL: `https://<your-deployment>.convex.site`
 
 ## Quick start
 
-1. Call POST /v1/workspaces (no auth required) to get an API key instantly:
+1. Call POST /v1/keys (no auth required by default) to get a permanent API key instantly:
 
-  curl -X POST https://<your-deployment>.convex.site/v1/workspaces
+  curl -X POST https://<your-deployment>.convex.site/v1/keys
 
    Response:
    {
      "workspaceId": "ws_abc123",
      "apiKey": "artifact_...",
      "claimUrl": "https://<your-app-origin>/claim?workspaceId=ws_abc123&token=...",
-     "workspaceStatus": "unclaimed"
+     "workspaceStatus": "active",
+     "plan": "free"
    }
 
 2. Use the returned apiKey as a Bearer token for all subsequent requests:
@@ -30,7 +31,7 @@ Base URL: `https://<your-deployment>.convex.site`
 
 ## Authentication
 
-All endpoints (except POST /v1/workspaces) require:
+All endpoints (except POST /v1/keys and POST /v1/workspaces) require:
 
    Authorization: Bearer <api_key>
 
@@ -226,7 +227,7 @@ All errors return JSON: { "error": "description" }
 
 ## Typical Agent Workflow
 
-1. POST /v1/workspaces → get API key
+1. POST /v1/keys → get a permanent API key
 2. POST /v1/images → upload any images you need
 3. POST /v1/csv-files or /v1/datasets → host runtime data when needed
 4. POST /v1/artifacts (text/html or application/json) → publish a page
